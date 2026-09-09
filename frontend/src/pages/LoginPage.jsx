@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../components/Toast';
-import { LogIn, AlertCircle, Shield, Store, User } from 'lucide-react';
+import { LogIn, AlertCircle, Shield, Store, User, Flame } from 'lucide-react';
 
 export const LoginPage = ({ onNavigate }) => {
   const { login } = useAuth();
@@ -170,6 +170,25 @@ export const LoginPage = ({ onNavigate }) => {
           >
             Register as Normal User
           </button>
+        </div>
+
+        <div
+          style={{
+            marginTop: '1.25rem',
+            padding: '0.65rem 0.85rem',
+            borderRadius: '8px',
+            background: 'rgba(245, 158, 11, 0.08)',
+            border: '1px solid rgba(245, 158, 11, 0.25)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '0.5rem',
+            fontSize: '0.8rem',
+            color: '#b45309'
+          }}
+        >
+          <Flame size={14} color="#f59e0b" />
+          <span>Firebase: <strong>intrusion-detection-51980</strong> (Cloud Sync Ready)</span>
         </div>
       </div>
     </div>

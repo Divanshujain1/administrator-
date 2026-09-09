@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
+import { firebaseService } from '../services/firebaseService';
 import { StarRating } from '../components/StarRating';
 import { RatingModal } from '../components/RatingModal';
 import { useToast } from '../components/Toast';
@@ -17,6 +19,7 @@ import {
 } from 'lucide-react';
 
 export const UserDashboard = () => {
+  const { user } = useAuth();
   const { addToast } = useToast();
 
   const [stores, setStores] = useState([]);
@@ -114,6 +117,11 @@ export const UserDashboard = () => {
   const handleSubmitRating = async (storeId, ratingValue) => {
     try {
       await api.submitRating(storeId, ratingValue);
+      if (user && user.id) {
+        try {
+          await firebaseService.syncRatingToFirestore(storeId, ratingValue, user.id);
+        } catch {}
+      }
       addToast('Rating saved and aggregate score updated!', 'success');
       await fetchStores();
     } catch (err) {

@@ -18,10 +18,11 @@ import {
   ShieldCheck,
   Eye,
   TrendingUp,
-  Award
+  Award,
+  Flame
 } from 'lucide-react';
 
-export const AdminDashboard = () => {
+export const AdminDashboard = ({ onOpenFirebaseModal }) => {
   const { addToast } = useToast();
 
   const [activeTab, setActiveTab] = useState('stores');
@@ -230,6 +231,15 @@ export const AdminDashboard = () => {
         </div>
 
         <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+          {onOpenFirebaseModal && (
+            <button
+              onClick={onOpenFirebaseModal}
+              className="btn btn-secondary btn-sm"
+              style={{ borderColor: '#f59e0b', color: '#b45309', background: '#fffbeb' }}
+            >
+              <Flame size={16} color="#f59e0b" /> Firebase Cloud Sync
+            </button>
+          )}
           <button
             onClick={() => setIsAddStoreOpen(true)}
             className="btn btn-primary btn-sm"

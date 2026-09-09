@@ -10,11 +10,13 @@ import { SignupPage } from './pages/SignupPage';
 import { AdminDashboard } from './pages/AdminDashboard';
 import { UserDashboard } from './pages/UserDashboard';
 import { OwnerDashboard } from './pages/OwnerDashboard';
+import { FirebaseSyncModal } from './components/FirebaseSyncModal';
 
 const MainRouter = () => {
   const { user, isAuthenticated, loading } = useAuth();
   const [currentPage, setCurrentPage] = useState(null);
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
+  const [isFirebaseModalOpen, setIsFirebaseModalOpen] = useState(false);
 
   if (loading) {
     return (
@@ -33,7 +35,7 @@ const MainRouter = () => {
   const renderContent = () => {
     if (isAuthenticated && user) {
       if (user.role === 'ADMIN') {
-        return <AdminDashboard />;
+        return <AdminDashboard onOpenFirebaseModal={() => setIsFirebaseModalOpen(true)} />;
       }
       if (user.role === 'STORE_OWNER') {
         return <OwnerDashboard />;
@@ -54,6 +56,7 @@ const MainRouter = () => {
     <div className="app-container">
       <Navbar
         onOpenPasswordModal={() => setIsPasswordModalOpen(true)}
+        onOpenFirebaseModal={() => setIsFirebaseModalOpen(true)}
         onNavigate={navigateTo}
       />
 
@@ -64,6 +67,11 @@ const MainRouter = () => {
       <ChangePasswordModal
         isOpen={isPasswordModalOpen}
         onClose={() => setIsPasswordModalOpen(false)}
+      />
+
+      <FirebaseSyncModal
+        isOpen={isFirebaseModalOpen}
+        onClose={() => setIsFirebaseModalOpen(false)}
       />
     </div>
   );

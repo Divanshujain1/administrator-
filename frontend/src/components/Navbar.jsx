@@ -9,10 +9,11 @@ import {
   ArrowRight,
   Layers,
   Sparkles,
-  ChevronDown
+  ChevronDown,
+  Flame
 } from 'lucide-react';
 
-export const Navbar = ({ onOpenPasswordModal, onNavigate }) => {
+export const Navbar = ({ onOpenPasswordModal, onOpenFirebaseModal, onNavigate }) => {
   const { user, isAuthenticated, logout } = useAuth();
   const [userMenuOpen, setUserMenuOpen] = useState(false);
 
@@ -121,6 +122,26 @@ export const Navbar = ({ onOpenPasswordModal, onNavigate }) => {
         )}
 
         <div className="nav-actions">
+          <button
+            onClick={onOpenFirebaseModal}
+            className="btn btn-secondary btn-sm"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.4rem',
+              borderColor: '#f59e0b',
+              color: '#b45309',
+              background: '#fffbeb',
+              padding: '6px 12px',
+              fontWeight: 600
+            }}
+            title="Firebase Cloud Sync (intrusion-detection-51980)"
+          >
+            <Flame size={14} color="#f59e0b" />
+            <span className="hide-mobile">Firebase</span>
+            <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#10b981' }} />
+          </button>
+
           {isAuthenticated && user ? (
             <div className="user-profile-section">
               <div className="user-profile-chip">

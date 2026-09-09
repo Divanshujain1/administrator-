@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { api } from '../services/api';
+import { firebaseService } from '../services/firebaseService';
 
 const AuthContext = createContext(null);
 
@@ -37,6 +38,9 @@ export const AuthProvider = ({ children }) => {
     setUser(data.user);
     localStorage.setItem('roxillar_token', data.token);
     localStorage.setItem('roxillar_user', JSON.stringify(data.user));
+    try {
+      await firebaseService.syncAuthWithFirebase(email, password, false);
+    } catch {}
     return data.user;
   };
 
@@ -46,6 +50,9 @@ export const AuthProvider = ({ children }) => {
     setUser(data.user);
     localStorage.setItem('roxillar_token', data.token);
     localStorage.setItem('roxillar_user', JSON.stringify(data.user));
+    try {
+      await firebaseService.syncAuthWithFirebase(formData.email, formData.password, true);
+    } catch {}
     return data.user;
   };
 
