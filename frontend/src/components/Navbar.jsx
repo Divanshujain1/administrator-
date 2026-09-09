@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import {
   LogOut,
@@ -6,195 +6,269 @@ import {
   ShieldCheck,
   Store,
   User,
-  ArrowRight,
-  Layers,
-  Sparkles,
+  Search,
   ChevronDown,
-  Flame
+  Flame,
+  HelpCircle,
+  LayoutGrid,
+  Home,
+  BookOpen,
+  X
 } from 'lucide-react';
 
-export const Navbar = ({ onOpenPasswordModal, onOpenFirebaseModal, onNavigate }) => {
+export const Navbar = ({ onOpenPasswordModal, onOpenFirebaseModal, onNavigate, currentPage }) => {
   const { user, isAuthenticated, logout } = useAuth();
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [appSwitcherOpen, setAppSwitcherOpen] = useState(false);
+  const userMenuRef = useRef(null);
+  const appSwitcherRef = useRef(null);
 
-  const getRoleBadge = (role) => {
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (userMenuRef.current && !userMenuRef.current.contains(e.target)) {
+        setUserMenuOpen(false);
+      }
+      if (appSwitcherRef.current && !appSwitcherRef.current.contains(e.target)) {
+        setAppSwitcherOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+        e.preventDefault();
+        setSearchOpen(prev => !prev);
+      }
+      if (e.key === 'Escape') {
+        setSearchOpen(false);
+        setUserMenuOpen(false);
+        setAppSwitcherOpen(false);
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
+  const getRoleLabel = (role) => {
     switch (role) {
-      case 'ADMIN':
-        return (
-          <span className="role-badge admin">
-            <ShieldCheck size={13} /> Administrator
-          </span>
-        );
-      case 'STORE_OWNER':
-        return (
-          <span className="role-badge owner">
-            <Store size={13} /> Store Owner
-          </span>
-        );
-      default:
-        return (
-          <span className="role-badge user">
-            <User size={13} /> Normal User
-          </span>
-        );
+      case 'ADMIN': return 'System Administrator';
+      case 'STORE_OWNER': return 'Store Owner';
+      default: return 'Normal User';
     }
   };
 
-  const getPortalLabel = (role) => {
+  const getRoleColor = (role) => {
     switch (role) {
-      case 'ADMIN':
-        return 'Administration Console';
-      case 'STORE_OWNER':
-        return 'Merchant Intelligence Hub';
-      default:
-        return 'Store Directory & Reviews';
+      case 'ADMIN': return { bg: '#ffe4e6', color: '#be123c', border: '#fecdd3' };
+      case 'STORE_OWNER': return { bg: '#fef3c7', color: '#b45309', border: '#fde68a' };
+      default: return { bg: '#dee0ff', color: '#010ED0', border: '#c7d2fe' };
     }
   };
+
+  const navLinks = isAuthenticated
+    ? [
+        { key: 'dashboard', label: 'Dashboard', icon: Home },
+        { key: 'help', label: 'Help Center', icon: HelpCircle }
+      ]
+    : [
+        { key: 'splash', label: 'Overview', icon: Home },
+        { key: 'help', label: 'Help Center', icon: HelpCircle }
+      ];
+
+  const appSwitcherItems = [
+    { label: 'Store Directory', desc: 'Browse & rate stores', icon: Store, action: () => onNavigate(isAuthenticated ? 'dashboard' : 'splash') },
+    { label: 'Help Center', desc: 'Documentation & guides', icon: BookOpen, action: () => onNavigate('help') },
+    { label: 'Firebase Console', desc: 'Cloud sync status', icon: Flame, action: onOpenFirebaseModal }
+  ];
+
+  const roleStyle = user ? getRoleColor(user.role) : {};
 
   return (
-    <header className="navbar">
-      <div className="navbar-container">
-        <div
-          className="navbar-brand"
-          onClick={() => onNavigate && onNavigate(isAuthenticated ? 'dashboard' : 'splash')}
-        >
-          <div className="brand-badge">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-              <path
-                d="M12 2L2 7L12 12L22 7L12 2Z"
-                fill="#ffffff"
-                opacity="0.9"
-              />
-              <path
-                d="M2 17L12 22L22 17"
-                stroke="#ffffff"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-              <path
-                d="M2 12L12 17L22 12"
-                stroke="#ffffff"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
+    <header className="atlassian-navbar">
+      <div className="atl-nav-inner">
+        <div className="atl-nav-left">
+          <div className="atl-app-switcher-wrap" ref={appSwitcherRef}>
+            <button
+              className="atl-icon-btn atl-app-switcher-btn"
+              onClick={() => setAppSwitcherOpen(!appSwitcherOpen)}
+              title="Switch application"
+            >
+              <LayoutGrid size={18} />
+            </button>
+            {appSwitcherOpen && (
+              <div className="atl-dropdown atl-app-dropdown">
+                <div className="atl-dropdown-header">Switch to</div>
+                {appSwitcherItems.map((item) => (
+                  <button
+                    key={item.label}
+                    className="atl-dropdown-item"
+                    onClick={() => { item.action(); setAppSwitcherOpen(false); }}
+                  >
+                    <div className="atl-dropdown-item-icon">
+                      <item.icon size={16} />
+                    </div>
+                    <div>
+                      <div className="atl-dropdown-item-title">{item.label}</div>
+                      <div className="atl-dropdown-item-desc">{item.desc}</div>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
-          <div className="brand-text-col">
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-              <span className="brand-title">Roxiler</span>
-              <span className="brand-corp-tag">SYSTEMS</span>
+          <div
+            className="atl-brand"
+            onClick={() => onNavigate && onNavigate(isAuthenticated ? 'dashboard' : 'splash')}
+          >
+            <div className="atl-brand-mark">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                <path d="M12 2L2 7L12 12L22 7L12 2Z" fill="#ffffff" opacity="0.9" />
+                <path d="M2 17L12 22L22 17" stroke="#ffffff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+                <path d="M2 12L12 17L22 12" stroke="#ffffff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
             </div>
-            <span className="brand-tagline">Enterprise Store Platform</span>
+            <span className="atl-brand-name">Roxiler</span>
           </div>
+
+          <nav className="atl-nav-tabs">
+            {navLinks.map((link) => (
+              <button
+                key={link.key}
+                className={`atl-nav-tab ${currentPage === link.key ? 'active' : ''}`}
+                onClick={() => onNavigate(link.key)}
+              >
+                {link.label}
+              </button>
+            ))}
+            {!isAuthenticated && (
+              <button
+                className={`atl-nav-tab ${currentPage === 'login' ? 'active' : ''}`}
+                onClick={() => onNavigate('login')}
+              >
+                Evaluator Demo
+              </button>
+            )}
+          </nav>
         </div>
 
-        {isAuthenticated && user && (
-          <div className="nav-center-pill">
-            <span className="status-indicator-dot"></span>
-            <span className="nav-center-title">{getPortalLabel(user.role)}</span>
-          </div>
-        )}
-
-        {!isAuthenticated && (
-          <nav className="nav-center-links">
-            <button
-              onClick={() => onNavigate('splash')}
-              className="nav-link-btn"
-            >
-              Overview
-            </button>
-            <button
-              onClick={() => onNavigate('login')}
-              className="nav-link-btn"
-            >
-              Evaluator Demo
-            </button>
-            <button
-              onClick={() => onNavigate('signup')}
-              className="nav-link-btn"
-            >
-              User Portal
-            </button>
-          </nav>
-        )}
-
-        <div className="nav-actions">
+        <div className="atl-nav-right">
           <button
-            onClick={onOpenFirebaseModal}
-            className="btn btn-secondary btn-sm"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.4rem',
-              borderColor: '#f59e0b',
-              color: '#b45309',
-              background: '#fffbeb',
-              padding: '6px 12px',
-              fontWeight: 600
-            }}
-            title="Firebase Cloud Sync (intrusion-detection-51980)"
+            className="atl-search-trigger"
+            onClick={() => setSearchOpen(true)}
           >
-            <Flame size={14} color="#f59e0b" />
-            <span className="hide-mobile">Firebase</span>
-            <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#10b981' }} />
+            <Search size={14} />
+            <span className="atl-search-placeholder">Search</span>
+            <kbd className="atl-kbd">Ctrl+K</kbd>
           </button>
 
+          <div className="atl-status-chip" onClick={onOpenFirebaseModal} title="Firebase Cloud Sync">
+            <span className="atl-status-dot"></span>
+            <Flame size={13} color="#f59e0b" />
+          </div>
+
           {isAuthenticated && user ? (
-            <div className="user-profile-section">
-              <div className="user-profile-chip">
-                <div className="user-avatar-circle">
+            <div className="atl-user-area" ref={userMenuRef}>
+              <button
+                className="atl-avatar-btn"
+                onClick={() => setUserMenuOpen(!userMenuOpen)}
+              >
+                <div className="atl-avatar">
                   {user.name ? user.name.charAt(0).toUpperCase() : 'U'}
                 </div>
-                <div className="user-info-text">
-                  <span className="user-display-name">{user.name}</span>
-                  <div className="user-sub-badge">
-                    {getRoleBadge(user.role)}
+                <ChevronDown size={14} className={`atl-chevron ${userMenuOpen ? 'rotated' : ''}`} />
+              </button>
+
+              {userMenuOpen && (
+                <div className="atl-dropdown atl-user-dropdown">
+                  <div className="atl-user-info-section">
+                    <div className="atl-user-info-avatar">
+                      {user.name ? user.name.charAt(0).toUpperCase() : 'U'}
+                    </div>
+                    <div className="atl-user-info-details">
+                      <div className="atl-user-info-name">{user.name}</div>
+                      <div className="atl-user-info-email">{user.email}</div>
+                      <span
+                        className="atl-role-tag"
+                        style={{ background: roleStyle.bg, color: roleStyle.color, border: `1px solid ${roleStyle.border}` }}
+                      >
+                        {getRoleLabel(user.role)}
+                      </span>
+                    </div>
                   </div>
+                  <div className="atl-dropdown-divider"></div>
+                  <button className="atl-dropdown-action" onClick={() => { onOpenPasswordModal(); setUserMenuOpen(false); }}>
+                    <KeyRound size={15} />
+                    <span>Change Password</span>
+                  </button>
+                  <button className="atl-dropdown-action" onClick={() => { onNavigate('help'); setUserMenuOpen(false); }}>
+                    <HelpCircle size={15} />
+                    <span>Help Center</span>
+                  </button>
+                  <div className="atl-dropdown-divider"></div>
+                  <button className="atl-dropdown-action atl-logout-action" onClick={logout}>
+                    <LogOut size={15} />
+                    <span>Sign Out</span>
+                  </button>
                 </div>
-              </div>
-
-              <div className="user-action-buttons">
-                <button
-                  onClick={onOpenPasswordModal}
-                  className="btn btn-secondary btn-sm"
-                  title="Update Account Password"
-                >
-                  <KeyRound size={14} />
-                  <span className="hide-mobile">Password</span>
-                </button>
-
-                <button
-                  onClick={logout}
-                  className="btn btn-danger btn-sm"
-                  title="Sign Out"
-                >
-                  <LogOut size={14} />
-                  <span className="hide-mobile">Logout</span>
-                </button>
-              </div>
+              )}
             </div>
           ) : (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+            <div className="atl-auth-btns">
               <button
                 onClick={() => onNavigate('login')}
-                className="btn btn-outline btn-sm"
+                className="atl-btn-text"
               >
                 Sign In
               </button>
               <button
                 onClick={() => onNavigate('signup')}
-                className="btn btn-primary btn-sm"
+                className="atl-btn-filled"
               >
                 Get Started
-                <ArrowRight size={14} />
               </button>
             </div>
           )}
         </div>
       </div>
+
+      {searchOpen && (
+        <div className="atl-search-overlay" onClick={() => setSearchOpen(false)}>
+          <div className="atl-search-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="atl-search-input-wrap">
+              <Search size={18} className="atl-search-icon" />
+              <input
+                type="text"
+                placeholder="Search documentation, features, roles..."
+                className="atl-search-input"
+                autoFocus
+              />
+              <button className="atl-search-close" onClick={() => setSearchOpen(false)}>
+                <X size={16} />
+              </button>
+            </div>
+            <div className="atl-search-hints">
+              <div className="atl-search-hint-title">Quick Navigation</div>
+              <button className="atl-search-hint-item" onClick={() => { onNavigate('help'); setSearchOpen(false); }}>
+                <BookOpen size={14} />
+                <span>Help Center & Documentation</span>
+              </button>
+              <button className="atl-search-hint-item" onClick={() => { onNavigate(isAuthenticated ? 'dashboard' : 'splash'); setSearchOpen(false); }}>
+                <Home size={14} />
+                <span>{isAuthenticated ? 'Dashboard' : 'Overview'}</span>
+              </button>
+              <button className="atl-search-hint-item" onClick={() => { onOpenFirebaseModal(); setSearchOpen(false); }}>
+                <Flame size={14} />
+                <span>Firebase Cloud Status</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </header>
   );
 };

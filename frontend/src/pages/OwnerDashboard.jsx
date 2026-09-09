@@ -111,10 +111,11 @@ export const OwnerDashboard = () => {
   }, [ratingsList, reviewSearch, selectedStarFilter, sortField, sortOrder]);
 
   const exportCSV = () => {
-    const headers = ['Customer Name', 'Email', 'Rating Score', 'Date Submitted'];
+    const headers = ['Customer Name', 'Email', 'Customer Address', 'Rating Score', 'Date Submitted'];
     const rows = filteredAndSortedRatings.map((r) => [
       `"${(r.user?.name || '').replace(/"/g, '""')}"`,
       r.user?.email || '',
+      `"${(r.user?.address || '').replace(/"/g, '""')}"`,
       r.rating,
       new Date(r.createdAt).toLocaleDateString()
     ]);
@@ -345,12 +346,17 @@ export const OwnerDashboard = () => {
               ) : (
                 filteredAndSortedRatings.map((rating) => (
                   <tr key={rating.id}>
-                    <td style={{ fontWeight: 700, color: 'var(--text-headline)' }}>
-                      {rating.user?.name || 'Community Reviewer'}
+                    <td>
+                      <div style={{ fontWeight: 700, color: 'var(--text-headline)' }}>
+                        {rating.user?.name || 'Community Reviewer'}
+                      </div>
+                      {rating.user?.address && (
+                        <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 400, marginTop: '2px', maxWidth: '280px' }}>
+                          {rating.user.address}
+                        </div>
+                      )}
                     </td>
-                    <td style={{ color: 'var(--text-muted)' }}>
-                      {rating.user?.email || 'N/A'}
-                    </td>
+                    <td style={{ color: 'var(--text-muted)' }}>{rating.user?.email || 'N/A'}</td>
                     <td>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                         <StarRating rating={rating.rating} size={15} />
