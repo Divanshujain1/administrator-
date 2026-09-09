@@ -16,7 +16,9 @@ import {
   Download,
   Filter,
   ShieldCheck,
-  Eye
+  Eye,
+  TrendingUp,
+  Award
 } from 'lucide-react';
 
 export const AdminDashboard = () => {
@@ -69,7 +71,7 @@ export const AdminDashboard = () => {
       setStoreSortOrder(storeSortOrder === 'asc' ? 'desc' : 'asc');
     } else {
       setStoreSortField(field);
-      setStoreSortOrder('asc');
+      setStoreSortOrder(field === 'name' ? 'asc' : 'desc');
     }
   };
 
@@ -81,6 +83,22 @@ export const AdminDashboard = () => {
       setUserSortOrder('asc');
     }
   };
+
+  const platformAvg = useMemo(() => {
+    const valid = stores.filter((s) => s.avgRating > 0);
+    if (valid.length === 0) return '0.0';
+    const sum = valid.reduce((acc, curr) => acc + curr.avgRating, 0);
+    return (sum / valid.length).toFixed(1);
+  }, [stores]);
+
+  const userRoleCounts = useMemo(() => {
+    return {
+      all: users.length,
+      normal: users.filter((u) => u.role === 'USER').length,
+      owner: users.filter((u) => u.role === 'STORE_OWNER').length,
+      admin: users.filter((u) => u.role === 'ADMIN').length
+    };
+  }, [users]);
 
   const filteredStores = useMemo(() => {
     const q = storeSearch.toLowerCase();
@@ -95,7 +113,7 @@ export const AdminDashboard = () => {
       let valA = a[storeSortField] ?? '';
       let valB = b[storeSortField] ?? '';
 
-      if (storeSortField === 'avgRating') {
+      if (storeSortField === 'avgRating' || storeSortField === 'totalRatings') {
         valA = Number(valA) || 0;
         valB = Number(valB) || 0;
       } else {
@@ -137,12 +155,13 @@ export const AdminDashboard = () => {
   }, [users, userSearch, userRoleFilter, userSortField, userSortOrder]);
 
   const exportStoresCSV = () => {
-    const headers = ['ID', 'Name', 'Email', 'Address', 'Average Rating', 'Total Ratings'];
+    const headers = ['ID', 'Store Name', 'Email', 'Address', 'Owner', 'Average Rating', 'Total Ratings'];
     const rows = filteredStores.map((s) => [
       s.id,
       `"${s.name.replace(/"/g, '""')}"`,
       s.email,
       `"${s.address.replace(/"/g, '""')}"`,
+      `"${(s.owner?.name || 'Unassigned').replace(/"/g, '""')}"`,
       s.avgRating || 0,
       s.totalRatings || 0
     ]);
@@ -151,14 +170,15 @@ export const AdminDashboard = () => {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.setAttribute('href', url);
-    link.setAttribute('download', 'stores_export.csv');
+    link.setAttribute('download', 'roxiler_stores_export.csv');
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    addToast('Stores directory exported to CSV', 'success');
   };
 
   const exportUsersCSV = () => {
-    const headers = ['ID', 'Name', 'Email', 'Address', 'Role', 'Store Name', 'Store Rating'];
+    const headers = ['ID', 'Full Name', 'Email', 'Address', 'Role', 'Assigned Store', 'Store Rating'];
     const rows = filteredUsers.map((u) => [
       u.id,
       `"${u.name.replace(/"/g, '""')}"`,
@@ -173,10 +193,11 @@ export const AdminDashboard = () => {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.setAttribute('href', url);
-    link.setAttribute('download', 'users_export.csv');
+    link.setAttribute('download', 'roxiler_users_export.csv');
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    addToast('Users directory exported to CSV', 'success');
   };
 
   const handleCreateStore = async (storePayload) => {
@@ -202,18 +223,18 @@ export const AdminDashboard = () => {
     <div>
       <div className="dashboard-header">
         <div>
-          <h1 className="page-title">System Administrator</h1>
+          <h1 className="page-title">Administration Console</h1>
           <p className="page-subtitle">
-            Platform metrics, user directories, and store administration
+            System metrics, user directory governance, and retail store management
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: '0.75rem' }}>
+        <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
           <button
             onClick={() => setIsAddStoreOpen(true)}
             className="btn btn-primary btn-sm"
           >
-            <Plus size={16} /> Add Store
+            <Plus size={16} /> Register Store
           </button>
           <button
             onClick={() => setIsAddUserOpen(true)}
@@ -226,25 +247,32 @@ export const AdminDashboard = () => {
 
       <div className="stats-grid">
         <StatsCard
-          title="Total Registered Users"
+          title="Platform Users"
           value={stats.totalUsers}
           icon={Users}
           color="blue"
-          subtitle="All platform roles"
+          subtitle="Registered accounts"
         />
         <StatsCard
-          title="Total Stores"
+          title="Registered Stores"
           value={stats.totalStores}
           icon={Store}
           color="cyan"
-          subtitle="Registered outlets"
+          subtitle="Commercial outlets"
         />
         <StatsCard
-          title="Submitted Ratings"
+          title="Submitted Reviews"
           value={stats.totalRatings}
           icon={Star}
           color="amber"
-          subtitle="Customer evaluations"
+          subtitle="Verified feedback"
+        />
+        <StatsCard
+          title="Network Average"
+          value={`${platformAvg} ★`}
+          icon={Award}
+          color="blue"
+          subtitle="Satisfaction score"
         />
       </div>
 
@@ -278,8 +306,12 @@ export const AdminDashboard = () => {
             </div>
 
             <button onClick={exportStoresCSV} className="btn btn-outline btn-sm">
-              <Download size={15} /> Export CSV
+              <Download size={15} /> Export Stores CSV
             </button>
+          </div>
+
+          <div style={{ marginBottom: '1rem', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+            Showing {filteredStores.length} of {stores.length} outlets
           </div>
 
           <div className="table-container">
@@ -298,9 +330,10 @@ export const AdminDashboard = () => {
                   </th>
                   <th className="sortable" onClick={() => handleStoreSort('address')}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                      Address <ArrowUpDown size={13} />
+                      Physical Address <ArrowUpDown size={13} />
                     </div>
                   </th>
+                  <th>Assigned Owner</th>
                   <th className="sortable" onClick={() => handleStoreSort('avgRating')}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                       Overall Rating <ArrowUpDown size={13} />
@@ -311,17 +344,30 @@ export const AdminDashboard = () => {
               <tbody>
                 {filteredStores.length === 0 ? (
                   <tr>
-                    <td colSpan="4" style={{ textAlign: 'center', padding: '3rem', color: 'var(--text-muted)' }}>
-                      No stores found matching your criteria
+                    <td colSpan="5" style={{ textAlign: 'center', padding: '3rem', color: 'var(--text-muted)' }}>
+                      No stores found matching your query
                     </td>
                   </tr>
                 ) : (
                   filteredStores.map((store) => (
                     <tr key={store.id}>
-                      <td style={{ fontWeight: 600, color: '#f3f4f6' }}>{store.name}</td>
-                      <td style={{ color: 'var(--text-secondary)' }}>{store.email}</td>
-                      <td style={{ color: 'var(--text-secondary)', maxWidth: 320 }}>
+                      <td style={{ fontWeight: 700, color: 'var(--text-headline)' }}>
+                        {store.name}
+                      </td>
+                      <td style={{ color: 'var(--text-muted)' }}>{store.email}</td>
+                      <td style={{ color: 'var(--text-body)', maxWidth: 300 }}>
                         {store.address}
+                      </td>
+                      <td>
+                        {store.owner ? (
+                          <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-headline)' }}>
+                            {store.owner.name}
+                          </span>
+                        ) : (
+                          <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>
+                            Unassigned
+                          </span>
+                        )}
                       </td>
                       <td>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
@@ -362,16 +408,20 @@ export const AdminDashboard = () => {
                 value={userRoleFilter}
                 onChange={(e) => setUserRoleFilter(e.target.value)}
               >
-                <option value="ALL">All Roles</option>
-                <option value="USER">Normal Users</option>
-                <option value="STORE_OWNER">Store Owners</option>
-                <option value="ADMIN">Administrators</option>
+                <option value="ALL">All Roles ({userRoleCounts.all})</option>
+                <option value="USER">Normal Users ({userRoleCounts.normal})</option>
+                <option value="STORE_OWNER">Store Owners ({userRoleCounts.owner})</option>
+                <option value="ADMIN">Administrators ({userRoleCounts.admin})</option>
               </select>
             </div>
 
             <button onClick={exportUsersCSV} className="btn btn-outline btn-sm">
-              <Download size={15} /> Export CSV
+              <Download size={15} /> Export Users CSV
             </button>
+          </div>
+
+          <div style={{ marginBottom: '1rem', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+            Showing {filteredUsers.length} of {users.length} accounts
           </div>
 
           <div className="table-container">
@@ -380,12 +430,12 @@ export const AdminDashboard = () => {
                 <tr>
                   <th className="sortable" onClick={() => handleUserSort('name')}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                      Name <ArrowUpDown size={13} />
+                      Full Name <ArrowUpDown size={13} />
                     </div>
                   </th>
                   <th className="sortable" onClick={() => handleUserSort('email')}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                      Email <ArrowUpDown size={13} />
+                      Email Address <ArrowUpDown size={13} />
                     </div>
                   </th>
                   <th className="sortable" onClick={() => handleUserSort('address')}>
@@ -395,7 +445,7 @@ export const AdminDashboard = () => {
                   </th>
                   <th className="sortable" onClick={() => handleUserSort('role')}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                      Role <ArrowUpDown size={13} />
+                      Platform Role <ArrowUpDown size={13} />
                     </div>
                   </th>
                   <th>Actions</th>
@@ -411,26 +461,28 @@ export const AdminDashboard = () => {
                 ) : (
                   filteredUsers.map((user) => (
                     <tr key={user.id}>
-                      <td style={{ fontWeight: 600, color: '#f3f4f6' }}>{user.name}</td>
-                      <td style={{ color: 'var(--text-secondary)' }}>{user.email}</td>
-                      <td style={{ color: 'var(--text-secondary)', maxWidth: 280 }}>
+                      <td style={{ fontWeight: 700, color: 'var(--text-headline)' }}>
+                        {user.name}
+                      </td>
+                      <td style={{ color: 'var(--text-muted)' }}>{user.email}</td>
+                      <td style={{ color: 'var(--text-body)', maxWidth: 280 }}>
                         {user.address}
                       </td>
                       <td>
                         {user.role === 'ADMIN' && (
                           <span className="role-badge admin">
-                            <ShieldCheck size={12} /> Admin
+                            <ShieldCheck size={12} /> Administrator
                           </span>
                         )}
                         {user.role === 'STORE_OWNER' && (
-                          <div style={{ display: 'inline-flex', flexDirection: 'column', gap: '0.25rem' }}>
+                          <div style={{ display: 'inline-flex', flexDirection: 'column', gap: '0.3rem' }}>
                             <span className="role-badge owner">
                               <Store size={12} /> Store Owner
                             </span>
                             {user.store && (
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.78rem', color: '#fbbf24' }}>
-                                <Star size={12} fill="#fbbf24" />
-                                <span>{user.store.avgRating ? Number(user.store.avgRating).toFixed(1) : 'No ratings'}</span>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.78rem', color: '#b45309', fontWeight: 600 }}>
+                                <Star size={12} fill="#b45309" />
+                                <span>{user.store.name} ({user.store.avgRating ? Number(user.store.avgRating).toFixed(1) : 'No ratings'})</span>
                               </div>
                             )}
                           </div>
@@ -445,9 +497,9 @@ export const AdminDashboard = () => {
                         <button
                           onClick={() => openUserDetails(user)}
                           className="btn btn-secondary btn-sm"
-                          title="View Full User Details"
+                          title="View Full Profile Details"
                         >
-                          <Eye size={14} /> Details
+                          <Eye size={14} /> Profile
                         </button>
                       </td>
                     </tr>
