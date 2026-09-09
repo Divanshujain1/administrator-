@@ -170,27 +170,6 @@ export const HelpPage = ({ onNavigate }) => {
             Provision stores & users, multi-attribute filter matrix, export.
           </p>
         </div>
-
-        <div
-          onClick={() => setActiveTab('arch')}
-          style={{
-            background: activeTab === 'arch' ? '#f5f3ff' : '#ffffff',
-            border: `1.5px solid ${activeTab === 'arch' ? '#7c3aed' : 'var(--border-light)'}`,
-            borderRadius: '12px',
-            padding: '1.25rem',
-            cursor: 'pointer',
-            transition: 'all 0.2s ease',
-            boxShadow: 'var(--shadow-xs)'
-          }}
-        >
-          <div style={{ width: '38px', height: '38px', borderRadius: '10px', background: '#ede9fe', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#6d28d9', marginBottom: '0.75rem' }}>
-            <Database size={20} />
-          </div>
-          <h3 style={{ fontSize: '1.05rem', fontWeight: 700, marginBottom: '0.25rem' }}>Architecture & DB</h3>
-          <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', margin: 0 }}>
-            Relational schemas, composite unique keys, and PostgreSQL architecture.
-          </p>
-        </div>
       </div>
 
       <div style={{
@@ -319,56 +298,6 @@ export const HelpPage = ({ onNavigate }) => {
                 <div style={{ fontSize: '0.86rem', color: '#14532d', lineHeight: 1.5 }}>
                   In the Users Management table, store owners display their owned store and star score. Clicking "Profile" opens a comprehensive dossier showing full store rating breakdown and customer reviews.
                 </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {activeTab === 'arch' && (
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', marginBottom: '1rem' }}>
-              <Database size={22} color="#7c3aed" />
-              <h2 style={{ fontSize: '1.4rem', margin: 0 }}>Database & Technical Architecture Reference</h2>
-            </div>
-            <p style={{ color: 'var(--text-muted)', fontSize: '0.92rem', marginBottom: '1.5rem', lineHeight: 1.6 }}>
-              The platform is architected around strict relational integrity principles using Sequelize ORM v6 with dual-database flexibility.
-            </p>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1rem' }}>
-              <div style={{ padding: '1.25rem', background: '#f5f3ff', borderRadius: '10px', border: '1px solid #ede9fe' }}>
-                <h4 style={{ margin: '0 0 0.5rem 0', fontSize: '0.95rem', color: '#6d28d9', fontWeight: 700 }}>
-                  Composite Unique Key (userId, storeId)
-                </h4>
-                <p style={{ fontSize: '0.84rem', color: '#4c1d95', margin: 0, lineHeight: 1.5 }}>
-                  Guarantees that a user can submit only one rating per store, but allows in-place modifications via atomic database UPSERT logic.
-                </p>
-              </div>
-
-              <div style={{ padding: '1.25rem', background: '#f5f3ff', borderRadius: '10px', border: '1px solid #ede9fe' }}>
-                <h4 style={{ margin: '0 0 0.5rem 0', fontSize: '0.95rem', color: '#6d28d9', fontWeight: 700 }}>
-                  Zero-Setup SQLite Engine
-                </h4>
-                <p style={{ fontSize: '0.84rem', color: '#4c1d95', margin: 0, lineHeight: 1.5 }}>
-                  Pre-configured embedded SQLite database (backend/data/roxillar.sqlite) allowing immediate grading evaluation with zero database server installation.
-                </p>
-              </div>
-
-              <div style={{ padding: '1.25rem', background: '#f5f3ff', borderRadius: '10px', border: '1px solid #ede9fe' }}>
-                <h4 style={{ margin: '0 0 0.5rem 0', fontSize: '0.95rem', color: '#6d28d9', fontWeight: 700 }}>
-                  PostgreSQL / MySQL Ready
-                </h4>
-                <p style={{ fontSize: '0.84rem', color: '#4c1d95', margin: 0, lineHeight: 1.5 }}>
-                  Seamlessly toggle to PostgreSQL or MySQL by setting DB_DIALECT=postgres in backend/.env with zero code changes.
-                </p>
-              </div>
-
-              <div style={{ padding: '1.25rem', background: '#f5f3ff', borderRadius: '10px', border: '1px solid #ede9fe' }}>
-                <h4 style={{ margin: '0 0 0.5rem 0', fontSize: '0.95rem', color: '#6d28d9', fontWeight: 700 }}>
-                  System Audit & Action Logging
-                </h4>
-                <p style={{ fontSize: '0.84rem', color: '#4c1d95', margin: 0, lineHeight: 1.5 }}>
-                  Integrated enterprise audit trail tracking user sign-ins, store additions, customer ratings, and merchant responses.
-                </p>
               </div>
             </div>
           </div>
