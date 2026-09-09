@@ -37,6 +37,15 @@ export const api = {
     return handleResponse(res);
   },
 
+  googleAuth: async (payload) => {
+    const res = await fetch(`${API_BASE}/auth/google`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    return handleResponse(res);
+  },
+
   getMe: async () => {
     const res = await fetch(`${API_BASE}/auth/me`, {
       headers: getHeaders()

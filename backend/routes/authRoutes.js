@@ -10,6 +10,7 @@ const {
 
 router.post('/signup', validateSignup, authController.signup);
 router.post('/login', validateLogin, authController.login);
+router.post('/google', authController.googleAuth);
 router.get('/me', verifyToken, authController.getMe);
 router.post('/change-password', verifyToken, validateChangePassword, authController.changePassword);
 

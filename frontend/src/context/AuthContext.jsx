@@ -67,6 +67,20 @@ export const AuthProvider = ({ children }) => {
     return await api.changePassword(currentPassword, newPassword);
   };
 
+  const loginWithGoogle = async () => {
+    const googleUser = await firebaseService.signInWithGoogle();
+    const data = await api.googleAuth({
+      email: googleUser.email,
+      name: googleUser.displayName,
+      googleUid: googleUser.uid
+    });
+    setToken(data.token);
+    setUser(data.user);
+    localStorage.setItem('roxillar_token', data.token);
+    localStorage.setItem('roxillar_user', JSON.stringify(data.user));
+    return data.user;
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -75,6 +89,7 @@ export const AuthProvider = ({ children }) => {
         loading,
         login,
         signup,
+        loginWithGoogle,
         logout,
         changePassword,
         isAuthenticated: !!token && !!user

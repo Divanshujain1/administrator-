@@ -111,9 +111,52 @@ const changePassword = async (req, res) => {
   }
 };
 
+const googleAuth = async (req, res) => {
+  try {
+    const { email, name, googleUid } = req.body;
+
+    if (!email || !googleUid) {
+      return res.status(400).json({ message: 'Email and Google UID are required' });
+    }
+
+    let user = await User.findOne({
+      where: { email },
+      include: [{ model: Store, as: 'store' }]
+    });
+
+    if (!user) {
+      const randomPassword = await bcrypt.hash(googleUid + Date.now().toString(), 10);
+      user = await User.create({
+        name: name || email.split('@')[0].padEnd(20, ' ').substring(0, 60),
+        email,
+        password: randomPassword,
+        address: 'Registered via Google Sign-In',
+        role: 'USER'
+      });
+      user = await User.findOne({
+        where: { id: user.id },
+        include: [{ model: Store, as: 'store' }]
+      });
+    }
+
+    const token = generateToken(user);
+    const userJson = user.toJSON();
+    delete userJson.password;
+
+    return res.json({
+      message: user ? 'Google login successful' : 'Google registration successful',
+      token,
+      user: userJson
+    });
+  } catch (err) {
+    return res.status(500).json({ message: 'Google authentication failed', error: err.message });
+  }
+};
+
 module.exports = {
   signup,
   login,
   getMe,
-  changePassword
+  changePassword,
+  googleAuth
 };
