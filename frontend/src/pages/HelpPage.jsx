@@ -52,8 +52,8 @@ export const HelpPage = ({ onNavigate }) => {
       a: 'Yes. In the Administration Console, clicking "Profile" on any user with the STORE_OWNER role opens a detailed modal displaying their owned store name, store address, contact email, overall average rating, and total customer reviews.'
     },
     {
-      q: 'How does the Firebase Cloud integration work alongside SQL?',
-      a: 'The primary relational database is managed locally with Sequelize (SQLite/PostgreSQL). Firebase Cloud Firestore operates as a synchronized real-time data pipeline, allowing one-click synchronization of all stores, users, and ratings to Google Cloud.'
+      q: 'How does the System Audit Logging and Data Export work?',
+      a: 'All major platform actions (user registration, store creation, rating submissions, merchant review responses) are recorded in the relational AuditLog table. Administrators and Store Owners can also export full CSV reports directly from their respective dashboards.'
     }
   ];
 
@@ -188,7 +188,7 @@ export const HelpPage = ({ onNavigate }) => {
           </div>
           <h3 style={{ fontSize: '1.05rem', fontWeight: 700, marginBottom: '0.25rem' }}>Architecture & DB</h3>
           <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', margin: 0 }}>
-            Relational schemas, composite keys, SQLite & Firebase sync.
+            Relational schemas, composite unique keys, and PostgreSQL architecture.
           </p>
         </div>
       </div>
@@ -364,10 +364,10 @@ export const HelpPage = ({ onNavigate }) => {
 
               <div style={{ padding: '1.25rem', background: '#f5f3ff', borderRadius: '10px', border: '1px solid #ede9fe' }}>
                 <h4 style={{ margin: '0 0 0.5rem 0', fontSize: '0.95rem', color: '#6d28d9', fontWeight: 700 }}>
-                  Firebase Cloud Sync
+                  System Audit & Action Logging
                 </h4>
                 <p style={{ fontSize: '0.84rem', color: '#4c1d95', margin: 0, lineHeight: 1.5 }}>
-                  Integrated Cloud Firestore pipeline (intrusion-detection-51980) syncing stores, users, and ratings in real time.
+                  Integrated enterprise audit trail tracking user sign-ins, store additions, customer ratings, and merchant responses.
                 </p>
               </div>
             </div>
