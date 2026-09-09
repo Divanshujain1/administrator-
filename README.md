@@ -14,7 +14,7 @@ An enterprise-grade, full-stack web application engineered for the **FullStack T
 
 | Service | Environment | Live URL |
 |---|---|---|
-| 🌐 **Frontend Application** | Production (Vercel) | [https://frontend-divanshujain1s-projects.vercel.app](https://frontend-divanshujain1s-projects.vercel.app) |
+| 🌐 **Frontend Application** | Production (Vercel) | live :   https://frontend-dusky-chi-m5ppjisvd5.vercel.app/ ) |
 | ⚙️ **Backend REST API** | Production (Render) | [https://administrator-djx4.onrender.com](https://administrator-djx4.onrender.com) |
 | 🗄️ **API Health Check** | Live Database Status | [https://administrator-djx4.onrender.com/api/health](https://administrator-djx4.onrender.com/api/health) |
 | 🐙 **GitHub Repository** | Source Code & CI/CD | [https://github.com/Divanshujain1/administrator-](https://github.com/Divanshujain1/administrator-) |
