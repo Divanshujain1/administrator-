@@ -7,9 +7,11 @@ let sequelize;
 if (process.env.DATABASE_URL) {
   // Cloud PostgreSQL (Render PostgreSQL, Neon.tech, Supabase, Railway)
   const isPostgres = process.env.DATABASE_URL.startsWith('postgres');
+  const isInternalRender = process.env.DATABASE_URL.includes('dpg-') && !process.env.DATABASE_URL.includes('.render.com');
+
   sequelize = new Sequelize(process.env.DATABASE_URL, {
     dialect: isPostgres ? 'postgres' : 'sqlite',
-    dialectOptions: isPostgres ? {
+    dialectOptions: (isPostgres && !isInternalRender) ? {
       ssl: {
         require: true,
         rejectUnauthorized: false
