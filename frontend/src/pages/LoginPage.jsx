@@ -43,9 +43,14 @@ export const LoginPage = ({ onNavigate }) => {
       addToast(`Welcome, ${loggedUser.name}!`, 'success');
       onNavigate('dashboard');
     } catch (err) {
-      const msg = err.code === 'auth/popup-closed-by-user'
-        ? 'Google sign-in was cancelled'
-        : err.message || 'Google sign-in failed';
+      let msg = 'Google sign-in failed';
+      if (err.code === 'auth/popup-closed-by-user') {
+        msg = 'Google sign-in was cancelled';
+      } else if (err.code === 'auth/unauthorized-domain') {
+        msg = 'This domain is not whitelisted in Firebase yet. Please use the Email & Password login below or add your Vercel domain in Firebase Console.';
+      } else if (err.message) {
+        msg = err.message;
+      }
       setError(msg);
     } finally {
       setGoogleLoading(false);
