@@ -39,17 +39,6 @@ export const Footer = ({ onNavigate }) => {
             <p className="footer-brand-desc">
               Full-Stack Store Rating & Discovery Platform engineered with strict relational schemas, role-based authorization (RBAC), multi-attribute query filtering, merchant review responses, and CSV report export.
             </p>
-            <div className="footer-compliance-pills">
-              <span className="compliance-pill">
-                <Shield size={12} /> RBAC Protected
-              </span>
-              <span className="compliance-pill">
-                <Database size={12} /> SQLite + Sequelize
-              </span>
-              <span className="compliance-pill">
-                <Code2 size={12} color="#60a5fa" /> React + Vite + Node
-              </span>
-            </div>
           </div>
 
           <div className="footer-col">
