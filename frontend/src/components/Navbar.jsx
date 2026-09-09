@@ -8,7 +8,6 @@ import {
   User,
   Search,
   ChevronDown,
-  Flame,
   HelpCircle,
   LayoutGrid,
   Home,
@@ -81,8 +80,7 @@ export const Navbar = ({ onOpenPasswordModal, onOpenFirebaseModal, onNavigate, c
 
   const appSwitcherItems = [
     { label: 'Store Directory', desc: 'Browse & rate stores', icon: Store, action: () => onNavigate(isAuthenticated ? 'dashboard' : 'splash') },
-    { label: 'Help Center', desc: 'Documentation & guides', icon: BookOpen, action: () => onNavigate('help') },
-    { label: 'Firebase Console', desc: 'Cloud sync status', icon: Flame, action: onOpenFirebaseModal }
+    { label: 'Help Center', desc: 'Documentation & guides', icon: BookOpen, action: () => onNavigate('help') }
   ];
 
   const roleStyle = user ? getRoleColor(user.role) : {};
@@ -165,11 +163,6 @@ export const Navbar = ({ onOpenPasswordModal, onOpenFirebaseModal, onNavigate, c
             <span className="atl-search-placeholder">Search</span>
             <kbd className="atl-kbd">Ctrl+K</kbd>
           </button>
-
-          <div className="atl-status-chip" onClick={onOpenFirebaseModal} title="Firebase Cloud Sync">
-            <span className="atl-status-dot"></span>
-            <Flame size={13} color="#f59e0b" />
-          </div>
 
           {isAuthenticated && user ? (
             <div className="atl-user-area" ref={userMenuRef}>
@@ -260,10 +253,6 @@ export const Navbar = ({ onOpenPasswordModal, onOpenFirebaseModal, onNavigate, c
               <button className="atl-search-hint-item" onClick={() => { onNavigate(isAuthenticated ? 'dashboard' : 'splash'); setSearchOpen(false); }}>
                 <Home size={14} />
                 <span>{isAuthenticated ? 'Dashboard' : 'Overview'}</span>
-              </button>
-              <button className="atl-search-hint-item" onClick={() => { onOpenFirebaseModal(); setSearchOpen(false); }}>
-                <Flame size={14} />
-                <span>Firebase Cloud Status</span>
               </button>
             </div>
           </div>
