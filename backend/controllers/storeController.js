@@ -23,6 +23,7 @@ const getStores = async (req, res) => {
     if (search) {
       where[Op.or] = [
         { name: { [Op.like]: `%${search}%` } },
+        { email: { [Op.like]: `%${search}%` } },
         { address: { [Op.like]: `%${search}%` } }
       ];
     }
