@@ -7,8 +7,11 @@ import {
   Users, 
   CheckCircle2, 
   ArrowUpRight,
-  Flame,
-  Terminal,
+  Phone,
+  Mail,
+  Github,
+  Code2,
+  ExternalLink,
   Layers,
   HelpCircle,
   FileText
@@ -30,21 +33,21 @@ export const Footer = ({ onNavigate }) => {
               </div>
               <div>
                 <span className="footer-brand-title">Roxiler</span>
-                <span className="footer-brand-tag">SYSTEMS</span>
+                <span className="footer-brand-tag">ENTERPRISE</span>
               </div>
             </div>
             <p className="footer-brand-desc">
-              Enterprise Store Reputation & Rating Governance Platform. Engineered with strict relational constraints, multi-attribute filtering, and real-time cloud data pipelines.
+              Full-Stack Store Rating & Discovery Platform engineered with strict relational schemas, role-based authorization (RBAC), multi-attribute query filtering, merchant review responses, and CSV report export.
             </p>
             <div className="footer-compliance-pills">
               <span className="compliance-pill">
                 <Shield size={12} /> RBAC Protected
               </span>
               <span className="compliance-pill">
-                <Database size={12} /> SQLite + Postgres
+                <Database size={12} /> SQLite + Sequelize
               </span>
               <span className="compliance-pill">
-                <Flame size={12} color="#f59e0b" /> Firebase Cloud
+                <Code2 size={12} color="#60a5fa" /> React + Vite + Node
               </span>
             </div>
           </div>
@@ -69,65 +72,81 @@ export const Footer = ({ onNavigate }) => {
               </li>
               <li>
                 <button onClick={() => onNavigate('help')} className="footer-link-btn">
-                  Documentation & Knowledge Base
+                  Documentation & API Matrix
                 </button>
               </li>
             </ul>
           </div>
 
           <div className="footer-col">
-            <h4 className="footer-col-title">User Roles & Access</h4>
+            <h4 className="footer-col-title">Core Capabilities</h4>
             <ul className="footer-links">
               <li>
                 <span className="footer-role-item">
-                  <strong>System Administrator:</strong> Full store & user governance
+                  <strong>Admin Governance:</strong> Stores, users, and audit trail
                 </span>
               </li>
               <li>
                 <span className="footer-role-item">
-                  <strong>Store Owner:</strong> Analytics, reviews & customer audit
+                  <strong>Merchant Portal:</strong> Score velocity & review replies
                 </span>
               </li>
               <li>
                 <span className="footer-role-item">
-                  <strong>Normal User:</strong> Store discovery & 1–5 star ratings
+                  <strong>Consumer Discovery:</strong> Search & authentic ratings
                 </span>
               </li>
               <li>
                 <span className="footer-role-item">
-                  <strong>Single Sign-On:</strong> Unified JWT authentication flow
+                  <strong>Reporting Suite:</strong> One-click CSV export engine
                 </span>
               </li>
             </ul>
           </div>
 
           <div className="footer-col">
-            <h4 className="footer-col-title">Technical Specifications</h4>
+            <h4 className="footer-col-title">Developer & Contact</h4>
             <ul className="footer-links">
               <li>
-                <span className="footer-spec-item">
-                  <CheckCircle2 size={13} color="#10b981" /> Composite Unique Key: <code>(userId, storeId)</code>
-                </span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#e2e8f0', fontWeight: 700, fontSize: '0.9rem', marginBottom: '0.2rem' }}>
+                  <span>Divanshu Jain</span>
+                  <span style={{ fontSize: '0.7rem', padding: '1px 6px', borderRadius: '4px', background: 'rgba(59, 130, 246, 0.2)', color: '#60a5fa' }}>
+                    Author
+                  </span>
+                </div>
               </li>
               <li>
-                <span className="footer-spec-item">
-                  <CheckCircle2 size={13} color="#10b981" /> Name Validation: 20 to 60 characters
-                </span>
+                <a 
+                  href="tel:8905502534" 
+                  className="footer-link-btn"
+                  style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#94a3b8', textDecoration: 'none' }}
+                >
+                  <Phone size={14} color="#38bdf8" />
+                  <span>+91 8905502534</span>
+                </a>
               </li>
               <li>
-                <span className="footer-spec-item">
-                  <CheckCircle2 size={13} color="#10b981" /> Password: 8–16 chars, 1 upper, 1 special
-                </span>
+                <a 
+                  href="mailto:gokharudivanshu@gmail.com" 
+                  className="footer-link-btn"
+                  style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#94a3b8', textDecoration: 'none' }}
+                >
+                  <Mail size={14} color="#f59e0b" />
+                  <span>gokharudivanshu@gmail.com</span>
+                </a>
               </li>
               <li>
-                <span className="footer-spec-item">
-                  <CheckCircle2 size={13} color="#10b981" /> Address Limit: Maximum 400 characters
-                </span>
-              </li>
-              <li>
-                <span className="footer-spec-item">
-                  <CheckCircle2 size={13} color="#10b981" /> Rating Scale: Strict 1 to 5 integer check
-                </span>
+                <a 
+                  href="https://github.com/Divanshujain1" 
+                  target="_blank" 
+                  rel="noopener noreferrer" 
+                  className="footer-link-btn"
+                  style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#94a3b8', textDecoration: 'none' }}
+                >
+                  <Github size={14} color="#a78bfa" />
+                  <span>github.com/Divanshujain1</span>
+                  <ExternalLink size={11} style={{ opacity: 0.6 }} />
+                </a>
               </li>
             </ul>
           </div>
@@ -135,17 +154,17 @@ export const Footer = ({ onNavigate }) => {
 
         <div className="footer-bottom">
           <div className="footer-bottom-left">
-            <span>© 2025–2026 Roxiler Systems Pvt Ltd. All rights reserved.</span>
+            <span>© 2025–2026 Divanshu Jain. All rights reserved.</span>
             <span className="footer-dot">•</span>
-            <span>Coding Challenge Assessment Edition</span>
+            <span>Assignment Assessment Edition</span>
           </div>
 
           <div className="footer-bottom-right">
             <div className="footer-status-pill">
               <span className="footer-status-dot"></span>
-              <span>All Systems Operational (SQLite + Cloud Active)</span>
+              <span>Backend & Database Active (Port 5000)</span>
             </div>
-            <span className="footer-version-tag">v2.5.0-enterprise</span>
+            <span className="footer-version-tag">v2.5.0</span>
           </div>
         </div>
       </div>
