@@ -32,6 +32,11 @@ const Store = sequelize.define('Store', {
   ownerId: {
     type: DataTypes.INTEGER,
     allowNull: true
+  },
+  category: {
+    type: DataTypes.STRING(100),
+    allowNull: false,
+    defaultValue: 'Retail & Shopping'
   }
 }, {
   tableName: 'stores',

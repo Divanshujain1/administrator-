@@ -124,5 +124,21 @@ export const api = {
       headers: getHeaders()
     });
     return handleResponse(res);
+  },
+
+  replyToRating: async (ratingId, ownerReply) => {
+    const res = await fetch(`${API_BASE}/ratings/${ratingId}/reply`, {
+      method: 'POST',
+      headers: getHeaders(),
+      body: JSON.stringify({ ownerReply })
+    });
+    return handleResponse(res);
+  },
+
+  getAuditLogs: async () => {
+    const res = await fetch(`${API_BASE}/admin/audit-logs`, {
+      headers: getHeaders()
+    });
+    return handleResponse(res);
   }
 };

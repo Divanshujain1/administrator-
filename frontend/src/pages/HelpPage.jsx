@@ -432,94 +432,33 @@ export const HelpPage = ({ onNavigate }) => {
         </div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1.25rem', marginBottom: '2rem' }}>
-
-        <div style={{
-          background: '#eff6ff',
-          border: '1px solid #bfdbfe',
-          borderRadius: '12px',
-          padding: '1.75rem',
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.65rem' }}>
-            <Sparkles size={20} color="#010ED0" />
-            <h4 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: '#1e40af' }}>
-              Test All Portals
-            </h4>
-          </div>
-          <p style={{ margin: '0 0 1.25rem 0', fontSize: '0.88rem', color: '#3b82f6', lineHeight: 1.55 }}>
-            Launch the Evaluator Demo Sandbox with 1-click pre-filled test credentials for Admin, Store Owner, and Normal User.
+      <div style={{
+        background: '#eff6ff',
+        border: '1px solid #bfdbfe',
+        borderRadius: '12px',
+        padding: '1.5rem 2rem',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        flexWrap: 'wrap',
+        gap: '1rem'
+      }}>
+        <div>
+          <h4 style={{ margin: '0 0 0.25rem 0', fontSize: '1.05rem', fontWeight: 700, color: '#1e40af' }}>
+            Ready to test all portal functionalities?
+          </h4>
+          <p style={{ margin: 0, fontSize: '0.85rem', color: '#3b82f6' }}>
+            Launch the Evaluator Demo Sandbox with 1-click pre-filled test personas.
           </p>
-          <button
-            onClick={() => onNavigate('login')}
-            className="btn btn-primary"
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', width: '100%', justifyContent: 'center' }}
-          >
-            Open Evaluator Demo
-            <ArrowRight size={15} />
-          </button>
         </div>
-
-        <div style={{
-          background: '#ffffff',
-          border: '1px solid var(--border-light)',
-          borderRadius: '12px',
-          padding: '1.75rem',
-          boxShadow: 'var(--shadow-xs)'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.65rem' }}>
-            <Flame size={20} color="#010ED0" />
-            <h4 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-headline)' }}>
-              Contact & Support
-            </h4>
-          </div>
-          <p style={{ margin: '0 0 1rem 0', fontSize: '0.88rem', color: 'var(--text-muted)', lineHeight: 1.55 }}>
-            For evaluation queries, technical questions, or feedback about this platform, reach out directly.
-          </p>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-            <a
-              href="mailto:divanshujain1@gmail.com"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.55rem',
-                padding: '0.65rem 1rem',
-                borderRadius: '8px',
-                background: 'var(--bg-tint-blue)',
-                border: '1px solid #c7d2fe',
-                color: 'var(--primary)',
-                fontWeight: 600,
-                fontSize: '0.88rem',
-                textDecoration: 'none',
-                transition: 'box-shadow 0.15s ease'
-              }}
-            >
-              <SlidersHorizontal size={15} />
-              divanshujain1@gmail.com
-            </a>
-            <a
-              href="https://github.com/Divanshujain1/administrator-"
-              target="_blank"
-              rel="noreferrer"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.55rem',
-                padding: '0.65rem 1rem',
-                borderRadius: '8px',
-                background: 'var(--bg-subtle)',
-                border: '1px solid var(--border-light)',
-                color: 'var(--text-headline)',
-                fontWeight: 600,
-                fontSize: '0.88rem',
-                textDecoration: 'none'
-              }}
-            >
-              <ArrowUpRight size={15} />
-              GitHub Repository
-            </a>
-          </div>
-        </div>
-
+        <button
+          onClick={() => onNavigate('login')}
+          className="btn btn-primary"
+          style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}
+        >
+          Open Evaluator Demo
+          <ArrowRight size={15} />
+        </button>
       </div>
     </div>
   );

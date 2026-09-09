@@ -37,6 +37,8 @@ export const AdminDashboard = ({ onOpenFirebaseModal }) => {
   const [stats, setStats] = useState({ totalUsers: 0, totalStores: 0, totalRatings: 0 });
   const [stores, setStores] = useState([]);
   const [users, setUsers] = useState([]);
+  const [auditLogs, setAuditLogs] = useState([]);
+  const [auditSearch, setAuditSearch] = useState('');
   const [loading, setLoading] = useState(true);
 
   const [storeSearch, setStoreSearch] = useState('');
@@ -63,14 +65,16 @@ export const AdminDashboard = ({ onOpenFirebaseModal }) => {
   const fetchData = async () => {
     setLoading(true);
     try {
-      const [statsData, storesData, usersData] = await Promise.all([
+      const [statsData, storesData, usersData, auditData] = await Promise.all([
         api.getAdminStats(),
         api.getStores(),
-        api.getUsers()
+        api.getUsers(),
+        api.getAuditLogs().catch(() => ({ logs: [] }))
       ]);
       setStats(statsData || { totalUsers: 0, totalStores: 0, totalRatings: 0 });
       setStores(storesData?.stores || storesData || []);
       setUsers(usersData?.users || usersData || []);
+      setAuditLogs(auditData?.logs || []);
     } catch {
       addToast('Failed to refresh data from server', 'error');
     } finally {
@@ -274,6 +278,18 @@ export const AdminDashboard = ({ onOpenFirebaseModal }) => {
 
     return result;
   }, [users, userSearch, userNameFilter, userEmailFilter, userAddressFilter, userRoleFilter, userSortField, userSortOrder]);
+
+  const filteredAuditLogs = useMemo(() => {
+    const q = auditSearch.toLowerCase().trim();
+    if (!q) return auditLogs;
+    return auditLogs.filter((log) => {
+      const action = (log.action || '').toLowerCase();
+      const details = (log.details || '').toLowerCase();
+      const email = (log.userEmail || '').toLowerCase();
+      const role = (log.role || '').toLowerCase();
+      return action.includes(q) || details.includes(q) || email.includes(q) || role.includes(q);
+    });
+  }, [auditLogs, auditSearch]);
 
   const isStoreFilterActive = Boolean(storeSearch || storeNameFilter || storeEmailFilter || storeAddressFilter || storeRatingFilter !== 'ALL');
   const isUserFilterActive = Boolean(userSearch || userNameFilter || userEmailFilter || userAddressFilter || userRoleFilter !== 'ALL');
@@ -577,6 +593,12 @@ export const AdminDashboard = ({ onOpenFirebaseModal }) => {
           onClick={() => setActiveTab('users')}
         >
           Users Management ({users.length})
+        </button>
+        <button
+          className={`tab-btn ${activeTab === 'audit' ? 'active' : ''}`}
+          onClick={() => setActiveTab('audit')}
+        >
+          <ShieldCheck size={14} style={{ display: 'inline', marginRight: '4px' }} /> System Audit Logs ({auditLogs.length})
         </button>
       </div>
 
@@ -1136,6 +1158,97 @@ export const AdminDashboard = ({ onOpenFirebaseModal }) => {
                 )}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {activeTab === 'audit' && (
+        <div>
+          <div style={{
+            background: '#ffffff',
+            border: '1px solid var(--border-light, #e2e8f0)',
+            borderRadius: '12px',
+            padding: '1.25rem',
+            marginBottom: '1.25rem',
+            boxShadow: 'var(--shadow-xs)'
+          }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <ShieldCheck size={18} color="#010ED0" />
+                <span style={{ fontSize: '0.88rem', fontWeight: 700, color: 'var(--text-dark)' }}>
+                  System Security & Action Audit Trail
+                </span>
+              </div>
+              <div style={{ width: '280px' }}>
+                <input
+                  type="text"
+                  className="input-field"
+                  style={{ padding: '0.5rem 0.75rem', fontSize: '0.85rem' }}
+                  placeholder="Search audit logs..."
+                  value={auditSearch}
+                  onChange={(e) => setAuditSearch(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="table-container">
+              <table className="custom-table">
+                <thead>
+                  <tr>
+                    <th>Timestamp</th>
+                    <th>Action</th>
+                    <th>Details</th>
+                    <th>User</th>
+                    <th>Role</th>
+                    <th>IP Address</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredAuditLogs.length === 0 ? (
+                    <tr>
+                      <td colSpan="6" style={{ textAlign: 'center', padding: '3rem', color: 'var(--text-muted)' }}>
+                        No audit events recorded yet
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredAuditLogs.map((log) => (
+                      <tr key={log.id}>
+                        <td style={{ fontSize: '0.78rem', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
+                          {new Date(log.createdAt).toLocaleString()}
+                        </td>
+                        <td>
+                          <span style={{
+                            fontSize: '0.72rem',
+                            fontWeight: 800,
+                            padding: '3px 8px',
+                            borderRadius: '6px',
+                            background: log.action.includes('REGISTER') || log.action.includes('CREATE') ? '#ecfdf5' : log.action.includes('REPLY') ? '#eff6ff' : '#fffbeb',
+                            color: log.action.includes('REGISTER') || log.action.includes('CREATE') ? '#047857' : log.action.includes('REPLY') ? '#1d4ed8' : '#b45309',
+                            border: '1px solid currentColor'
+                          }}>
+                            {log.action}
+                          </span>
+                        </td>
+                        <td style={{ fontSize: '0.85rem', color: 'var(--text-dark)', maxWidth: '320px' }}>
+                          {log.details}
+                        </td>
+                        <td style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-body)' }}>
+                          {log.userEmail || 'System'}
+                        </td>
+                        <td>
+                          <span className={`role-badge ${(log.role || 'user').toLowerCase()}`}>
+                            {log.role || 'System'}
+                          </span>
+                        </td>
+                        <td style={{ fontSize: '0.78rem', fontFamily: 'monospace', color: 'var(--text-muted)' }}>
+                          {log.ipAddress || '127.0.0.1'}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       )}

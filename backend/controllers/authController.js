@@ -1,6 +1,7 @@
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { User, Store } = require('../models');
+const logAudit = require('../utils/auditLogger');
 
 const generateToken = (user) => {
   return jwt.sign(
@@ -27,6 +28,13 @@ const signup = async (req, res) => {
       password: hashedPassword,
       address,
       role: 'USER'
+    });
+
+    await logAudit({
+      action: 'USER_REGISTERED',
+      details: `New normal user registered: ${email} (${name})`,
+      user: { id: user.id, email: user.email, role: user.role },
+      req
     });
 
     const token = generateToken(user);
@@ -60,6 +68,13 @@ const login = async (req, res) => {
     if (!isMatch) {
       return res.status(401).json({ message: 'Invalid email or password' });
     }
+
+    await logAudit({
+      action: 'USER_LOGIN',
+      details: `User logged in: ${user.email} [Role: ${user.role}]`,
+      user,
+      req
+    });
 
     const token = generateToken(user);
     const userJson = user.toJSON();
@@ -105,6 +120,13 @@ const changePassword = async (req, res) => {
     user.password = hashedPassword;
     await user.save();
 
+    await logAudit({
+      action: 'PASSWORD_CHANGED',
+      details: `User changed password: ${user.email}`,
+      user: req.user,
+      req
+    });
+
     return res.json({ message: 'Password updated successfully' });
   } catch (err) {
     return res.status(500).json({ message: 'Error changing password', error: err.message });
@@ -124,7 +146,10 @@ const googleAuth = async (req, res) => {
       include: [{ model: Store, as: 'store' }]
     });
 
+    let isNewUser = false;
+
     if (!user) {
+      isNewUser = true;
       const randomPassword = await bcrypt.hash(googleUid + Date.now().toString(), 10);
       user = await User.create({
         name: name || email.split('@')[0].padEnd(20, ' ').substring(0, 60),
@@ -139,12 +164,19 @@ const googleAuth = async (req, res) => {
       });
     }
 
+    await logAudit({
+      action: isNewUser ? 'GOOGLE_SIGNUP' : 'GOOGLE_LOGIN',
+      details: `Google Auth success for ${email}`,
+      user,
+      req
+    });
+
     const token = generateToken(user);
     const userJson = user.toJSON();
     delete userJson.password;
 
     return res.json({
-      message: user ? 'Google login successful' : 'Google registration successful',
+      message: isNewUser ? 'Google registration successful' : 'Google login successful',
       token,
       user: userJson
     });

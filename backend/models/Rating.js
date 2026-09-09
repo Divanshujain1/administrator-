@@ -22,6 +22,14 @@ const Rating = sequelize.define('Rating', {
       min: 1,
       max: 5
     }
+  },
+  ownerReply: {
+    type: DataTypes.TEXT,
+    allowNull: true
+  },
+  ownerRepliedAt: {
+    type: DataTypes.DATE,
+    allowNull: true
   }
 }, {
   tableName: 'ratings',

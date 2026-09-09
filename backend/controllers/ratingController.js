@@ -1,4 +1,5 @@
 const { Rating, Store, User } = require('../models');
+const logAudit = require('../utils/auditLogger');
 
 const submitRating = async (req, res) => {
   try {
@@ -17,6 +18,14 @@ const submitRating = async (req, res) => {
     if (existingRating) {
       existingRating.rating = rating;
       await existingRating.save();
+
+      await logAudit({
+        action: 'RATING_MODIFIED',
+        details: `User rated store "${store.name}" with ${rating} stars`,
+        user: req.user,
+        req
+      });
+
       return res.json({
         message: 'Rating modified successfully',
         rating: existingRating
@@ -27,6 +36,13 @@ const submitRating = async (req, res) => {
       userId,
       storeId,
       rating
+    });
+
+    await logAudit({
+      action: 'RATING_SUBMITTED',
+      details: `User submitted ${rating}-star rating for store "${store.name}"`,
+      user: req.user,
+      req
     });
 
     return res.status(201).json({
@@ -78,7 +94,8 @@ const getOwnerDashboard = async (req, res) => {
         id: store.id,
         name: store.name,
         email: store.email,
-        address: store.address
+        address: store.address,
+        category: store.category
       },
       avgRating,
       totalRatings,
@@ -89,7 +106,50 @@ const getOwnerDashboard = async (req, res) => {
   }
 };
 
+const replyToRating = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { ownerReply } = req.body;
+    const ownerId = req.user.id;
+
+    if (!ownerReply || !ownerReply.trim()) {
+      return res.status(400).json({ message: 'Reply text is required' });
+    }
+
+    const rating = await Rating.findByPk(id, {
+      include: [{ model: Store, as: 'store' }]
+    });
+
+    if (!rating) {
+      return res.status(404).json({ message: 'Rating not found' });
+    }
+
+    if (rating.store.ownerId !== ownerId) {
+      return res.status(403).json({ message: 'Unauthorized: You are not the owner of this store' });
+    }
+
+    rating.ownerReply = ownerReply.trim();
+    rating.ownerRepliedAt = new Date();
+    await rating.save();
+
+    await logAudit({
+      action: 'OWNER_REPLIED_TO_RATING',
+      details: `Store owner replied to review ID ${rating.id} for "${rating.store.name}"`,
+      user: req.user,
+      req
+    });
+
+    return res.json({
+      message: 'Reply posted successfully',
+      rating
+    });
+  } catch (err) {
+    return res.status(500).json({ message: 'Error posting reply', error: err.message });
+  }
+};
+
 module.exports = {
   submitRating,
-  getOwnerDashboard
+  getOwnerDashboard,
+  replyToRating
 };

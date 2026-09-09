@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { api } from '../services/api';
 import { StarRating } from '../components/StarRating';
 import { useToast } from '../components/Toast';
+import { exportReviewsToCSV } from '../utils/csvExporter';
 import {
   Store,
   Star,
@@ -13,8 +14,10 @@ import {
   Mail,
   TrendingUp,
   Search,
-  CheckCircle,
-  BarChart2
+  MessageSquare,
+  CheckCircle2,
+  Send,
+  X
 } from 'lucide-react';
 
 export const OwnerDashboard = () => {
@@ -27,6 +30,10 @@ export const OwnerDashboard = () => {
 
   const [sortField, setSortField] = useState('date');
   const [sortOrder, setSortOrder] = useState('desc');
+
+  const [replyingRatingId, setReplyingRatingId] = useState(null);
+  const [replyText, setReplyText] = useState('');
+  const [sendingReply, setSendingReply] = useState(false);
 
   const fetchDashboard = async () => {
     setLoading(true);
@@ -50,6 +57,35 @@ export const OwnerDashboard = () => {
     } else {
       setSortField(field);
       setSortOrder(field === 'name' ? 'asc' : 'desc');
+    }
+  };
+
+  const handleOpenReply = (rating) => {
+    setReplyingRatingId(rating.id);
+    setReplyText(rating.ownerReply || '');
+  };
+
+  const handleCancelReply = () => {
+    setReplyingRatingId(null);
+    setReplyText('');
+  };
+
+  const handleSubmitReply = async (ratingId) => {
+    if (!replyText.trim()) {
+      addToast('Please type a response message', 'error');
+      return;
+    }
+    setSendingReply(true);
+    try {
+      await api.replyToRating(ratingId, replyText);
+      addToast('Merchant response published to customer review!', 'success');
+      setReplyingRatingId(null);
+      setReplyText('');
+      fetchDashboard();
+    } catch (err) {
+      addToast(err.message || 'Failed to submit response', 'error');
+    } finally {
+      setSendingReply(false);
     }
   };
 
@@ -111,24 +147,8 @@ export const OwnerDashboard = () => {
   }, [ratingsList, reviewSearch, selectedStarFilter, sortField, sortOrder]);
 
   const exportCSV = () => {
-    const headers = ['Customer Name', 'Email', 'Customer Address', 'Rating Score', 'Date Submitted'];
-    const rows = filteredAndSortedRatings.map((r) => [
-      `"${(r.user?.name || '').replace(/"/g, '""')}"`,
-      r.user?.email || '',
-      `"${(r.user?.address || '').replace(/"/g, '""')}"`,
-      r.rating,
-      new Date(r.createdAt).toLocaleDateString()
-    ]);
-    const csvContent = [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.setAttribute('href', url);
-    link.setAttribute('download', `${dashboardData?.store?.name || 'store'}_ratings.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    addToast('Customer ratings exported to CSV', 'success');
+    exportReviewsToCSV(filteredAndSortedRatings, dashboardData?.store?.name || 'store');
+    addToast('Customer ratings & owner replies exported to CSV', 'success');
   };
 
   const store = dashboardData?.store;
@@ -137,14 +157,14 @@ export const OwnerDashboard = () => {
     <div>
       <div className="dashboard-header">
         <div>
-          <h1 className="page-title">Merchant Intelligence Hub</h1>
+          <h1 className="page-title">Merchant Intelligence & Customer Portal</h1>
           <p className="page-subtitle">
-            Real-time customer feedback analytics, rating distributions, and review auditing
+            Real-time customer feedback analytics, rating distributions, and official review responses
           </p>
         </div>
 
         <button onClick={exportCSV} className="btn btn-outline btn-sm">
-          <Download size={15} /> Export Ratings to CSV
+          <Download size={15} /> Export Reviews CSV
         </button>
       </div>
 
@@ -292,7 +312,7 @@ export const OwnerDashboard = () => {
               Submitted Customer Reviews ({filteredAndSortedRatings.length})
             </h3>
             <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-              Verified ratings submitted by platform members
+              Verified ratings & merchant response management
             </p>
           </div>
 
@@ -334,12 +354,13 @@ export const OwnerDashboard = () => {
                     Submission Date <ArrowUpDown size={13} />
                   </div>
                 </th>
+                <th>Merchant Response</th>
               </tr>
             </thead>
             <tbody>
               {filteredAndSortedRatings.length === 0 ? (
                 <tr>
-                  <td colSpan="4" style={{ textAlign: 'center', padding: '3rem', color: 'var(--text-muted)' }}>
+                  <td colSpan="5" style={{ textAlign: 'center', padding: '3rem', color: 'var(--text-muted)' }}>
                     No reviews matching your filters
                   </td>
                 </tr>
@@ -351,7 +372,7 @@ export const OwnerDashboard = () => {
                         {rating.user?.name || 'Community Reviewer'}
                       </div>
                       {rating.user?.address && (
-                        <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 400, marginTop: '2px', maxWidth: '280px' }}>
+                        <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 400, marginTop: '2px', maxWidth: '240px' }}>
                           {rating.user.address}
                         </div>
                       )}
@@ -371,6 +392,67 @@ export const OwnerDashboard = () => {
                         month: 'short',
                         day: 'numeric'
                       })}
+                    </td>
+                    <td style={{ minWidth: '240px' }}>
+                      {replyingRatingId === rating.id ? (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                          <textarea
+                            className="input-field"
+                            rows={2}
+                            style={{ fontSize: '0.82rem', padding: '0.4rem 0.6rem' }}
+                            placeholder="Type your official response to customer..."
+                            value={replyText}
+                            onChange={(e) => setReplyText(e.target.value)}
+                          />
+                          <div style={{ display: 'flex', gap: '0.4rem' }}>
+                            <button
+                              disabled={sendingReply}
+                              onClick={() => handleSubmitReply(rating.id)}
+                              className="btn btn-primary btn-sm"
+                              style={{ padding: '0.25rem 0.6rem', fontSize: '0.75rem' }}
+                            >
+                              <Send size={12} /> Post Response
+                            </button>
+                            <button
+                              onClick={handleCancelReply}
+                              className="btn btn-secondary btn-sm"
+                              style={{ padding: '0.25rem 0.6rem', fontSize: '0.75rem' }}
+                            >
+                              <X size={12} /> Cancel
+                            </button>
+                          </div>
+                        </div>
+                      ) : rating.ownerReply ? (
+                        <div style={{
+                          background: '#eff6ff',
+                          border: '1px solid #bfdbfe',
+                          borderRadius: '8px',
+                          padding: '0.5rem 0.75rem'
+                        }}>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '2px' }}>
+                            <span style={{ fontSize: '0.72rem', fontWeight: 800, color: '#1d4ed8', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                              <CheckCircle2 size={12} color="#1d4ed8" /> Merchant Response
+                            </span>
+                            <button
+                              onClick={() => handleOpenReply(rating)}
+                              style={{ background: 'none', border: 'none', color: '#1d4ed8', fontSize: '0.7rem', cursor: 'pointer', textDecoration: 'underline' }}
+                            >
+                              Edit
+                            </button>
+                          </div>
+                          <div style={{ fontSize: '0.8rem', color: '#1e3a8a', fontStyle: 'italic' }}>
+                            "{rating.ownerReply}"
+                          </div>
+                        </div>
+                      ) : (
+                        <button
+                          onClick={() => handleOpenReply(rating)}
+                          className="btn btn-secondary btn-sm"
+                          style={{ fontSize: '0.78rem', padding: '0.35rem 0.65rem' }}
+                        >
+                          <MessageSquare size={13} /> Respond to Customer
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ))

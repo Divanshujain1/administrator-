@@ -2,6 +2,7 @@ const sequelize = require('../config/database');
 const User = require('./User');
 const Store = require('./Store');
 const Rating = require('./Rating');
+const AuditLog = require('./AuditLog');
 
 User.hasOne(Store, { foreignKey: 'ownerId', as: 'store' });
 Store.belongsTo(User, { foreignKey: 'ownerId', as: 'owner' });
@@ -16,5 +17,6 @@ module.exports = {
   sequelize,
   User,
   Store,
-  Rating
+  Rating,
+  AuditLog
 };
