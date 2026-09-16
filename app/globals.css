@@ -1,0 +1,37 @@
+@import "tailwindcss";
+
+:root {
+  --black: #0a0a0a;
+  --dark: #121212;
+  --dark2: #1a1a1a;
+  --border: #2a2a2a;
+  --cream: #f0ece4;
+  --cream-dim: #a8a49c;
+  --orange: #ff4500;
+  --orange-dim: rgba(255, 69, 0, 0.12);
+}
+
+@theme inline {
+  --color-black: var(--black);
+  --color-dark: var(--dark);
+  --color-dark2: var(--dark2);
+  --color-border: var(--border);
+  --color-cream: var(--cream);
+  --color-cream-dim: var(--cream-dim);
+  --color-orange: var(--orange);
+  --color-orange-dim: var(--orange-dim);
+  --font-syne: var(--font-syne);
+  --font-outfit: var(--font-outfit);
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  background: var(--black);
+  color: var(--cream);
+  font-family: var(--font-outfit), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
