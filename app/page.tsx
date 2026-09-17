@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-/** Thin entry — auth owner may replace this later. */
+/** Entry point — redirects to login. */
 export default function HomePage() {
-  redirect("/operate");
+  redirect("/login");
 }
