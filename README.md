@@ -9,12 +9,12 @@ PACEE VenueOS is the B2B venue operating system by **Pacee Arena Private Limited
 ## Tech Stack
 
 | Layer | Technology |
-|-------|-----------|
+|---|---|
 | **Framework** | Next.js 15 (App Router, Turbopack) |
 | **UI** | React 19 + TypeScript |
 | **Styling** | Tailwind CSS v4 |
 | **Fonts** | Syne (headings) + Outfit (body) via `next/font` |
-| **Package Manager** | pnpm |
+| **Package Manager** | npm / pnpm |
 
 ---
 
@@ -23,113 +23,72 @@ PACEE VenueOS is the B2B venue operating system by **Pacee Arena Private Limited
 ```
 PACEE-venue/
 ├── app/
+│   ├── (app)/                 # Main VenueOS Dashboard shell (with AppSidebar)
+│   │   ├── layout.tsx         # AppShellLayout + VenueProvider
+│   │   ├── page.tsx           # Overview Dashboard (/)
+│   │   ├── calendar/          # Calendar
+│   │   ├── bookings/          # Bookings
+│   │   ├── bulk/              # Bulk Bookings
+│   │   ├── facilities/        # Facilities
+│   │   ├── open-matches/      # Open Matches
+│   │   └── ...                # Other VenueOS sections (Customers, Money, Grow, etc.)
 │   ├── (auth)/                # Auth route group (no sidebar)
 │   │   ├── layout.tsx         # Auth layout
 │   │   ├── login/page.tsx     # Login page
 │   │   └── register/page.tsx  # Multi-step registration
-│   ├── operate/               # Operate dashboard (sidebar layout)
-│   │   ├── layout.tsx         # Sidebar + main area
-│   │   ├── page.tsx           # Overview
-│   │   ├── calendar/          # Calendar
-│   │   ├── bookings/          # Bookings
-│   │   ├── bulk-bookings/     # Bulk Bookings
-│   │   ├── facilities/        # Facilities
-│   │   └── open-matches/      # Open Matches
 │   ├── globals.css            # Design tokens & base styles
-│   ├── layout.tsx             # Root layout (fonts, metadata)
-│   └── page.tsx               # Entry redirect → /login
+│   └── layout.tsx             # Root layout (fonts, metadata)
 ├── components/
-│   ├── auth/                  # Auth components
+│   ├── auth/                  # Auth components (canvas animations, inputs)
 │   │   ├── AuthBackground.tsx # Full-viewport animated canvas
-│   │   ├── AuthBrandPanel.tsx # Brand panel (legacy)
 │   │   └── AuthInput.tsx      # Reusable input component
-│   └── operate/               # Operate components
-│       ├── OperateSidebar.tsx  # Sidebar navigation
-│       ├── OperatePageHeader.tsx
-│       ├── nav.ts             # Navigation config
-│       ├── mock/              # Mock data stubs
-│       └── placeholders/      # Placeholder UI
+│   ├── navigation/            # Navigation config & redirects
+│   │   └── nav.ts             # 6 groups / 28 items
+│   ├── operate/               # Operate components & overview widgets
+│   │   ├── overview/          # Dashboard metrics, schedules, badges
+│   │   └── VenueContext.tsx   # Venue context & switcher state
+│   └── shell/                 # App Shell & Navigation
+│       ├── AppSidebar.tsx     # Left sidebar navigation
+│       └── PlaceholderPage.tsx# Reusable placeholder for subpages
 └── public/                    # Static assets
 ```
 
 ---
 
-## User Flow
-
-```
-/  →  /login  →  /operate (after sign-in)
-                ↘ /register (Step 1: Venue → Step 2: Owner → /operate)
-```
-
-1. **`/`** — Redirects to `/login`
-2. **`/login`** — Sign in with email + password → navigates to `/operate`
-3. **`/register`** — Multi-step registration:
-   - **Step 1** — Venue Details (name, sport type, city, state, address)
-   - **Step 2** — Owner Account (name, email, phone, password + strength meter, confirm, T&C)
-4. **`/operate`** — Dashboard with sidebar navigation (Overview, Calendar, Bookings, Bulk Bookings, Facilities, Open Matches)
-
----
-
 ## Routes
 
-### Auth (no sidebar)
+### Auth (Standalone Layout)
+| Path | Page | Description |
+|---|---|---|
+| `/login` | Login | Sign in to VenueOS with animated interactive background |
+| `/register` | Register | Multi-step venue + owner registration flow |
 
-| Path | Page |
-|------|------|
-| `/login` | Sign in |
-| `/register` | Multi-step venue + owner registration |
-
-### Operate (sidebar layout)
-
-| Path | Section |
-|------|---------|
-| `/operate` | Overview |
-| `/operate/calendar` | Calendar |
-| `/operate/bookings` | Bookings |
-| `/operate/bulk-bookings` | Bulk Bookings |
-| `/operate/facilities` | Facilities |
-| `/operate/open-matches` | Open Matches |
-
----
-
-## Design System
-
-| Token | Value | Usage |
-|-------|-------|-------|
-| `--black` | `#0a0a0a` | Page background |
-| `--dark` | `#121212` | Cards, sidebar |
-| `--dark2` | `#1a1a1a` | Input backgrounds |
-| `--border` | `#2a2a2a` | Borders |
-| `--cream` | `#f0ece4` | Primary text |
-| `--cream-dim` | `#a8a49c` | Secondary text |
-| `--orange` | `#ff4500` | Brand accent, CTAs |
-| `--orange-dim` | `rgba(255,69,0,0.12)` | Active nav bg |
+### VenueOS Shell (Sidebar Layout)
+| Path | Section | Description |
+|---|---|---|
+| `/` | Overview | Daily schedule, facility status, metrics & alerts |
+| `/calendar` | Operations | Real-time court & turf calendar |
+| `/bookings` | Operations | Customer reservations & slot management |
+| `/bulk` | Operations | Bulk & seasonal booking manager |
+| `/facilities` | Operations | Turfs, courts, nets, and pricing configs |
+| `/open-matches`| Operations | Open match hosting and player join manager |
 
 ---
 
 ## Ownership
 
 | Module | Owner |
-|--------|-------|
+|---|---|
 | **Auth** (`/login`, `/register`, `components/auth/`) | @Divanshu |
-| **Operate** (`/operate/*`, `components/operate/`) | @Sumedh |
+| **Operate / Shell** (`/`, `app/(app)/*`, `components/shell/`, `components/operate/`) | @Sumedh |
 
 ---
 
 ## Getting Started
 
 ```bash
-pnpm install
-pnpm dev
+npm install
+npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) — redirects to login page.
-
----
-
-## Brand
-
-- **Company**: Pacee Arena Private Limited
-- **Product**: PACEE VenueOS
-- **Website**: [pacee.in](https://pacee.in)
-- **Tagline**: *Never Play Alone Again.*
+Open [http://localhost:3000](http://localhost:3000) for the VenueOS Overview or [http://localhost:3000/login](http://localhost:3000/login) for the Auth page.
