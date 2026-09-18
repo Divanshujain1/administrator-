@@ -210,7 +210,7 @@ export default function RegisterPage() {
     setLoading(true);
     await new Promise((r) => setTimeout(r, 1400));
     setLoading(false);
-    window.location.href = "/operate";
+    window.location.href = "/overview";
   };
 
   return (

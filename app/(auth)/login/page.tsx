@@ -39,7 +39,7 @@ export default function LoginPage() {
     setLoading(true);
     await new Promise((r) => setTimeout(r, 1200));
     setLoading(false);
-    window.location.href = "/operate";
+    window.location.href = "/overview";
   };
 
   return (

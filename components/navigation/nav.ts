@@ -16,7 +16,7 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     section: "Operate",
     items: [
-      { id: "overview", label: "Overview", href: "/", icon: "⌂", section: "Operate" },
+      { id: "overview", label: "Overview", href: "/overview", icon: "⌂", section: "Operate" },
       { id: "calendar", label: "Calendar", href: "/calendar", icon: "▦", section: "Operate" },
       { id: "bookings", label: "Bookings", href: "/bookings", icon: "◫", section: "Operate" },
       { id: "bulk", label: "Bulk Bookings", href: "/bulk", icon: "▤", section: "Operate" },
@@ -107,7 +107,7 @@ export const NAV_SUBTITLES: Record<string, string> = {
 export const ALL_NAV_ITEMS: NavItem[] = NAV_GROUPS.flatMap((g) => g.items);
 
 export function findNavItemByHref(pathname: string): NavItem | undefined {
-  if (pathname === "/") {
+  if (pathname === "/overview" || pathname === "/dashboard") {
     return ALL_NAV_ITEMS.find((i) => i.id === "overview");
   }
   return ALL_NAV_ITEMS.find(
@@ -115,9 +115,10 @@ export function findNavItemByHref(pathname: string): NavItem | undefined {
   );
 }
 
-/** Old Operate URLs → flat app routes */
+/** Old Operate & dashboard URLs → flat app routes */
 export const OPERATE_REDIRECTS: { source: string; destination: string }[] = [
-  { source: "/operate", destination: "/" },
+  { source: "/operate", destination: "/overview" },
+  { source: "/dashboard", destination: "/overview" },
   { source: "/operate/calendar", destination: "/calendar" },
   { source: "/operate/bookings", destination: "/bookings" },
   { source: "/operate/bulk-bookings", destination: "/bulk" },
