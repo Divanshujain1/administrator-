@@ -1,5 +1,5 @@
-import PlaceholderPage from "@/components/shell/PlaceholderPage";
+import CalendarView from "@/components/calendar/CalendarView";
 
-export default function Page() {
-  return <PlaceholderPage routeId="calendar" />;
+export default function CalendarPage() {
+  return <CalendarView />;
 }
