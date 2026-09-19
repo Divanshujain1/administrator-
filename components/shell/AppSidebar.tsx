@@ -5,6 +5,8 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { NAV_GROUPS } from "@/components/navigation/nav";
 import { useVenue, type VenueId } from "@/components/operate/VenueContext";
+import OperateSelect from "@/components/shell/OperateSelect";
+import ThemeToggle from "@/components/shell/ThemeToggle";
 
 const MOCK_GROWTH_CREDITS = 520;
 
@@ -13,7 +15,12 @@ function isActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-export default function AppSidebar() {
+type AppSidebarProps = {
+  collapsed: boolean;
+  onToggleCollapsed: () => void;
+};
+
+export default function AppSidebar({ collapsed, onToggleCollapsed }: AppSidebarProps) {
   const pathname = usePathname();
   const { venues, selectedVenueId, setSelectedVenueId } = useVenue();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -35,71 +42,134 @@ export default function AppSidebar() {
     window.alert("Quick booking — coming soon (shell placeholder).");
   }
 
+  const selectedVenue = venues.find((v) => v.id === selectedVenueId) ?? venues[0];
+
   const sidebar = (
     <aside
       className={[
-        "fixed inset-y-0 left-0 z-[60] flex w-[270px] flex-col gap-4 border-r border-[#292929] bg-[#111] px-3.5 py-5 text-white transition-transform duration-250",
-        "max-[900px]:translate-x-[-100%]",
+        "fixed inset-y-0 left-0 z-[60] flex flex-col overflow-hidden border-r border-border bg-dark text-cream transition-[width,transform] duration-250",
+        collapsed ? "w-[72px] min-[901px]:w-[72px]" : "w-[270px]",
+        "max-[900px]:w-[270px]",
+        "max-[900px]:-translate-x-full",
         mobileOpen ? "max-[900px]:translate-x-0" : "",
       ].join(" ")}
     >
-      {/* Brand — matches reference mark + PACEE / VenueOS tagline */}
-      <div className="flex items-center gap-[11px] border-b border-[#2d2d2d] px-2 pb-[15px] pt-1.5">
-        <div className="grid h-[42px] w-[42px] place-items-center rounded-[13px] bg-[#ff4500] text-base font-black tracking-tighter text-white">
-          P
+      <div
+        className={[
+          "shrink-0 space-y-3 pt-5 pb-3",
+          collapsed ? "px-2 max-[900px]:px-3.5" : "px-3.5",
+        ].join(" ")}
+      >
+        <div
+          className={[
+            "flex items-center gap-3",
+            collapsed ? "justify-center px-0 max-[900px]:justify-start max-[900px]:px-1" : "px-1",
+          ].join(" ")}
+        >
+          <button
+            type="button"
+            onClick={onToggleCollapsed}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-orange text-sm font-black tracking-tighter text-white transition-opacity hover:opacity-90 max-[900px]:pointer-events-none max-[900px]:cursor-default"
+          >
+            P
+          </button>
+          <div
+            className={[
+              "min-w-0 flex-1",
+              collapsed ? "hidden max-[900px]:block" : "block",
+            ].join(" ")}
+          >
+            <p className="truncate text-[15px] font-bold tracking-[0.08em]">PACEE</p>
+            <p className="truncate text-[11px] text-cream-dim">VenueOS</p>
+          </div>
         </div>
-        <div>
-          <b className="block text-base font-bold tracking-[0.08em]">PACEE</b>
-          <small className="text-[11px] text-[#aaa]">VenueOS · Never Play Alone Again</small>
+
+        <div className={collapsed ? "hidden max-[900px]:block" : "block"}>
+          <div className="rounded-xl border border-border bg-dark2 p-2.5">
+            <label
+              htmlFor="venue-switcher"
+              className="mb-1.5 block text-[10px] font-bold tracking-[0.13em] text-cream-dim uppercase"
+            >
+              Workspace
+            </label>
+            <OperateSelect
+              id="venue-switcher"
+              aria-label="Workspace"
+              value={selectedVenueId}
+              onChange={(id) => setSelectedVenueId(id as VenueId)}
+              className="w-full rounded-lg border border-border bg-black px-2.5 py-2 text-sm outline-none focus:border-orange focus:shadow-[0_0_0_3px_var(--orange-dim)]"
+              options={venues.map((venue) => ({
+                value: venue.id,
+                label: venue.name,
+              }))}
+            />
+          </div>
         </div>
+        {collapsed ? (
+          <div
+            className="mx-auto hidden h-9 w-9 items-center justify-center rounded-lg border border-border bg-dark2 text-[11px] font-bold text-cream-dim min-[901px]:flex"
+            title={selectedVenue?.name}
+            aria-label={`Workspace: ${selectedVenue?.name ?? ""}`}
+          >
+            {(selectedVenue?.name ?? "?").slice(0, 1)}
+          </div>
+        ) : null}
       </div>
 
-      {/* Workspace */}
-      <div className="rounded-[14px] border border-[#303030] bg-[#191919] p-[11px]">
-        <label
-          htmlFor="venue-switcher"
-          className="mb-1.5 block text-[10px] font-bold tracking-[0.13em] text-[#8f8f94] uppercase"
-        >
-          Workspace
-        </label>
-        <select
-          id="venue-switcher"
-          value={selectedVenueId}
-          onChange={(e) => setSelectedVenueId(e.target.value as VenueId)}
-          className="w-full rounded-[11px] border border-[#373737] bg-[#242424] px-3 py-2.5 text-sm text-white outline-none focus:border-[#ff4500] focus:shadow-[0_0_0_3px_rgba(255,69,0,0.10)]"
-        >
-          {venues.map((venue) => (
-            <option key={venue.id} value={venue.id}>
-              {venue.name}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      {/* Nav */}
-      <nav className="grid min-h-0 flex-1 gap-1 overflow-auto pr-1" aria-label="VenueOS">
+      <nav
+        className={[
+          "sidebar-scroll min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain pb-2",
+          collapsed ? "px-1.5 max-[900px]:px-2.5" : "px-2.5",
+        ].join(" ")}
+        aria-label="VenueOS"
+      >
         {NAV_GROUPS.map((group) => (
-          <div key={group.section}>
-            <div className="px-[11px] pt-3 pb-1 text-[9px] font-medium tracking-[0.18em] text-[#666] uppercase">
+          <div key={group.section} className="space-y-0.5">
+            <div
+              className={[
+                "px-2.5 pb-1 text-[9px] font-medium tracking-[0.16em] text-cream-dim uppercase",
+                collapsed ? "hidden max-[900px]:block" : "block",
+              ].join(" ")}
+            >
               {group.section}
             </div>
+            {collapsed ? (
+              <div className="mx-auto mb-1 hidden h-px w-6 bg-border min-[901px]:block" aria-hidden />
+            ) : null}
             {group.items.map((item) => {
               const active = isActive(pathname, item.href);
               return (
                 <Link
                   key={item.id}
                   href={item.href}
+                  title={item.label}
+                  aria-label={item.label}
                   className={[
-                    "flex w-full items-center gap-2.5 rounded-[10px] px-[11px] py-2.5 text-left text-sm transition-colors",
+                    "flex w-full items-center rounded-lg text-left text-[13px] transition-colors",
+                    collapsed
+                      ? "justify-center px-0 py-2.5 max-[900px]:justify-start max-[900px]:gap-2.5 max-[900px]:px-2.5 max-[900px]:py-2"
+                      : "gap-2.5 px-2.5 py-2",
                     active
-                      ? "bg-[#ff4500] font-extrabold text-white"
-                      : "bg-transparent font-medium text-[#b8b8bc] hover:bg-[#1f1f1f] hover:text-white",
+                      ? "bg-orange font-bold text-white"
+                      : "font-medium text-cream-dim hover:bg-dark2 hover:text-cream",
                   ].join(" ")}
                 >
-                  <span className="inline-block w-5 text-center text-[15px]" aria-hidden>
+                  <span
+                    className="inline-flex w-5 shrink-0 items-center justify-center text-[14px] leading-none"
+                    aria-hidden
+                  >
                     {item.icon}
                   </span>
-                  {item.label}
+                  <span
+                    className={[
+                      "min-w-0 truncate",
+                      collapsed ? "hidden max-[900px]:inline" : "inline",
+                    ].join(" ")}
+                  >
+                    {item.label}
+                  </span>
                 </Link>
               );
             })}
@@ -107,24 +177,53 @@ export default function AppSidebar() {
         ))}
       </nav>
 
-      {/* Footer */}
-      <div className="mt-auto grid gap-2.5">
-        <div
-          className="rounded-[14px] border border-[rgba(255,106,42,0.34)] p-[13px]"
-          style={{
-            background:
-              "linear-gradient(145deg, rgba(255,69,0,0.18), rgba(255,255,255,0.03))",
-          }}
-        >
-          <b className="block text-[22px] font-bold text-white">{MOCK_GROWTH_CREDITS}</b>
-          <span className="text-[11px] text-[#aaa]">PACEE Growth Credits</span>
+      <div
+        className={[
+          "shrink-0 space-y-2.5 border-t border-border bg-dark py-3",
+          collapsed ? "px-1.5 max-[900px]:px-3.5" : "px-3.5",
+        ].join(" ")}
+      >
+        <ThemeToggle collapsed={collapsed} />
+
+        <div className={collapsed ? "hidden max-[900px]:block" : "block"}>
+          <div
+            className="rounded-xl border border-orange/35 px-3 py-2.5"
+            style={{
+              background:
+                "linear-gradient(145deg, var(--orange-dim), color-mix(in srgb, var(--cream) 4%, transparent))",
+            }}
+          >
+            <p className="text-xl font-bold leading-none text-cream">{MOCK_GROWTH_CREDITS}</p>
+            <p className="mt-1 text-[11px] text-cream-dim">PACEE Growth Credits</p>
+          </div>
         </div>
+        {collapsed ? (
+          <div
+            className="mx-auto hidden h-9 w-9 flex-col items-center justify-center rounded-lg border border-orange/35 text-[10px] font-bold text-cream min-[901px]:flex"
+            title={`${MOCK_GROWTH_CREDITS} Growth Credits`}
+            style={{
+              background:
+                "linear-gradient(145deg, var(--orange-dim), color-mix(in srgb, var(--cream) 4%, transparent))",
+            }}
+          >
+            {MOCK_GROWTH_CREDITS}
+          </div>
+        ) : null}
         <button
           type="button"
           onClick={onQuickBooking}
-          className="rounded-[11px] border border-[#ff4500] bg-[#ff4500] px-3.5 py-2.5 text-sm font-bold text-white transition-opacity hover:opacity-90"
+          title="Quick booking"
+          className={[
+            "rounded-lg border border-orange bg-orange font-bold text-white transition-opacity hover:opacity-90",
+            collapsed
+              ? "mx-auto flex h-9 w-9 items-center justify-center text-lg max-[900px]:mx-0 max-[900px]:h-auto max-[900px]:w-full max-[900px]:px-3 max-[900px]:py-2.5 max-[900px]:text-sm"
+              : "w-full px-3 py-2.5 text-sm",
+          ].join(" ")}
         >
-          + Quick booking
+          <span className={collapsed ? "min-[901px]:inline max-[900px]:hidden" : "hidden"}>+</span>
+          <span className={collapsed ? "hidden max-[900px]:inline" : "inline"}>
+            + Quick booking
+          </span>
         </button>
       </div>
     </aside>
@@ -136,7 +235,7 @@ export default function AppSidebar() {
         type="button"
         aria-label="Open navigation"
         onClick={() => setMobileOpen(true)}
-        className="fixed top-4 left-4 z-[50] hidden h-10 w-10 items-center justify-center rounded-[10px] border border-[#e8e8ea] bg-white text-lg text-[#171717] max-[900px]:flex"
+        className="fixed top-4 left-4 z-[50] hidden h-10 w-10 items-center justify-center rounded-lg border border-border bg-dark text-lg text-cream max-[900px]:flex"
       >
         ☰
       </button>

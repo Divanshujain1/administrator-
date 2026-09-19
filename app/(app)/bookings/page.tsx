@@ -1,5 +1,5 @@
-import PlaceholderPage from "@/components/shell/PlaceholderPage";
+import BookingView from "@/components/bookings/BookingView";
 
-export default function Page() {
-  return <PlaceholderPage routeId="bookings" />;
+export default function BookingsPage() {
+  return <BookingView />;
 }

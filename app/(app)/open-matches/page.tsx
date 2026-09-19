@@ -1,5 +1,5 @@
-import PlaceholderPage from "@/components/shell/PlaceholderPage";
+import OpenMatchView from "@/components/open-matches/OpenMatchView";
 
 export default function Page() {
-  return <PlaceholderPage routeId="open-matches" />;
+  return <OpenMatchView />;
 }

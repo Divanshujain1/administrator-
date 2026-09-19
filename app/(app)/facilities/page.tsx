@@ -1,5 +1,5 @@
-import PlaceholderPage from "@/components/shell/PlaceholderPage";
+import FacilityView from "@/components/facilities/FacilityView";
 
 export default function Page() {
-  return <PlaceholderPage routeId="facilities" />;
+  return <FacilityView />;
 }
