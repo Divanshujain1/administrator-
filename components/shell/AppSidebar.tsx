@@ -11,7 +11,7 @@ import ThemeToggle from "@/components/shell/ThemeToggle";
 const MOCK_GROWTH_CREDITS = 520;
 
 function isActive(pathname: string, href: string) {
-  if (href === "/") return pathname === "/";
+  if (href === "/overview") return pathname === "/overview" || pathname === "/dashboard";
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
