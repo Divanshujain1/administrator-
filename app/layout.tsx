@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Outfit, Syne } from "next/font/google";
+import { ThemeProvider } from "@/components/shell/ThemeProvider";
 import "./globals.css";
 
 const syne = Syne({
@@ -19,14 +20,21 @@ export const metadata: Metadata = {
   description: "Venue operations console for PACEE facilities",
 };
 
+const themeInitScript = `(function(){try{var t=localStorage.getItem('pacee-venue-theme');if(t==='light'){document.documentElement.classList.add('light');document.documentElement.style.colorScheme='light';}}catch(e){}})();`;
+
 export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${syne.variable} ${outfit.variable}`}>
-      <body className="min-h-full antialiased">{children}</body>
+    <html lang="en" className={`${syne.variable} ${outfit.variable}`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+      </head>
+      <body className="min-h-full antialiased">
+        <ThemeProvider>{children}</ThemeProvider>
+      </body>
     </html>
   );
 }

@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { NAV_GROUPS } from "@/components/navigation/nav";
 import { useVenue, type VenueId } from "@/components/operate/VenueContext";
 import OperateSelect from "@/components/shell/OperateSelect";
+import ThemeToggle from "@/components/shell/ThemeToggle";
 
 const MOCK_GROWTH_CREDITS = 520;
 
@@ -46,7 +47,7 @@ export default function AppSidebar({ collapsed, onToggleCollapsed }: AppSidebarP
   const sidebar = (
     <aside
       className={[
-        "fixed inset-y-0 left-0 z-[60] flex flex-col overflow-hidden border-r border-border bg-[#111] text-white transition-[width,transform] duration-250",
+        "fixed inset-y-0 left-0 z-[60] flex flex-col overflow-hidden border-r border-border bg-dark text-cream transition-[width,transform] duration-250",
         collapsed ? "w-[72px] min-[901px]:w-[72px]" : "w-[270px]",
         "max-[900px]:w-[270px]",
         "max-[900px]:-translate-x-full",
@@ -81,16 +82,15 @@ export default function AppSidebar({ collapsed, onToggleCollapsed }: AppSidebarP
             ].join(" ")}
           >
             <p className="truncate text-[15px] font-bold tracking-[0.08em]">PACEE</p>
-            <p className="truncate text-[11px] text-[#aaa]">VenueOS</p>
+            <p className="truncate text-[11px] text-cream-dim">VenueOS</p>
           </div>
         </div>
 
-        {/* Expanded workspace — always on mobile, when open on desktop */}
         <div className={collapsed ? "hidden max-[900px]:block" : "block"}>
-          <div className="rounded-xl border border-[#303030] bg-[#191919] p-2.5">
+          <div className="rounded-xl border border-border bg-dark2 p-2.5">
             <label
               htmlFor="venue-switcher"
-              className="mb-1.5 block text-[10px] font-bold tracking-[0.13em] text-[#8f8f94] uppercase"
+              className="mb-1.5 block text-[10px] font-bold tracking-[0.13em] text-cream-dim uppercase"
             >
               Workspace
             </label>
@@ -99,7 +99,7 @@ export default function AppSidebar({ collapsed, onToggleCollapsed }: AppSidebarP
               aria-label="Workspace"
               value={selectedVenueId}
               onChange={(id) => setSelectedVenueId(id as VenueId)}
-              className="w-full rounded-lg border border-[#373737] bg-[#242424] px-2.5 py-2 text-sm outline-none focus:border-orange focus:shadow-[0_0_0_3px_rgba(255,69,0,0.10)]"
+              className="w-full rounded-lg border border-border bg-black px-2.5 py-2 text-sm outline-none focus:border-orange focus:shadow-[0_0_0_3px_var(--orange-dim)]"
               options={venues.map((venue) => ({
                 value: venue.id,
                 label: venue.name,
@@ -107,11 +107,9 @@ export default function AppSidebar({ collapsed, onToggleCollapsed }: AppSidebarP
             />
           </div>
         </div>
-
-        {/* Compact workspace mark — desktop rail only */}
         {collapsed ? (
           <div
-            className="mx-auto hidden h-9 w-9 items-center justify-center rounded-lg border border-[#373737] bg-[#191919] text-[11px] font-bold text-[#ccc] min-[901px]:flex"
+            className="mx-auto hidden h-9 w-9 items-center justify-center rounded-lg border border-border bg-dark2 text-[11px] font-bold text-cream-dim min-[901px]:flex"
             title={selectedVenue?.name}
             aria-label={`Workspace: ${selectedVenue?.name ?? ""}`}
           >
@@ -131,14 +129,14 @@ export default function AppSidebar({ collapsed, onToggleCollapsed }: AppSidebarP
           <div key={group.section} className="space-y-0.5">
             <div
               className={[
-                "px-2.5 pb-1 text-[9px] font-medium tracking-[0.16em] text-[#666] uppercase",
+                "px-2.5 pb-1 text-[9px] font-medium tracking-[0.16em] text-cream-dim uppercase",
                 collapsed ? "hidden max-[900px]:block" : "block",
               ].join(" ")}
             >
               {group.section}
             </div>
             {collapsed ? (
-              <div className="mx-auto mb-1 hidden h-px w-6 bg-[#2d2d2d] min-[901px]:block" aria-hidden />
+              <div className="mx-auto mb-1 hidden h-px w-6 bg-border min-[901px]:block" aria-hidden />
             ) : null}
             {group.items.map((item) => {
               const active = isActive(pathname, item.href);
@@ -155,7 +153,7 @@ export default function AppSidebar({ collapsed, onToggleCollapsed }: AppSidebarP
                       : "gap-2.5 px-2.5 py-2",
                     active
                       ? "bg-orange font-bold text-white"
-                      : "font-medium text-[#b8b8bc] hover:bg-[#1f1f1f] hover:text-white",
+                      : "font-medium text-cream-dim hover:bg-dark2 hover:text-cream",
                   ].join(" ")}
                 >
                   <span
@@ -181,29 +179,31 @@ export default function AppSidebar({ collapsed, onToggleCollapsed }: AppSidebarP
 
       <div
         className={[
-          "shrink-0 space-y-2.5 border-t border-[#2d2d2d] bg-[#111] py-3",
+          "shrink-0 space-y-2.5 border-t border-border bg-dark py-3",
           collapsed ? "px-1.5 max-[900px]:px-3.5" : "px-3.5",
         ].join(" ")}
       >
+        <ThemeToggle collapsed={collapsed} />
+
         <div className={collapsed ? "hidden max-[900px]:block" : "block"}>
           <div
-            className="rounded-xl border border-[rgba(255,106,42,0.34)] px-3 py-2.5"
+            className="rounded-xl border border-orange/35 px-3 py-2.5"
             style={{
               background:
-                "linear-gradient(145deg, rgba(255,69,0,0.18), rgba(255,255,255,0.03))",
+                "linear-gradient(145deg, var(--orange-dim), color-mix(in srgb, var(--cream) 4%, transparent))",
             }}
           >
-            <p className="text-xl font-bold leading-none text-white">{MOCK_GROWTH_CREDITS}</p>
-            <p className="mt-1 text-[11px] text-[#aaa]">PACEE Growth Credits</p>
+            <p className="text-xl font-bold leading-none text-cream">{MOCK_GROWTH_CREDITS}</p>
+            <p className="mt-1 text-[11px] text-cream-dim">PACEE Growth Credits</p>
           </div>
         </div>
         {collapsed ? (
           <div
-            className="mx-auto hidden h-9 w-9 flex-col items-center justify-center rounded-lg border border-[rgba(255,106,42,0.34)] text-[10px] font-bold text-white min-[901px]:flex"
+            className="mx-auto hidden h-9 w-9 flex-col items-center justify-center rounded-lg border border-orange/35 text-[10px] font-bold text-cream min-[901px]:flex"
             title={`${MOCK_GROWTH_CREDITS} Growth Credits`}
             style={{
               background:
-                "linear-gradient(145deg, rgba(255,69,0,0.18), rgba(255,255,255,0.03))",
+                "linear-gradient(145deg, var(--orange-dim), color-mix(in srgb, var(--cream) 4%, transparent))",
             }}
           >
             {MOCK_GROWTH_CREDITS}

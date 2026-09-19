@@ -38,7 +38,7 @@ export default function OpenMatchGrid({
           <button
             type="button"
             onClick={onCreate}
-            className="rounded-[3px] bg-orange px-3.5 py-2 text-xs font-bold tracking-wide text-black uppercase"
+            className="rounded-[3px] bg-orange px-3.5 py-2 text-xs font-bold tracking-wide text-ink uppercase"
           >
             Create Open Match
           </button>

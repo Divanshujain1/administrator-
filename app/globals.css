@@ -9,6 +9,26 @@
   --cream-dim: #a8a49c;
   --orange: #ff4500;
   --orange-dim: rgba(255, 69, 0, 0.12);
+  --ink: #0a0a0a;
+  --select-menu: #161616;
+  --sidebar-track: #151515;
+  --sidebar-thumb: #3a3a3a;
+}
+
+html.light {
+  --black: #f4f1ea;
+  --dark: #ffffff;
+  --dark2: #eae6de;
+  --border: #dcd7ce;
+  --cream: #111111;
+  --cream-dim: #5f5b54;
+  --orange: #ff4d00;
+  --orange-dim: rgba(255, 77, 0, 0.12);
+  --ink: #111111;
+  --select-menu: #ffffff;
+  --sidebar-track: #eae6de;
+  --sidebar-thumb: #cfc8bc;
+  color-scheme: light;
 }
 
 @theme inline {
@@ -20,6 +40,7 @@
   --color-cream-dim: var(--cream-dim);
   --color-orange: var(--orange);
   --color-orange-dim: var(--orange-dim);
+  --color-ink: var(--ink);
   --font-syne: var(--font-syne);
   --font-outfit: var(--font-outfit);
 }
@@ -30,6 +51,11 @@ body {
   color-scheme: dark;
 }
 
+html.light,
+html.light body {
+  color-scheme: light;
+}
+
 body {
   background: var(--black);
   color: var(--cream);
@@ -37,14 +63,24 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Native selects + time/date pickers — match dark PACEE chrome */
+::selection {
+  background-color: var(--orange);
+  color: #fff;
+}
+
+::-moz-selection {
+  background-color: var(--orange);
+  color: #fff;
+}
+
+/* Native selects + time/date pickers */
 select,
 input[type="time"],
 input[type="date"],
 input[type="datetime-local"],
 input[type="month"],
 input[type="week"] {
-  color-scheme: dark;
+  color-scheme: inherit;
   accent-color: var(--orange);
 }
 
@@ -56,20 +92,14 @@ select {
 
 select:hover,
 select:focus {
-  background-color: #222;
+  background-color: var(--dark2);
   color: var(--cream);
-  border-color: rgba(255, 69, 0, 0.45);
+  border-color: color-mix(in srgb, var(--orange) 45%, var(--border));
 }
 
 select option,
 select optgroup {
   background-color: var(--dark2);
-  color: var(--cream);
-}
-
-select option:checked,
-select option:hover {
-  background-color: #2a2a2a;
   color: var(--cream);
 }
 
@@ -84,15 +114,15 @@ select option:hover {
 }
 
 .operate-select-trigger:hover {
-  background-color: #222;
-  border-color: rgba(255, 69, 0, 0.4);
+  background-color: color-mix(in srgb, var(--dark2) 85%, var(--cream));
+  border-color: color-mix(in srgb, var(--orange) 40%, var(--border));
 }
 
 .operate-select-trigger:focus-visible,
 .operate-select-trigger[aria-expanded="true"] {
-  background-color: #222;
+  background-color: color-mix(in srgb, var(--dark2) 85%, var(--cream));
   border-color: var(--orange);
-  box-shadow: 0 0 0 3px rgba(255, 69, 0, 0.12);
+  box-shadow: 0 0 0 3px var(--orange-dim);
 }
 
 .operate-select-trigger:hover .operate-select-chevron,
@@ -107,32 +137,38 @@ select option:hover {
 }
 
 .operate-select-menu {
-  background-color: #161616;
+  background-color: var(--select-menu);
   border-color: var(--border);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
+}
+
+html:not(.light) .operate-select-menu {
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
 }
 
 .operate-select-option {
   background-color: transparent;
   color: var(--cream);
-  transition: background-color 100ms ease, color 100ms ease;
+  transition:
+    background-color 100ms ease,
+    color 100ms ease;
 }
 
 .operate-select-option:hover,
 .operate-select-option.is-active {
-  background-color: rgba(255, 69, 0, 0.12);
+  background-color: var(--orange-dim);
   color: var(--cream);
 }
 
 .operate-select-option[aria-selected="true"] {
-  background-color: rgba(255, 69, 0, 0.18);
+  background-color: var(--orange-dim);
   color: var(--orange);
   font-weight: 600;
 }
 
 .operate-select-option[aria-selected="true"]:hover,
 .operate-select-option[aria-selected="true"].is-active {
-  background-color: rgba(255, 69, 0, 0.22);
+  background-color: color-mix(in srgb, var(--orange) 22%, transparent);
   color: var(--orange);
 }
 
@@ -142,6 +178,13 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
   cursor: pointer;
   opacity: 0.75;
   filter: invert(1) brightness(1.15);
+}
+
+html.light input[type="time"]::-webkit-calendar-picker-indicator,
+html.light input[type="date"]::-webkit-calendar-picker-indicator,
+html.light input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+  filter: none;
+  opacity: 0.55;
 }
 
 input[type="time"]::-webkit-calendar-picker-indicator:hover,
@@ -179,10 +222,10 @@ input[type="date"]::-webkit-datetime-edit-year-field:focus {
   border-radius: 2px;
 }
 
-/* Dark scrollbar for VenueOS sidebar nav */
+/* Sidebar scrollbar */
 .sidebar-scroll {
   scrollbar-width: thin;
-  scrollbar-color: #3a3a3a #151515;
+  scrollbar-color: var(--sidebar-thumb) var(--sidebar-track);
   scrollbar-gutter: stable;
 }
 
@@ -191,17 +234,17 @@ input[type="date"]::-webkit-datetime-edit-year-field:focus {
 }
 
 .sidebar-scroll::-webkit-scrollbar-track {
-  background: #151515;
+  background: var(--sidebar-track);
   border-radius: 999px;
 }
 
 .sidebar-scroll::-webkit-scrollbar-thumb {
-  background-color: #3a3a3a;
+  background-color: var(--sidebar-thumb);
   border-radius: 999px;
 }
 
 .sidebar-scroll::-webkit-scrollbar-thumb:hover {
-  background-color: #555;
+  background-color: color-mix(in srgb, var(--sidebar-thumb) 70%, var(--cream));
 }
 
 .sidebar-scroll::-webkit-scrollbar-corner {

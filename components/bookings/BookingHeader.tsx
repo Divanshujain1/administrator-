@@ -34,7 +34,7 @@ export default function BookingHeader({
         <button
           type="button"
           onClick={onNewBooking}
-          className="rounded-[3px] bg-orange px-3.5 py-2 font-[family-name:var(--font-syne)] text-xs font-bold tracking-wide text-black uppercase transition-colors hover:bg-[#ff5500]"
+          className="rounded-[3px] bg-orange px-3.5 py-2 font-[family-name:var(--font-syne)] text-xs font-bold tracking-wide text-ink uppercase transition-colors hover:bg-[#ff5500]"
         >
           New Booking
         </button>

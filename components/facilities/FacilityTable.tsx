@@ -42,7 +42,7 @@ export default function FacilityTable({
         <button
           type="button"
           onClick={onClearFilters}
-          className="mt-4 rounded-[3px] bg-orange px-3.5 py-2 text-xs font-bold tracking-wide text-black uppercase"
+          className="mt-4 rounded-[3px] bg-orange px-3.5 py-2 text-xs font-bold tracking-wide text-ink uppercase"
         >
           Clear filters
         </button>

@@ -292,7 +292,7 @@ export default function AddFacilityDrawer({
           <button
             type="button"
             onClick={submit}
-            className="flex-1 rounded-lg bg-orange px-3.5 py-2.5 text-sm font-bold text-black hover:bg-[#ff5500]"
+            className="flex-1 rounded-lg bg-orange px-3.5 py-2.5 text-sm font-bold text-ink hover:bg-[#ff5500]"
           >
             Add Facility
           </button>

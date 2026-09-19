@@ -67,7 +67,7 @@ export default function CalendarToolbar({
               className={[
                 "rounded-md px-3 py-1.5 text-sm font-semibold transition-colors",
                 mode === m.id
-                  ? "bg-orange text-black"
+                  ? "bg-orange text-ink"
                   : "text-cream-dim hover:text-cream",
               ].join(" ")}
             >

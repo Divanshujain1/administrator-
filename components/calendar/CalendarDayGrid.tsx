@@ -126,7 +126,7 @@ export default function CalendarDayGrid({
                   )}
                   {slotItems.length === 0 ? (
                     <span
-                      className="pointer-events-none absolute top-1 right-1 hidden h-6 w-6 place-items-center rounded bg-orange text-xs font-bold text-black group-hover:grid"
+                      className="pointer-events-none absolute top-1 right-1 hidden h-6 w-6 place-items-center rounded bg-orange text-xs font-bold text-ink group-hover:grid"
                       aria-hidden
                     >
                       ＋
