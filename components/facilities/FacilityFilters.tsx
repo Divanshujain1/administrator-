@@ -1,3 +1,4 @@
+import OperateSelect from "@/components/shell/OperateSelect";
 import {
   FACILITY_STATUSES,
   FACILITY_TYPES,
@@ -14,6 +15,8 @@ type FacilityFiltersProps = {
 };
 
 const field =
+  "rounded-lg border border-border bg-dark2 px-3 py-2 text-sm outline-none focus:border-orange";
+const inputField =
   "rounded-lg border border-border bg-dark2 px-3 py-2 text-sm text-cream outline-none [color-scheme:dark] focus:border-orange";
 
 export default function FacilityFilters({
@@ -32,58 +35,50 @@ export default function FacilityFilters({
         placeholder="Search name or facility ID"
         value={filters.search}
         onChange={(e) => onChange({ ...filters, search: e.target.value })}
-        className={`${field} min-w-[220px] flex-1 placeholder:text-cream-dim`}
+        className={`${inputField} min-w-[220px] flex-1 placeholder:text-cream-dim`}
         aria-label="Search facilities"
       />
-      <select
+      <OperateSelect
         aria-label="Sport"
         className={field}
         value={filters.sport}
-        onChange={(e) => onChange({ ...filters, sport: e.target.value })}
-      >
-        <option value="">All sports</option>
-        {sports.map((s) => (
-          <option key={s} value={s}>
-            {s}
-          </option>
-        ))}
-      </select>
-      <select
+        onChange={(sport) => onChange({ ...filters, sport })}
+        options={[
+          { value: "", label: "All sports" },
+          ...sports.map((s) => ({ value: s, label: s })),
+        ]}
+      />
+      <OperateSelect
         aria-label="Status"
         className={field}
         value={filters.status}
-        onChange={(e) => onChange({ ...filters, status: e.target.value })}
-      >
-        <option value="">All statuses</option>
-        {FACILITY_STATUSES.map((s) => (
-          <option key={s} value={s}>
-            {s}
-          </option>
-        ))}
-      </select>
-      <select
+        onChange={(status) => onChange({ ...filters, status })}
+        options={[
+          { value: "", label: "All statuses" },
+          ...FACILITY_STATUSES.map((s) => ({ value: s, label: s })),
+        ]}
+      />
+      <OperateSelect
         aria-label="Facility type"
         className={field}
         value={filters.type}
-        onChange={(e) => onChange({ ...filters, type: e.target.value })}
-      >
-        <option value="">All types</option>
-        {FACILITY_TYPES.map((t) => (
-          <option key={t} value={t}>
-            {t}
-          </option>
-        ))}
-      </select>
-      <select
+        onChange={(type) => onChange({ ...filters, type })}
+        options={[
+          { value: "", label: "All types" },
+          ...FACILITY_TYPES.map((t) => ({ value: t, label: t })),
+        ]}
+      />
+      <OperateSelect
         aria-label="Availability"
         className={field}
         value={filters.availability}
-        onChange={(e) => onChange({ ...filters, availability: e.target.value })}
-      >
-        <option value="">All availability</option>
-        <option value="available">Available Today</option>
-        <option value="unavailable">Unavailable Today</option>
-      </select>
+        onChange={(availability) => onChange({ ...filters, availability })}
+        options={[
+          { value: "", label: "All availability" },
+          { value: "available", label: "Available Today" },
+          { value: "unavailable", label: "Unavailable Today" },
+        ]}
+      />
       {active ? (
         <button
           type="button"

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { useBodyScrollLock } from "@/components/shell/useBodyScrollLock";
 import FacilityStatusChip from "./FacilityStatusChip";
 import {
   WEEKDAYS,
@@ -28,6 +29,8 @@ export default function FacilityDetailDrawer({
   onRequestStatus,
   onComingSoon,
 }: FacilityDetailDrawerProps) {
+  useBodyScrollLock(Boolean(facility));
+
   useEffect(() => {
     if (!facility) return;
     const onKey = (e: KeyboardEvent) => {

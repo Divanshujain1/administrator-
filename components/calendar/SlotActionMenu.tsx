@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import OperateSelect from "@/components/shell/OperateSelect";
+import { useBodyScrollLock } from "@/components/shell/useBodyScrollLock";
 
 export type SlotAction = {
   id: string;
@@ -25,7 +27,9 @@ type SlotActionMenuProps = {
 };
 
 const field =
-  "w-full rounded-lg border border-border bg-dark2 px-3 py-2 text-sm text-cream outline-none placeholder:text-cream-dim [color-scheme:dark] focus:border-orange";
+  "w-full rounded-lg border border-border bg-dark2 px-3 py-2 text-sm outline-none focus:border-orange";
+const inputField =
+  "w-full rounded-lg border border-border bg-dark2 px-3 py-2 text-sm text-cream outline-none placeholder:text-cream-dim [color-scheme:dark] accent-orange focus:border-orange";
 const labelCls = "mb-1 block text-[11px] font-semibold tracking-wide text-cream-dim uppercase";
 
 type FormState = {
@@ -81,7 +85,7 @@ function TypeFields({
           </label>
           <input
             id="slot-customer"
-            className={field}
+            className={inputField}
             value={form.customer}
             onChange={(e) => set("customer", e.target.value)}
             placeholder="Name or organisation"
@@ -96,7 +100,7 @@ function TypeFields({
               id="slot-players"
               type="number"
               min={1}
-              className={field}
+              className={inputField}
               value={form.players}
               onChange={(e) => set("players", e.target.value)}
               placeholder="e.g. 4"
@@ -142,15 +146,16 @@ function TypeFields({
           <label className={labelCls} htmlFor="slot-block-kind">
             Block type
           </label>
-          <select
+          <OperateSelect
             id="slot-block-kind"
             className={field}
             value={form.blockKind}
-            onChange={(e) => set("blockKind", e.target.value as FormState["blockKind"])}
-          >
-            <option value="Blocking">Facility block</option>
-            <option value="Maintenance">Maintenance</option>
-          </select>
+            onChange={(blockKind) => set("blockKind", blockKind as FormState["blockKind"])}
+            options={[
+              { value: "Blocking", label: "Facility block" },
+              { value: "Maintenance", label: "Maintenance" },
+            ]}
+          />
         </div>
         <div>
           <label className={labelCls} htmlFor="slot-block-reason">
@@ -158,7 +163,7 @@ function TypeFields({
           </label>
           <input
             id="slot-block-reason"
-            className={field}
+            className={inputField}
             value={form.blockReason}
             onChange={(e) => set("blockReason", e.target.value)}
             placeholder="e.g. Flooring repair"
@@ -193,17 +198,18 @@ function TypeFields({
             <label className={labelCls} htmlFor="slot-skill">
               Skill level
             </label>
-            <select
+            <OperateSelect
               id="slot-skill"
               className={field}
               value={form.skillLevel}
-              onChange={(e) => set("skillLevel", e.target.value)}
-            >
-              <option>All levels</option>
-              <option>Beginner</option>
-              <option>Intermediate</option>
-              <option>Advanced</option>
-            </select>
+              onChange={(skillLevel) => set("skillLevel", skillLevel)}
+              options={[
+                { value: "All levels", label: "All levels" },
+                { value: "Beginner", label: "Beginner" },
+                { value: "Intermediate", label: "Intermediate" },
+                { value: "Advanced", label: "Advanced" },
+              ]}
+            />
           </div>
           <div>
             <label className={labelCls} htmlFor="slot-spots">
@@ -213,7 +219,7 @@ function TypeFields({
               id="slot-spots"
               type="number"
               min={1}
-              className={field}
+              className={inputField}
               value={form.spots}
               onChange={(e) => set("spots", e.target.value)}
             />
@@ -248,7 +254,7 @@ function TypeFields({
           </label>
           <input
             id="slot-event-name"
-            className={field}
+            className={inputField}
             value={form.eventName}
             onChange={(e) => set("eventName", e.target.value)}
             placeholder="Tournament or private event"
@@ -262,7 +268,7 @@ function TypeFields({
             id="slot-capacity"
             type="number"
             min={1}
-            className={field}
+            className={inputField}
             value={form.capacity}
             onChange={(e) => set("capacity", e.target.value)}
             placeholder="Expected participants"
@@ -297,7 +303,7 @@ function TypeFields({
           </label>
           <input
             id="slot-class-name"
-            className={field}
+            className={inputField}
             value={form.className}
             onChange={(e) => set("className", e.target.value)}
             placeholder="e.g. Junior badminton"
@@ -310,7 +316,7 @@ function TypeFields({
             </label>
             <input
               id="slot-coach"
-              className={field}
+              className={inputField}
               value={form.coach}
               onChange={(e) => set("coach", e.target.value)}
               placeholder="Coach name"
@@ -324,7 +330,7 @@ function TypeFields({
               id="slot-class-cap"
               type="number"
               min={1}
-              className={field}
+              className={inputField}
               value={form.capacity}
               onChange={(e) => set("capacity", e.target.value)}
             />
@@ -359,7 +365,7 @@ function TypeFields({
         </label>
         <input
           id="slot-holiday-title"
-          className={field}
+          className={inputField}
           value={form.holidayTitle}
           onChange={(e) => set("holidayTitle", e.target.value)}
           placeholder="Holiday / weather closure"
@@ -414,6 +420,7 @@ export default function SlotActionMenu({
 }: SlotActionMenuProps) {
   const [typeId, setTypeId] = useState(SLOT_ACTIONS[0].id);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
+  useBodyScrollLock(open);
 
   useEffect(() => {
     if (!open) return;
@@ -466,21 +473,19 @@ export default function SlotActionMenu({
             <label className={labelCls} htmlFor="slot-activity-type">
               Activity type
             </label>
-            <select
+            <OperateSelect
               id="slot-activity-type"
               className={field}
               value={typeId}
-              onChange={(e) => {
-                setTypeId(e.target.value);
+              onChange={(next) => {
+                setTypeId(next);
                 setForm(EMPTY_FORM);
               }}
-            >
-              {SLOT_ACTIONS.map((action) => (
-                <option key={action.id} value={action.id}>
-                  {action.label}
-                </option>
-              ))}
-            </select>
+              options={SLOT_ACTIONS.map((action) => ({
+                value: action.id,
+                label: action.label,
+              }))}
+            />
           </div>
 
           <div className="min-h-[200px] rounded-lg border border-border bg-black/40 p-3">

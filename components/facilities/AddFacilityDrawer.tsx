@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import type { VenueId } from "@/components/operate/VenueContext";
+import OperateSelect from "@/components/shell/OperateSelect";
+import { useBodyScrollLock } from "@/components/shell/useBodyScrollLock";
 import {
   FACILITY_TYPES,
   defaultWeekHours,
@@ -12,7 +14,9 @@ import {
 } from "./mockData";
 
 const field =
-  "w-full rounded-lg border border-border bg-dark2 px-3 py-2 text-sm text-cream outline-none [color-scheme:dark] focus:border-orange";
+  "w-full rounded-lg border border-border bg-dark2 px-3 py-2 text-sm outline-none focus:border-orange";
+const inputField =
+  "w-full rounded-lg border border-border bg-dark2 px-3 py-2 text-sm text-cream outline-none [color-scheme:dark] accent-orange focus:border-orange";
 const labelCls = "mb-1 block text-[11px] font-semibold tracking-wide text-cream-dim uppercase";
 
 type AddFacilityDrawerProps = {
@@ -60,6 +64,7 @@ export default function AddFacilityDrawer({
 }: AddFacilityDrawerProps) {
   const [form, setForm] = useState<FormState>(emptyForm);
   const [error, setError] = useState<string | null>(null);
+  useBodyScrollLock(open);
 
   useEffect(() => {
     if (!open) return;
@@ -107,15 +112,20 @@ export default function AddFacilityDrawer({
   }
 
   return (
-    <div className="fixed inset-0 z-[80] flex justify-end">
-      <button type="button" className="absolute inset-0 bg-black/70" aria-label="Close" onClick={onClose} />
+    <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
+      <button
+        type="button"
+        className="absolute inset-0 bg-black/60 backdrop-blur-md"
+        aria-label="Close"
+        onClick={onClose}
+      />
       <aside
         role="dialog"
         aria-modal="true"
         aria-labelledby="add-facility-title"
-        className="relative z-[81] flex h-full w-full max-w-md flex-col border-l border-border bg-dark"
+        className="relative z-[81] flex max-h-[min(90vh,840px)] w-full max-w-lg flex-col overflow-hidden rounded-lg border border-border bg-dark shadow-xl"
       >
-        <div className="border-b border-border px-5 py-4">
+        <div className="shrink-0 border-b border-border px-5 py-4">
           <h2
             id="add-facility-title"
             className="font-[family-name:var(--font-syne)] text-xl font-extrabold text-cream"
@@ -137,7 +147,7 @@ export default function AddFacilityDrawer({
             </label>
             <input
               id="af-name"
-              className={field}
+              className={inputField}
               value={form.name}
               onChange={(e) => set("name", e.target.value)}
               placeholder="e.g. Badminton Court 3"
@@ -149,7 +159,7 @@ export default function AddFacilityDrawer({
             </label>
             <input
               id="af-sport"
-              className={field}
+              className={inputField}
               value={form.sport}
               onChange={(e) => set("sport", e.target.value)}
             />
@@ -159,32 +169,30 @@ export default function AddFacilityDrawer({
               <label className={labelCls} htmlFor="af-type">
                 Facility type
               </label>
-              <select
+              <OperateSelect
                 id="af-type"
                 className={field}
                 value={form.type}
-                onChange={(e) => set("type", e.target.value as FacilityType)}
-              >
-                {FACILITY_TYPES.map((t) => (
-                  <option key={t} value={t}>
-                    {t}
-                  </option>
-                ))}
-              </select>
+                onChange={(type) => set("type", type as FacilityType)}
+                options={FACILITY_TYPES.map((t) => ({ value: t, label: t }))}
+              />
             </div>
             <div>
               <label className={labelCls} htmlFor="af-env">
                 Indoor / Outdoor
               </label>
-              <select
+              <OperateSelect
                 id="af-env"
                 className={field}
                 value={form.environment}
-                onChange={(e) => set("environment", e.target.value as FacilityEnvironment)}
-              >
-                <option value="Indoor">Indoor</option>
-                <option value="Outdoor">Outdoor</option>
-              </select>
+                onChange={(environment) =>
+                  set("environment", environment as FacilityEnvironment)
+                }
+                options={[
+                  { value: "Indoor", label: "Indoor" },
+                  { value: "Outdoor", label: "Outdoor" },
+                ]}
+              />
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3">
@@ -196,7 +204,7 @@ export default function AddFacilityDrawer({
                 id="af-cap"
                 type="number"
                 min={1}
-                className={field}
+                className={inputField}
                 value={form.capacity}
                 onChange={(e) => set("capacity", e.target.value)}
               />
@@ -205,15 +213,16 @@ export default function AddFacilityDrawer({
               <label className={labelCls} htmlFor="af-status">
                 Initial status
               </label>
-              <select
+              <OperateSelect
                 id="af-status"
                 className={field}
                 value={form.status}
-                onChange={(e) => set("status", e.target.value as FacilityStatus)}
-              >
-                <option value="Open">Open</option>
-                <option value="Closed">Closed</option>
-              </select>
+                onChange={(status) => set("status", status as FacilityStatus)}
+                options={[
+                  { value: "Open", label: "Open" },
+                  { value: "Closed", label: "Closed" },
+                ]}
+              />
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3">
@@ -224,7 +233,7 @@ export default function AddFacilityDrawer({
               <input
                 id="af-open"
                 type="time"
-                className={field}
+                className={inputField}
                 value={form.openTime}
                 onChange={(e) => set("openTime", e.target.value)}
               />
@@ -236,7 +245,7 @@ export default function AddFacilityDrawer({
               <input
                 id="af-close"
                 type="time"
-                className={field}
+                className={inputField}
                 value={form.closeTime}
                 onChange={(e) => set("closeTime", e.target.value)}
               />
@@ -250,7 +259,7 @@ export default function AddFacilityDrawer({
               id="af-price"
               type="number"
               min={0}
-              className={field}
+              className={inputField}
               value={form.basePrice}
               onChange={(e) => set("basePrice", e.target.value)}
             />
@@ -265,14 +274,14 @@ export default function AddFacilityDrawer({
             <textarea
               id="af-desc"
               rows={2}
-              className={`${field} resize-none`}
+              className={`${inputField} resize-none`}
               value={form.description}
               onChange={(e) => set("description", e.target.value)}
             />
           </div>
         </div>
 
-        <div className="flex gap-2 border-t border-border px-5 py-4">
+        <div className="flex shrink-0 gap-2 border-t border-border px-5 py-4">
           <button
             type="button"
             onClick={onClose}

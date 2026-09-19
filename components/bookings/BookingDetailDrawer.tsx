@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { useBodyScrollLock } from "@/components/shell/useBodyScrollLock";
 import BookingStatusChip from "./BookingStatusChip";
 import PaymentStatusChip from "./PaymentStatusChip";
 import {
@@ -46,6 +47,8 @@ export default function BookingDetailDrawer({
   onAction,
   onComingSoon,
 }: BookingDetailDrawerProps) {
+  useBodyScrollLock(Boolean(booking));
+
   useEffect(() => {
     if (!booking) return;
     const onKey = (e: KeyboardEvent) => {

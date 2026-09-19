@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import type { VenueId } from "@/components/operate/VenueContext";
+import OperateSelect from "@/components/shell/OperateSelect";
+import { useBodyScrollLock } from "@/components/shell/useBodyScrollLock";
 import {
   BOOKING_SOURCES,
   MOCK_CUSTOMERS,
@@ -12,7 +14,7 @@ import {
   type BookingSource,
   type PaymentStatus,
 } from "./mockData";
-import type { VenueId } from "@/components/operate/VenueContext";
+import { useEffect, useMemo, useState } from "react";
 
 type NewBookingDrawerProps = {
   open: boolean;
@@ -39,7 +41,9 @@ type FormState = {
 };
 
 const field =
-  "w-full rounded-lg border border-border bg-dark2 px-3 py-2 text-sm text-cream outline-none [color-scheme:dark] focus:border-orange";
+  "w-full rounded-lg border border-border bg-dark2 px-3 py-2 text-sm outline-none focus:border-orange";
+const inputField =
+  "w-full rounded-lg border border-border bg-dark2 px-3 py-2 text-sm text-cream outline-none [color-scheme:dark] accent-orange focus:border-orange";
 const labelCls = "mb-1 block text-[11px] font-semibold tracking-wide text-cream-dim uppercase";
 
 function emptyForm(): FormState {
@@ -68,6 +72,7 @@ export default function NewBookingDrawer({
   onComingSoon,
 }: NewBookingDrawerProps) {
   const [form, setForm] = useState<FormState>(emptyForm);
+  useBodyScrollLock(open);
 
   useEffect(() => {
     if (!open) return;
@@ -162,10 +167,10 @@ export default function NewBookingDrawer({
   }
 
   return (
-    <div className="fixed inset-0 z-[80] flex justify-end">
+    <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
       <button
         type="button"
-        className="absolute inset-0 bg-black/70"
+        className="absolute inset-0 bg-black/60 backdrop-blur-md"
         aria-label="Close"
         onClick={onClose}
       />
@@ -173,9 +178,9 @@ export default function NewBookingDrawer({
         role="dialog"
         aria-modal="true"
         aria-labelledby="new-booking-title"
-        className="relative z-[81] flex h-full w-full max-w-md flex-col border-l border-border bg-dark"
+        className="relative z-[81] flex max-h-[min(90vh,840px)] w-full max-w-lg flex-col overflow-hidden rounded-lg border border-border bg-dark shadow-xl"
       >
-        <div className="border-b border-border px-5 py-4">
+        <div className="shrink-0 border-b border-border px-5 py-4">
           <h2
             id="new-booking-title"
             className="font-[family-name:var(--font-syne)] text-xl font-extrabold text-cream"
@@ -192,18 +197,13 @@ export default function NewBookingDrawer({
             <label className={labelCls} htmlFor="nb-facility">
               Facility
             </label>
-            <select
+            <OperateSelect
               id="nb-facility"
               className={field}
               value={form.facilityId}
-              onChange={(e) => set("facilityId", e.target.value)}
-            >
-              {facilities.map((f) => (
-                <option key={f.id} value={f.id}>
-                  {f.name}
-                </option>
-              ))}
-            </select>
+              onChange={(facilityId) => set("facilityId", facilityId)}
+              options={facilities.map((f) => ({ value: f.id, label: f.name }))}
+            />
           </div>
 
           <div>
@@ -213,7 +213,7 @@ export default function NewBookingDrawer({
             <input
               id="nb-date"
               type="date"
-              className={field}
+              className={inputField}
               value={form.date}
               onChange={(e) => set("date", e.target.value)}
             />
@@ -227,7 +227,7 @@ export default function NewBookingDrawer({
               <input
                 id="nb-start"
                 type="time"
-                className={field}
+                className={inputField}
                 value={form.startTime}
                 onChange={(e) => set("startTime", e.target.value)}
               />
@@ -239,7 +239,7 @@ export default function NewBookingDrawer({
               <input
                 id="nb-end"
                 type="time"
-                className={field}
+                className={inputField}
                 value={form.endTime}
                 onChange={(e) => set("endTime", e.target.value)}
               />
@@ -276,18 +276,16 @@ export default function NewBookingDrawer({
                 Create customer
               </button>
             </div>
-            <select
+            <OperateSelect
               id="nb-customer"
               className={field}
               value={form.customerIndex}
-              onChange={(e) => set("customerIndex", e.target.value)}
-            >
-              {MOCK_CUSTOMERS.map((c, i) => (
-                <option key={c.email} value={String(i)}>
-                  {c.name} · {c.phone}
-                </option>
-              ))}
-            </select>
+              onChange={(customerIndex) => set("customerIndex", customerIndex)}
+              options={MOCK_CUSTOMERS.map((c, i) => ({
+                value: String(i),
+                label: `${c.name} · ${c.phone}`,
+              }))}
+            />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
@@ -297,7 +295,7 @@ export default function NewBookingDrawer({
               </label>
               <input
                 id="nb-activity"
-                className={field}
+                className={inputField}
                 value={form.activityType}
                 onChange={(e) => set("activityType", e.target.value)}
                 placeholder="Standard"
@@ -311,7 +309,7 @@ export default function NewBookingDrawer({
                 id="nb-players"
                 type="number"
                 min={1}
-                className={field}
+                className={inputField}
                 value={form.players}
                 onChange={(e) => set("players", e.target.value)}
               />
@@ -323,35 +321,29 @@ export default function NewBookingDrawer({
               <label className={labelCls} htmlFor="nb-source">
                 Booking source
               </label>
-              <select
+              <OperateSelect
                 id="nb-source"
                 className={field}
                 value={form.source}
-                onChange={(e) => set("source", e.target.value as BookingSource)}
-              >
-                {BOOKING_SOURCES.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
+                onChange={(source) => set("source", source as BookingSource)}
+                options={BOOKING_SOURCES.map((s) => ({ value: s, label: s }))}
+              />
             </div>
             <div>
               <label className={labelCls} htmlFor="nb-payment">
                 Payment
               </label>
-              <select
+              <OperateSelect
                 id="nb-payment"
                 className={field}
                 value={form.payment}
-                onChange={(e) =>
-                  set("payment", e.target.value as FormState["payment"])
-                }
-              >
-                <option value="Not paid">Not paid</option>
-                <option value="Partial">Partial</option>
-                <option value="Paid">Paid</option>
-              </select>
+                onChange={(payment) => set("payment", payment as FormState["payment"])}
+                options={[
+                  { value: "Not paid", label: "Not paid" },
+                  { value: "Partial", label: "Partial" },
+                  { value: "Paid", label: "Paid" },
+                ]}
+              />
             </div>
           </div>
 
@@ -363,7 +355,7 @@ export default function NewBookingDrawer({
               id="nb-amount"
               type="number"
               min={0}
-              className={field}
+              className={inputField}
               value={form.totalAmount}
               onChange={(e) => set("totalAmount", e.target.value)}
             />
@@ -384,7 +376,7 @@ export default function NewBookingDrawer({
           </div>
         </div>
 
-        <div className="flex gap-2 border-t border-border px-5 py-4">
+        <div className="flex shrink-0 gap-2 border-t border-border px-5 py-4">
           <button
             type="button"
             onClick={onClose}

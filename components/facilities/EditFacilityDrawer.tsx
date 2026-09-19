@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import OperateSelect from "@/components/shell/OperateSelect";
+import { useBodyScrollLock } from "@/components/shell/useBodyScrollLock";
 import {
   FACILITY_TYPES,
   WEEKDAYS,
@@ -13,7 +15,9 @@ import {
 } from "./mockData";
 
 const field =
-  "w-full rounded-lg border border-border bg-dark2 px-3 py-2 text-sm text-cream outline-none [color-scheme:dark] focus:border-orange";
+  "w-full rounded-lg border border-border bg-dark2 px-3 py-2 text-sm outline-none focus:border-orange";
+const inputField =
+  "w-full rounded-lg border border-border bg-dark2 px-3 py-2 text-sm text-cream outline-none [color-scheme:dark] accent-orange focus:border-orange";
 const labelCls = "mb-1 block text-[11px] font-semibold tracking-wide text-cream-dim uppercase";
 
 type EditFacilityDrawerProps = {
@@ -69,6 +73,7 @@ export default function EditFacilityDrawer({
 }: EditFacilityDrawerProps) {
   const [form, setForm] = useState<FormState | null>(null);
   const [error, setError] = useState<string | null>(null);
+  useBodyScrollLock(Boolean(facility));
 
   useEffect(() => {
     if (!facility) {
@@ -178,7 +183,7 @@ export default function EditFacilityDrawer({
             </label>
             <input
               id="ef-name"
-              className={field}
+              className={inputField}
               value={form.name}
               onChange={(e) => set("name", e.target.value)}
             />
@@ -189,7 +194,7 @@ export default function EditFacilityDrawer({
             </label>
             <input
               id="ef-sport"
-              className={field}
+              className={inputField}
               value={form.sport}
               onChange={(e) => set("sport", e.target.value)}
             />
@@ -199,32 +204,30 @@ export default function EditFacilityDrawer({
               <label className={labelCls} htmlFor="ef-type">
                 Facility type
               </label>
-              <select
+              <OperateSelect
                 id="ef-type"
                 className={field}
                 value={form.type}
-                onChange={(e) => set("type", e.target.value as FacilityType)}
-              >
-                {FACILITY_TYPES.map((t) => (
-                  <option key={t} value={t}>
-                    {t}
-                  </option>
-                ))}
-              </select>
+                onChange={(type) => set("type", type as FacilityType)}
+                options={FACILITY_TYPES.map((t) => ({ value: t, label: t }))}
+              />
             </div>
             <div>
               <label className={labelCls} htmlFor="ef-env">
                 Indoor / Outdoor
               </label>
-              <select
+              <OperateSelect
                 id="ef-env"
                 className={field}
                 value={form.environment}
-                onChange={(e) => set("environment", e.target.value as FacilityEnvironment)}
-              >
-                <option value="Indoor">Indoor</option>
-                <option value="Outdoor">Outdoor</option>
-              </select>
+                onChange={(environment) =>
+                  set("environment", environment as FacilityEnvironment)
+                }
+                options={[
+                  { value: "Indoor", label: "Indoor" },
+                  { value: "Outdoor", label: "Outdoor" },
+                ]}
+              />
             </div>
           </div>
           <div>
@@ -235,7 +238,7 @@ export default function EditFacilityDrawer({
               id="ef-cap"
               type="number"
               min={1}
-              className={field}
+              className={inputField}
               value={form.capacity}
               onChange={(e) => set("capacity", e.target.value)}
             />
@@ -260,13 +263,13 @@ export default function EditFacilityDrawer({
                     <div className="grid grid-cols-2 gap-2">
                       <input
                         type="time"
-                        className={field}
+                        className={inputField}
                         value={openValue(form.hours[d])}
                         onChange={(e) => setDayTime(d, "open", e.target.value)}
                       />
                       <input
                         type="time"
-                        className={field}
+                        className={inputField}
                         value={closeValue(form.hours[d])}
                         onChange={(e) => setDayTime(d, "close", e.target.value)}
                       />
@@ -284,7 +287,7 @@ export default function EditFacilityDrawer({
               <input
                 id="ef-base"
                 type="number"
-                className={field}
+                className={inputField}
                 value={form.basePrice}
                 onChange={(e) => set("basePrice", e.target.value)}
               />
@@ -296,7 +299,7 @@ export default function EditFacilityDrawer({
               <input
                 id="ef-peak"
                 type="number"
-                className={field}
+                className={inputField}
                 value={form.peakPrice}
                 onChange={(e) => set("peakPrice", e.target.value)}
               />
@@ -308,13 +311,13 @@ export default function EditFacilityDrawer({
               <input
                 id="ef-off"
                 type="number"
-                className={field}
+                className={inputField}
                 value={form.offPeakPrice}
                 onChange={(e) => set("offPeakPrice", e.target.value)}
               />
             </div>
           </div>
-          <p className="text-[11px] text-cream-dim">
+          <p className="mt-1 text-[11px] text-cream-dim">
             Pricing is informational — the Pricing module owns rate cards.
           </p>
           <div>
@@ -324,7 +327,7 @@ export default function EditFacilityDrawer({
             <textarea
               id="ef-desc"
               rows={2}
-              className={`${field} resize-none`}
+              className={`${inputField} resize-none`}
               value={form.description}
               onChange={(e) => set("description", e.target.value)}
             />

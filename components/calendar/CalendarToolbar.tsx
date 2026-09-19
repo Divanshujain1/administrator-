@@ -53,7 +53,7 @@ export default function CalendarToolbar({
           type="date"
           value={dateValue}
           onChange={(e) => onDateChange(e.target.value)}
-          className="rounded-lg border border-border bg-dark2 px-3 py-2 text-sm text-cream outline-none [color-scheme:dark] focus:border-orange"
+          className="rounded-lg border border-border bg-dark2 px-3 py-2 text-sm text-cream outline-none [color-scheme:dark] accent-orange focus:border-orange"
         />
       </div>
 

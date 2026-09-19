@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { useBodyScrollLock } from "@/components/shell/useBodyScrollLock";
 import type { CalendarFacility, CalendarItem } from "./mockData";
 
 const DEFERRED_ACTIONS = [
@@ -29,6 +30,8 @@ export default function BookingDetailPopover({
   onClose,
   onAction,
 }: BookingDetailPopoverProps) {
+  useBodyScrollLock(Boolean(item));
+
   useEffect(() => {
     if (!item) return;
     const onKey = (e: KeyboardEvent) => {

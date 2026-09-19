@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { useBodyScrollLock } from "@/components/shell/useBodyScrollLock";
 import {
   formatInr,
   getMockClosureImpact,
@@ -21,6 +22,11 @@ export default function StatusChangeConfirm({
   onCancel,
   onConfirm,
 }: StatusChangeConfirmProps) {
+  const locked =
+    Boolean(facility) &&
+    (nextStatus === "Closed" || nextStatus === "Maintenance");
+  useBodyScrollLock(locked);
+
   useEffect(() => {
     if (!facility || !nextStatus) return;
     const onKey = (e: KeyboardEvent) => {
