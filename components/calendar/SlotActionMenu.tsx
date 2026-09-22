@@ -12,7 +12,7 @@ export type SlotAction = {
 export const SLOT_ACTIONS: SlotAction[] = [
   { id: "booking", label: "Regular / recurring booking" },
   { id: "block", label: "Block / maintenance" },
-  { id: "open-match", label: "PACEE open match" },
+  { id: "open-match", label: "Open community match" },
   { id: "event", label: "Event / tournament" },
   { id: "class", label: "Class / coaching" },
   { id: "holiday", label: "Holiday closure" },
@@ -239,7 +239,7 @@ function TypeFields({
           />
         </div>
         <p className="text-[11px] text-cream-dim">
-          Publishes an open match from empty inventory for PACEE players to join.
+          Publishes an open match from empty inventory for community players to join.
         </p>
       </div>
     );

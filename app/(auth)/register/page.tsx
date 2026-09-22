@@ -238,16 +238,14 @@ export default function RegisterPage() {
         <div className="hidden flex-col justify-between p-12 xl:p-16 lg:flex">
           <div className="anim-up anim-d1">
             <div className="flex items-center gap-3">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange shadow-[0_0_20px_rgba(201,255,90,0.5)]">
-                <svg className="h-5 w-5 text-ink" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 3v11.25A2.25 2.25 0 0 0 6 16.5h2.25M3.75 3h-1.5m1.5 0h16.5m0 0h1.5m-1.5 0v11.25A2.25 2.25 0 0 1 18 16.5h-2.25m-7.5 0h7.5m-7.5 0-1 3m8.5-3 1 3m0 0 .5 1.5m-.5-1.5h-9.5m0 0-.5 1.5M9 11.25v1.5M12 9v3.75m3-6v6" />
-                </svg>
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange shadow-[0_0_20px_var(--orange-dim)]">
+                <span className="text-sm font-black text-ink">V</span>
               </div>
               <div>
                 <p className="text-xl font-extrabold leading-none tracking-tight text-cream" style={{ fontFamily: "var(--font-syne)" }}>
                   Venue<span className="text-orange">OS</span>
                 </p>
-                <p className="mt-0.5 text-[10px] font-bold uppercase tracking-widest text-orange/50">PACEE · pacee.in</p>
+                <p className="mt-0.5 text-[10px] font-bold uppercase tracking-widest text-cream-dim">Sports Facility Platform</p>
               </div>
             </div>
           </div>
@@ -259,7 +257,7 @@ export default function RegisterPage() {
             </div>
             <h2 className="text-5xl font-extrabold leading-[1.05] tracking-tight text-cream xl:text-6xl" style={{ fontFamily: "var(--font-syne)" }}>
               Never Play<br />
-              <span className="bg-clip-text text-transparent" style={{ backgroundImage: "linear-gradient(135deg, #c9ff5a 0%, #9ae63a 100%)" }}>
+              <span className="bg-clip-text text-transparent" style={{ backgroundImage: "linear-gradient(135deg, #10b981 0%, #34d399 100%)" }}>
                 Alone Again.
               </span>
             </h2>
@@ -283,7 +281,7 @@ export default function RegisterPage() {
                 </div>
               ))}
             </div>
-            <p className="mt-5 text-xs text-cream/15">© 2025 Pacee Arena Private Limited</p>
+            <p className="mt-5 text-xs text-cream/15">© 2025 VenueOS Technologies Inc.</p>
           </div>
         </div>
 
@@ -295,7 +293,7 @@ export default function RegisterPage() {
             <p className="text-2xl font-extrabold tracking-tight text-cream" style={{ fontFamily: "var(--font-syne)" }}>
               Venue<span className="text-orange">OS</span>
             </p>
-            <p className="text-[10px] font-bold uppercase tracking-widest text-orange/50">PACEE</p>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-orange/50">Sports Facility OS</p>
           </div>
 
           <div className="w-full max-w-[440px]">
@@ -307,9 +305,9 @@ export default function RegisterPage() {
               </div>
               <h1 className="text-4xl font-extrabold tracking-tight text-cream sm:text-[2.6rem]" style={{ fontFamily: "var(--font-syne)" }}>
                 Register your{" "}
-                <span className="bg-clip-text text-transparent" style={{ backgroundImage: "linear-gradient(135deg, #c9ff5a, #9ae63a)" }}>venue</span>
+                <span className="bg-clip-text text-transparent" style={{ backgroundImage: "linear-gradient(135deg, #10b981, #34d399)" }}>venue</span>
               </h1>
-              <p className="mt-2 text-sm text-cream/40">Set up your PACEE VenueOS account in two quick steps</p>
+              <p className="mt-2 text-sm text-cream/40">Set up your VenueOS account in two quick steps</p>
             </div>
 
             {/* Step indicator */}
@@ -322,10 +320,10 @@ export default function RegisterPage() {
                 background: "rgba(12,12,12,0.65)",
                 border: "1px solid rgba(255,255,255,0.08)",
                 backdropFilter: "blur(32px) saturate(1.2)",
-                boxShadow: "0 0 0 1px rgba(201,255,90,0.08), 0 32px 64px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.06)",
+                boxShadow: "0 0 0 1px rgba(16,185,129,0.12), 0 32px 64px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.06)",
               }}
             >
-              <div className="mb-5 h-px w-full rounded-full" style={{ background: "linear-gradient(90deg, transparent, rgba(201,255,90,0.35), transparent)" }} />
+              <div className="mb-5 h-px w-full rounded-full" style={{ background: "linear-gradient(90deg, transparent, rgba(16,185,129,0.35), transparent)" }} />
 
               {/* ── STEP 1 ── */}
               {step === 1 && (
@@ -410,7 +408,7 @@ export default function RegisterPage() {
                         </svg>
                       </div>
                       <span className="text-xs leading-relaxed text-cream/40">
-                        I agree to PACEE&apos;s{" "}
+                        I agree to VenueOS&apos;s{" "}
                         <Link href="/terms" className="text-orange hover:underline">Terms of Service</Link>
                         {" "}and{" "}
                         <Link href="/privacy" className="text-orange hover:underline">Privacy Policy</Link>
@@ -468,10 +466,10 @@ function PrimaryBtn({ children, className = "", ...props }: React.ButtonHTMLAttr
     <button
       {...props}
       className={[
-        "group relative flex items-center justify-center gap-2 overflow-hidden rounded-xl py-3.5 text-sm font-bold text-ink transition-all duration-300 active:scale-[0.98] disabled:opacity-60 hover:shadow-[0_0_32px_rgba(201,255,90,0.5)]",
+        "group relative flex items-center justify-center gap-2 overflow-hidden rounded-xl py-3.5 text-sm font-bold text-ink transition-all duration-300 active:scale-[0.98] disabled:opacity-60 hover:shadow-[0_0_32px_rgba(16,185,129,0.4)]",
         className,
       ].join(" ")}
-      style={{ background: "linear-gradient(135deg, #c9ff5a 0%, #b8f24a 100%)" }}
+      style={{ background: "linear-gradient(135deg, #10b981 0%, #059669 100%)" }}
     >
       <span className="pointer-events-none absolute inset-0 translate-x-[-100%] bg-white/10 skew-x-[-20deg] transition-transform duration-500 group-hover:translate-x-[200%]" aria-hidden />
       {children}

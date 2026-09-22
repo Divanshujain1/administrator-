@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from "react";
 
-export type VenueId = "arena-45" | "pacee-sports-pune" | "urban-play-mumbai";
+export type VenueId = "arena-45" | "apex-sports-pune" | "urban-play-mumbai";
 
 export type OperateVenue = {
   id: VenueId;
@@ -23,8 +23,8 @@ export const OPERATE_VENUES: OperateVenue[] = [
     location: "Bengaluru",
   },
   {
-    id: "pacee-sports-pune",
-    name: "PACEE Sports Arena",
+    id: "apex-sports-pune",
+    name: "Apex Sports Arena",
     location: "Pune",
   },
   {

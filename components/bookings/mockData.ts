@@ -13,7 +13,7 @@ export type BookingStatus =
 
 export type PaymentStatus = "Paid" | "Partially Paid" | "Pending" | "Refunded";
 
-export type BookingSource = "Walk-in" | "Website" | "Staff" | "PACEE" | "Phone";
+export type BookingSource = "Walk-in" | "Website" | "Staff" | "Member App" | "Phone";
 
 export type BookingCustomer = {
   name: string;
@@ -97,7 +97,7 @@ export const BOOKING_SOURCES: BookingSource[] = [
   "Walk-in",
   "Website",
   "Staff",
-  "PACEE",
+  "Member App",
   "Phone",
 ];
 
@@ -109,7 +109,7 @@ export const FACILITIES_BY_VENUE: Record<VenueId, BookingFacility[]> = {
     { id: "a45-f4", name: "Badminton Court 2", sport: "Badminton" },
     { id: "a45-f5", name: "Table Tennis Bay", sport: "Table Tennis" },
   ],
-  "pacee-sports-pune": [
+  "apex-sports-pune": [
     { id: "pune-f1", name: "Box Cricket Cage", sport: "Cricket" },
     { id: "pune-f2", name: "Squash Court", sport: "Squash" },
     { id: "pune-f3", name: "Multi-purpose Hall", sport: "Football" },
@@ -241,22 +241,22 @@ function buildBookings(
 function arenaRows(): SeedRow[] {
   const c = MOCK_CUSTOMERS;
   return [
-    { id: "BK-1048", customer: c[0], facilityId: "a45-f1", dayOffset: 0, start: "18:00", end: "19:00", activityType: "Standard", status: "Confirmed", payment: "Paid", total: 3500, paid: 3500, players: 12, source: "PACEE", createdBy: "Front desk" },
+    { id: "BK-1048", customer: c[0], facilityId: "a45-f1", dayOffset: 0, start: "18:00", end: "19:00", activityType: "Standard", status: "Confirmed", payment: "Paid", total: 3500, paid: 3500, players: 12, source: "Member App", createdBy: "Front desk" },
     { id: "BK-1049", customer: c[1], facilityId: "a45-f3", dayOffset: 0, start: "19:00", end: "20:00", activityType: "Standard", status: "Checked In", payment: "Paid", total: 800, paid: 800, players: 4, source: "Staff", createdBy: "Ankit" },
     { id: "BK-1050", customer: c[2], facilityId: "a45-f2", dayOffset: 0, start: "20:00", end: "22:00", activityType: "Corporate", status: "Confirmed", payment: "Partially Paid", total: 5600, paid: 2800, players: 16, source: "Website", notes: "Invoice pending", createdBy: "Sales" },
     { id: "BK-1051", customer: c[3], facilityId: "a45-f5", dayOffset: 0, start: "21:00", end: "22:00", activityType: "Standard", status: "Pending", payment: "Pending", total: 600, paid: 0, players: 4, source: "Walk-in", createdBy: "Front desk" },
-    { id: "BK-1052", customer: c[4], facilityId: "a45-f3", dayOffset: 0, start: "16:00", end: "17:00", activityType: "Standard", status: "Cancelled", payment: "Refunded", total: 800, paid: 0, players: 2, source: "PACEE", notes: "Customer cancelled", createdBy: "System" },
-    { id: "BK-1053", customer: c[11], facilityId: "a45-f5", dayOffset: 0, start: "10:00", end: "11:00", activityType: "Membership", status: "Hold", payment: "Pending", total: 500, paid: 0, players: 2, source: "PACEE", createdBy: "Front desk" },
+    { id: "BK-1052", customer: c[4], facilityId: "a45-f3", dayOffset: 0, start: "16:00", end: "17:00", activityType: "Standard", status: "Cancelled", payment: "Refunded", total: 800, paid: 0, players: 2, source: "Member App", notes: "Customer cancelled", createdBy: "System" },
+    { id: "BK-1053", customer: c[11], facilityId: "a45-f5", dayOffset: 0, start: "10:00", end: "11:00", activityType: "Membership", status: "Hold", payment: "Pending", total: 500, paid: 0, players: 2, source: "Member App", createdBy: "Front desk" },
     { id: "BK-1054", customer: c[5], facilityId: "a45-f1", dayOffset: 0, start: "12:00", end: "13:00", activityType: "Standard", status: "Completed", payment: "Paid", total: 3500, paid: 3500, players: 10, source: "Phone", createdBy: "Ankit" },
     { id: "BK-1055", customer: c[6], facilityId: "a45-f4", dayOffset: 0, start: "17:00", end: "18:00", activityType: "Standard", status: "In Progress", payment: "Paid", total: 800, paid: 800, players: 4, source: "Staff", createdBy: "Ankit" },
-    { id: "BK-1056", customer: c[0], facilityId: "a45-f2", dayOffset: 1, start: "18:00", end: "19:00", activityType: "Open match", status: "Confirmed", payment: "Paid", total: 2000, paid: 2000, players: 10, source: "PACEE", createdBy: "System" },
+    { id: "BK-1056", customer: c[0], facilityId: "a45-f2", dayOffset: 1, start: "18:00", end: "19:00", activityType: "Open match", status: "Confirmed", payment: "Paid", total: 2000, paid: 2000, players: 10, source: "Member App", createdBy: "System" },
     { id: "BK-1057", customer: c[1], facilityId: "a45-f3", dayOffset: 1, start: "09:00", end: "10:00", activityType: "Class", status: "Confirmed", payment: "Paid", total: 1200, paid: 1200, players: 8, source: "Staff", createdBy: "Academy" },
     { id: "BK-1058", customer: c[7], facilityId: "a45-f1", dayOffset: 2, start: "16:00", end: "18:00", activityType: "Tournament", status: "Pending", payment: "Partially Paid", total: 12000, paid: 6000, players: 24, source: "Website", createdBy: "Events" },
     { id: "BK-1059", customer: c[3], facilityId: "a45-f5", dayOffset: -1, start: "19:00", end: "20:00", activityType: "Standard", status: "Completed", payment: "Paid", total: 600, paid: 600, players: 4, source: "Walk-in", createdBy: "Front desk" },
-    { id: "BK-1060", customer: c[4], facilityId: "a45-f3", dayOffset: -1, start: "18:00", end: "19:00", activityType: "Standard", status: "No Show", payment: "Paid", total: 800, paid: 800, players: 2, source: "PACEE", createdBy: "System" },
+    { id: "BK-1060", customer: c[4], facilityId: "a45-f3", dayOffset: -1, start: "18:00", end: "19:00", activityType: "Standard", status: "No Show", payment: "Paid", total: 800, paid: 800, players: 2, source: "Member App", createdBy: "System" },
     { id: "BK-1061", customer: c[2], facilityId: "a45-f2", dayOffset: 0, start: "08:00", end: "09:00", activityType: "Corporate", status: "Draft", payment: "Pending", total: 2800, paid: 0, players: 12, source: "Website", createdBy: "Sales" },
     { id: "BK-1062", customer: c[11], facilityId: "a45-f1", dayOffset: 3, start: "19:00", end: "20:00", activityType: "Standard", status: "Confirmed", payment: "Pending", total: 3500, paid: 0, players: 14, source: "Phone", createdBy: "Front desk" },
-    { id: "BK-1063", customer: c[6], facilityId: "a45-f4", dayOffset: 1, start: "20:00", end: "21:00", activityType: "Standard", status: "Confirmed", payment: "Paid", total: 800, paid: 800, players: 4, source: "PACEE", createdBy: "System" },
+    { id: "BK-1063", customer: c[6], facilityId: "a45-f4", dayOffset: 1, start: "20:00", end: "21:00", activityType: "Standard", status: "Confirmed", payment: "Paid", total: 800, paid: 800, players: 4, source: "Member App", createdBy: "System" },
     { id: "BK-1064", customer: c[5], facilityId: "a45-f5", dayOffset: 0, start: "14:00", end: "15:00", activityType: "Standard", status: "Confirmed", payment: "Partially Paid", total: 600, paid: 300, players: 2, source: "Staff", createdBy: "Ankit" },
     { id: "BK-1065", customer: c[8], facilityId: "a45-f3", dayOffset: 4, start: "11:00", end: "12:00", activityType: "Standard", status: "Hold", payment: "Pending", total: 800, paid: 0, players: 4, source: "Website", createdBy: "Front desk" },
   ];
@@ -265,20 +265,20 @@ function arenaRows(): SeedRow[] {
 function puneRows(): SeedRow[] {
   const c = MOCK_CUSTOMERS;
   return [
-    { id: "BK-2101", customer: c[5], facilityId: "pune-f1", dayOffset: 0, start: "17:30", end: "18:30", activityType: "Standard", status: "Checked In", payment: "Paid", total: 1500, paid: 1500, players: 10, source: "PACEE", createdBy: "Front desk" },
+    { id: "BK-2101", customer: c[5], facilityId: "pune-f1", dayOffset: 0, start: "17:30", end: "18:30", activityType: "Standard", status: "Checked In", payment: "Paid", total: 1500, paid: 1500, players: 10, source: "Member App", createdBy: "Front desk" },
     { id: "BK-2102", customer: c[6], facilityId: "pune-f2", dayOffset: 0, start: "18:30", end: "19:30", activityType: "Standard", status: "Confirmed", payment: "Pending", total: 900, paid: 0, players: 2, source: "Staff", createdBy: "Riya" },
     { id: "BK-2103", customer: c[7], facilityId: "pune-f3", dayOffset: 0, start: "19:30", end: "21:00", activityType: "Corporate", status: "Confirmed", payment: "Partially Paid", total: 9000, paid: 4500, players: 18, source: "Website", createdBy: "Sales" },
-    { id: "BK-2104", customer: c[1], facilityId: "pune-f4", dayOffset: 0, start: "07:00", end: "08:00", activityType: "Recurring", status: "Completed", payment: "Paid", total: 700, paid: 700, players: 4, source: "PACEE", createdBy: "System" },
+    { id: "BK-2104", customer: c[1], facilityId: "pune-f4", dayOffset: 0, start: "07:00", end: "08:00", activityType: "Recurring", status: "Completed", payment: "Paid", total: 700, paid: 700, players: 4, source: "Member App", createdBy: "System" },
     { id: "BK-2105", customer: c[0], facilityId: "pune-f1", dayOffset: 0, start: "12:00", end: "13:00", activityType: "Private event", status: "Confirmed", payment: "Paid", total: 2000, paid: 2000, players: 8, source: "Phone", createdBy: "Riya" },
     { id: "BK-2106", customer: c[3], facilityId: "pune-f4", dayOffset: 1, start: "18:00", end: "19:00", activityType: "Standard", status: "Pending", payment: "Pending", total: 700, paid: 0, players: 4, source: "Walk-in", createdBy: "Front desk" },
     { id: "BK-2107", customer: c[4], facilityId: "pune-f2", dayOffset: 1, start: "09:00", end: "10:00", activityType: "Class", status: "Confirmed", payment: "Paid", total: 1100, paid: 1100, players: 6, source: "Staff", createdBy: "Academy" },
     { id: "BK-2108", customer: c[7], facilityId: "pune-f3", dayOffset: 3, start: "15:00", end: "18:00", activityType: "Tournament", status: "Confirmed", payment: "Partially Paid", total: 15000, paid: 7500, players: 32, source: "Website", createdBy: "Events" },
-    { id: "BK-2109", customer: c[11], facilityId: "pune-f1", dayOffset: -1, start: "20:00", end: "21:00", activityType: "Standard", status: "Completed", payment: "Paid", total: 1500, paid: 1500, players: 10, source: "PACEE", createdBy: "System" },
+    { id: "BK-2109", customer: c[11], facilityId: "pune-f1", dayOffset: -1, start: "20:00", end: "21:00", activityType: "Standard", status: "Completed", payment: "Paid", total: 1500, paid: 1500, players: 10, source: "Member App", createdBy: "System" },
     { id: "BK-2110", customer: c[6], facilityId: "pune-f5", dayOffset: 0, start: "16:00", end: "17:00", activityType: "Standard", status: "Cancelled", payment: "Refunded", total: 700, paid: 0, players: 2, source: "Phone", createdBy: "Riya" },
     { id: "BK-2111", customer: c[2], facilityId: "pune-f3", dayOffset: 0, start: "10:00", end: "11:00", activityType: "Corporate", status: "Draft", payment: "Pending", total: 3000, paid: 0, players: 12, source: "Website", createdBy: "Sales" },
-    { id: "BK-2112", customer: c[5], facilityId: "pune-f2", dayOffset: 2, start: "19:00", end: "20:00", activityType: "Standard", status: "Hold", payment: "Pending", total: 900, paid: 0, players: 2, source: "PACEE", createdBy: "Front desk" },
+    { id: "BK-2112", customer: c[5], facilityId: "pune-f2", dayOffset: 2, start: "19:00", end: "20:00", activityType: "Standard", status: "Hold", payment: "Pending", total: 900, paid: 0, players: 2, source: "Member App", createdBy: "Front desk" },
     { id: "BK-2113", customer: c[1], facilityId: "pune-f4", dayOffset: 0, start: "20:00", end: "21:00", activityType: "Standard", status: "In Progress", payment: "Paid", total: 700, paid: 700, players: 4, source: "Staff", createdBy: "Riya" },
-    { id: "BK-2114", customer: c[0], facilityId: "pune-f1", dayOffset: 4, start: "18:00", end: "19:00", activityType: "Open match", status: "Confirmed", payment: "Paid", total: 1800, paid: 1800, players: 12, source: "PACEE", createdBy: "System" },
+    { id: "BK-2114", customer: c[0], facilityId: "pune-f1", dayOffset: 4, start: "18:00", end: "19:00", activityType: "Open match", status: "Confirmed", payment: "Paid", total: 1800, paid: 1800, players: 12, source: "Member App", createdBy: "System" },
     { id: "BK-2115", customer: c[3], facilityId: "pune-f4", dayOffset: -2, start: "17:00", end: "18:00", activityType: "Standard", status: "No Show", payment: "Paid", total: 700, paid: 700, players: 2, source: "Walk-in", createdBy: "Front desk" },
     { id: "BK-2116", customer: c[11], facilityId: "pune-f3", dayOffset: 1, start: "11:00", end: "12:00", activityType: "Standard", status: "Confirmed", payment: "Partially Paid", total: 3000, paid: 1000, players: 10, source: "Phone", createdBy: "Riya" },
   ];
@@ -287,20 +287,20 @@ function puneRows(): SeedRow[] {
 function mumbaiRows(): SeedRow[] {
   const c = MOCK_CUSTOMERS;
   return [
-    { id: "BK-3201", customer: c[8], facilityId: "mum-f1", dayOffset: 0, start: "16:00", end: "17:00", activityType: "Standard", status: "Checked In", payment: "Paid", total: 1400, paid: 1400, players: 4, source: "PACEE", createdBy: "Front desk" },
+    { id: "BK-3201", customer: c[8], facilityId: "mum-f1", dayOffset: 0, start: "16:00", end: "17:00", activityType: "Standard", status: "Checked In", payment: "Paid", total: 1400, paid: 1400, players: 4, source: "Member App", createdBy: "Front desk" },
     { id: "BK-3202", customer: c[9], facilityId: "mum-f3", dayOffset: 0, start: "17:00", end: "18:00", activityType: "Standard", status: "Confirmed", payment: "Pending", total: 3200, paid: 0, players: 12, source: "Phone", createdBy: "Neel" },
     { id: "BK-3203", customer: c[10], facilityId: "mum-f2", dayOffset: 0, start: "18:00", end: "19:00", activityType: "Standard", status: "Confirmed", payment: "Paid", total: 1400, paid: 1400, players: 4, source: "Staff", createdBy: "Neel" },
     { id: "BK-3204", customer: c[2], facilityId: "mum-f3", dayOffset: 0, start: "19:00", end: "20:00", activityType: "Corporate", status: "Confirmed", payment: "Partially Paid", total: 4800, paid: 3000, players: 14, source: "Website", createdBy: "Sales" },
     { id: "BK-3205", customer: c[4], facilityId: "mum-f4", dayOffset: 0, start: "14:00", end: "15:00", activityType: "Standard", status: "Cancelled", payment: "Pending", total: 400, paid: 0, players: 2, source: "Walk-in", createdBy: "Front desk" },
-    { id: "BK-3206", customer: c[3], facilityId: "mum-f4", dayOffset: 1, start: "11:00", end: "12:00", activityType: "Standard", status: "Confirmed", payment: "Paid", total: 400, paid: 400, players: 2, source: "PACEE", createdBy: "System" },
+    { id: "BK-3206", customer: c[3], facilityId: "mum-f4", dayOffset: 1, start: "11:00", end: "12:00", activityType: "Standard", status: "Confirmed", payment: "Paid", total: 400, paid: 400, players: 2, source: "Member App", createdBy: "System" },
     { id: "BK-3207", customer: c[8], facilityId: "mum-f1", dayOffset: -2, start: "19:00", end: "20:00", activityType: "Private event", status: "Completed", payment: "Paid", total: 2800, paid: 2800, players: 16, source: "Staff", createdBy: "Events" },
     { id: "BK-3208", customer: c[9], facilityId: "mum-f2", dayOffset: 0, start: "14:00", end: "15:00", activityType: "Standard", status: "Hold", payment: "Pending", total: 1400, paid: 0, players: 4, source: "Website", notes: "Monsoon hold watch", createdBy: "Front desk" },
-    { id: "BK-3209", customer: c[10], facilityId: "mum-f3", dayOffset: 2, start: "18:00", end: "19:00", activityType: "Open match", status: "Pending", payment: "Pending", total: 2800, paid: 0, players: 12, source: "PACEE", createdBy: "System" },
+    { id: "BK-3209", customer: c[10], facilityId: "mum-f3", dayOffset: 2, start: "18:00", end: "19:00", activityType: "Open match", status: "Pending", payment: "Pending", total: 2800, paid: 0, players: 12, source: "Member App", createdBy: "System" },
     { id: "BK-3210", customer: c[1], facilityId: "mum-f4", dayOffset: 0, start: "09:00", end: "10:00", activityType: "Class", status: "Completed", payment: "Paid", total: 900, paid: 900, players: 6, source: "Staff", createdBy: "Academy" },
     { id: "BK-3211", customer: c[0], facilityId: "mum-f1", dayOffset: 0, start: "20:00", end: "21:00", activityType: "Standard", status: "In Progress", payment: "Paid", total: 1400, paid: 1400, players: 4, source: "Walk-in", createdBy: "Neel" },
     { id: "BK-3212", customer: c[5], facilityId: "mum-f2", dayOffset: 3, start: "17:00", end: "18:00", activityType: "Standard", status: "Confirmed", payment: "Partially Paid", total: 1400, paid: 700, players: 4, source: "Phone", createdBy: "Front desk" },
     { id: "BK-3213", customer: c[6], facilityId: "mum-f3", dayOffset: 1, start: "10:00", end: "11:00", activityType: "Corporate", status: "Draft", payment: "Pending", total: 3200, paid: 0, players: 10, source: "Website", createdBy: "Sales" },
-    { id: "BK-3214", customer: c[11], facilityId: "mum-f1", dayOffset: 4, start: "16:00", end: "17:00", activityType: "Standard", status: "Confirmed", payment: "Paid", total: 1400, paid: 1400, players: 4, source: "PACEE", createdBy: "System" },
+    { id: "BK-3214", customer: c[11], facilityId: "mum-f1", dayOffset: 4, start: "16:00", end: "17:00", activityType: "Standard", status: "Confirmed", payment: "Paid", total: 1400, paid: 1400, players: 4, source: "Member App", createdBy: "System" },
     { id: "BK-3215", customer: c[8], facilityId: "mum-f4", dayOffset: -1, start: "18:00", end: "19:00", activityType: "Standard", status: "No Show", payment: "Paid", total: 400, paid: 400, players: 2, source: "Staff", createdBy: "Neel" },
     { id: "BK-3216", customer: c[9], facilityId: "mum-f3", dayOffset: 0, start: "11:00", end: "12:00", activityType: "Standard", status: "Confirmed", payment: "Paid", total: 3200, paid: 3200, players: 12, source: "Website", createdBy: "Front desk" },
   ];
@@ -310,7 +310,7 @@ export function getBookingsData(venueId: VenueId, today = new Date()) {
   const facilities = FACILITIES_BY_VENUE[venueId] ?? FACILITIES_BY_VENUE["arena-45"];
   let bookings: Booking[];
   switch (venueId) {
-    case "pacee-sports-pune":
+    case "apex-sports-pune":
       bookings = buildBookings(venueId, puneRows(), today);
       break;
     case "urban-play-mumbai":

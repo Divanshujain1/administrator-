@@ -1,36 +1,36 @@
 @import "tailwindcss";
 
 :root {
-  --black: #0a0a0a;
-  --dark: #121212;
-  --dark2: #1a1a1a;
-  --border: #2a2a2a;
-  --cream: #f0ece4;
-  --cream-dim: #a8a49c;
-  --orange: #c9ff5a;
-  --orange-dim: rgba(201, 255, 90, 0.12);
-  --ink: #0a0a0a;
-  --select-menu: #161616;
-  --sidebar-track: #151515;
-  --sidebar-thumb: #3a3a3a;
-  --scrim: rgba(0, 0, 0, 0.6);
+  --black: #07100c;
+  --dark: #0d1712;
+  --dark2: #14221a;
+  --border: #203328;
+  --cream: #eff6f1;
+  --cream-dim: #8ca194;
+  --orange: #10b981;
+  --orange-dim: rgba(16, 185, 129, 0.14);
+  --ink: #03170e;
+  --select-menu: #0e1813;
+  --sidebar-track: #0b140f;
+  --sidebar-thumb: #22352a;
+  --scrim: rgba(3, 10, 6, 0.65);
 }
 
 html.light {
-  --black: #f4f1ea;
+  --black: #f4f7f4;
   --dark: #ffffff;
-  --dark2: #ebe6dc;
-  --border: #c9c2b4;
-  --cream: #141414;
+  --dark2: #e8f0eb;
+  --border: #cfded5;
+  --cream: #0c1912;
   /* Darker muted text so secondary copy stays readable on cream/white */
-  --cream-dim: #4a453c;
-  --orange: #c9ff5a;
-  --orange-dim: rgba(63, 98, 18, 0.12);
-  --ink: #111111;
+  --cream-dim: #4b6354;
+  --orange: #059669;
+  --orange-dim: rgba(5, 150, 105, 0.12);
+  --ink: #ffffff;
   --select-menu: #ffffff;
-  --sidebar-track: #e5e0d6;
-  --sidebar-thumb: #c8c0b2;
-  --scrim: rgba(20, 20, 20, 0.4);
+  --sidebar-track: #e4ede7;
+  --sidebar-thumb: #bfcfc5;
+  --scrim: rgba(6, 18, 11, 0.4);
   color-scheme: light;
 }
 
@@ -280,10 +280,10 @@ input[type="date"]::-webkit-datetime-edit-year-field:focus {
 }
 
 .hover-accent-lift:hover {
-  background-color: color-mix(in srgb, var(--orange) 72%, #ffffff);
+  background-color: color-mix(in srgb, var(--orange) 85%, #ffffff);
   box-shadow:
     0 0 0 1px color-mix(in srgb, var(--orange) 50%, transparent),
-    0 10px 28px rgba(201, 255, 90, 0.34);
+    0 10px 28px rgba(16, 185, 129, 0.35);
   transform: translateY(-1px);
   filter: saturate(1.08);
 }
@@ -292,7 +292,7 @@ input[type="date"]::-webkit-datetime-edit-year-field:focus {
   transform: translateY(0);
   box-shadow:
     0 0 0 1px color-mix(in srgb, var(--orange) 35%, transparent),
-    0 4px 14px rgba(201, 255, 90, 0.22);
+    0 4px 14px rgba(16, 185, 129, 0.22);
   filter: none;
 }
 
@@ -303,15 +303,15 @@ input[type="date"]::-webkit-datetime-edit-year-field:focus {
   filter: none;
 }
 
-/* Light mode: lime fills stay bright; accent TEXT goes dark for contrast */
+/* Light mode: emerald fills stay bright; accent TEXT goes deep dark green for contrast */
 html.light .text-orange {
-  color: #3f6212;
+  color: #047857;
 }
 html.light .hover\:text-orange:hover {
-  color: #3f6212;
+  color: #047857;
 }
 html.light .group:hover .group-hover\:text-orange {
-  color: #3f6212;
+  color: #047857;
 }
 
 /* Status chip / metric tones readable on light surfaces */
@@ -340,29 +340,29 @@ html.light .text-sky-400 {
 }
 html.light .text-lime-300,
 html.light .text-lime-400 {
-  color: #3f6212;
+  color: #047857;
 }
 
 html.light .hover-accent-lift:hover {
-  background-color: color-mix(in srgb, #c9ff5a 78%, #3f6212);
+  background-color: #047857;
   box-shadow:
-    0 0 0 1px color-mix(in srgb, #3f6212 22%, transparent),
-    0 8px 20px rgba(63, 98, 18, 0.18);
+    0 0 0 1px rgba(4, 120, 87, 0.3),
+    0 8px 20px rgba(5, 150, 105, 0.22);
   filter: none;
 }
 
 /* Auth / marketing stay dark even when app theme is light */
 [data-theme-lock="dark"] {
-  --black: #0a0a0a;
-  --dark: #121212;
-  --dark2: #1a1a1a;
-  --border: #2a2a2a;
-  --cream: #f0ece4;
-  --cream-dim: #a8a49c;
-  --orange: #c9ff5a;
-  --orange-dim: rgba(201, 255, 90, 0.12);
-  --ink: #0a0a0a;
-  --scrim: rgba(0, 0, 0, 0.6);
+  --black: #07100c;
+  --dark: #0d1712;
+  --dark2: #14221a;
+  --border: #203328;
+  --cream: #eff6f1;
+  --cream-dim: #8ca194;
+  --orange: #10b981;
+  --orange-dim: rgba(16, 185, 129, 0.14);
+  --ink: #03170e;
+  --scrim: rgba(3, 10, 6, 0.65);
   color-scheme: dark;
   background: var(--black);
   color: var(--cream);

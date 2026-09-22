@@ -113,7 +113,7 @@ const CREDITS_BY_VENUE: Record<VenueId, GrowthCreditsData> = {
       },
     ],
   },
-  "pacee-sports-pune": {
+  "apex-sports-pune": {
     available: 380,
     usedThisMonth: 145,
     expiringSoon: 40,

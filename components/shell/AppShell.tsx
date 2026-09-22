@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import AppSidebar from "@/components/shell/AppSidebar";
 
-const STORAGE_KEY = "pacee-venue-sidebar-collapsed";
+const STORAGE_KEY = "venueos-sidebar-collapsed";
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
@@ -11,7 +11,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     try {
-      setCollapsed(localStorage.getItem(STORAGE_KEY) === "1");
+      const stored = localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem("pacee-venue-sidebar-collapsed");
+      setCollapsed(stored === "1");
     } catch {
       /* ignore */
     }

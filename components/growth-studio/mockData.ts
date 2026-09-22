@@ -121,7 +121,7 @@ const STUDIO_BY_VENUE: Record<VenueId, GrowthStudioData> = {
       },
     ],
   },
-  "pacee-sports-pune": {
+  "apex-sports-pune": {
     metrics: {
       bookedSlots: 142,
       availableSlots: 200,

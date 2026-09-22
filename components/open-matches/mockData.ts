@@ -402,7 +402,7 @@ const FACILITIES: Record<VenueId, MatchFacility[]> = {
     { id: "a45-f5", name: "Table Tennis Bay", sport: "Table Tennis", status: "Open" },
     { id: "a45-f7", name: "Pickleball Court", sport: "Pickleball", status: "Closed" },
   ],
-  "pacee-sports-pune": [
+  "apex-sports-pune": [
     { id: "pune-f1", name: "Box Cricket Cage", sport: "Cricket", status: "Open" },
     { id: "pune-f2", name: "Squash Court", sport: "Squash", status: "Open" },
     { id: "pune-f3", name: "Multi-purpose Hall", sport: "Multi-sport", status: "Open" },
@@ -1050,7 +1050,7 @@ export function getOpenMatchesData(
   const todayKey = formatDateKey(today);
   const facilities = getMatchFacilities(venueId);
   const defs =
-    venueId === "pacee-sports-pune"
+    venueId === "apex-sports-pune"
       ? PUNE_DEFS
       : venueId === "urban-play-mumbai"
         ? MUM_DEFS

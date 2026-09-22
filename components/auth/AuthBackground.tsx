@@ -66,23 +66,23 @@ export default function AuthBackground() {
 
       // Background gradient — full viewport
       const bg = ctx.createLinearGradient(0, 0, W, H);
-      bg.addColorStop(0, "#080808");
-      bg.addColorStop(0.35, "#0c0500");
-      bg.addColorStop(0.65, "#0a0300");
-      bg.addColorStop(1, "#080808");
+      bg.addColorStop(0, "#060d09");
+      bg.addColorStop(0.35, "#09150f");
+      bg.addColorStop(0.65, "#07120c");
+      bg.addColorStop(1, "#060d09");
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, W, H);
 
       // Large radial glow — positioned left-centre
       const glow1 = ctx.createRadialGradient(W * 0.35, H * 0.5, 0, W * 0.35, H * 0.5, W * 0.45);
-      glow1.addColorStop(0, "rgba(201,255,90,0.12)");
+      glow1.addColorStop(0, "rgba(16,185,129,0.14)");
       glow1.addColorStop(1, "transparent");
       ctx.fillStyle = glow1;
       ctx.fillRect(0, 0, W, H);
 
       // Secondary glow — positioned right-centre (softer)
       const glow2 = ctx.createRadialGradient(W * 0.72, H * 0.45, 0, W * 0.72, H * 0.45, W * 0.35);
-      glow2.addColorStop(0, "rgba(201,255,90,0.05)");
+      glow2.addColorStop(0, "rgba(16,185,129,0.06)");
       glow2.addColorStop(1, "transparent");
       ctx.fillStyle = glow2;
       ctx.fillRect(0, 0, W, H);
@@ -90,7 +90,7 @@ export default function AuthBackground() {
       // Perspective grid — spans full width
       const HORIZON_Y = H * 0.38;
       const VP_X = W * 0.42;
-      ctx.strokeStyle = "rgba(201,255,90,0.07)";
+      ctx.strokeStyle = "rgba(16,185,129,0.08)";
       ctx.lineWidth = 0.7;
 
       const vLines = 24;
@@ -126,7 +126,7 @@ export default function AuthBackground() {
         const ring = rings[i];
         ring.radius += ring.speed;
         ring.alpha = 0.3 * (1 - ring.radius / ring.maxRadius);
-        ctx.strokeStyle = `rgba(201,255,90,${ring.alpha})`;
+        ctx.strokeStyle = `rgba(16,185,129,${ring.alpha})`;
         ctx.lineWidth = 0.8;
         ctx.beginPath();
         ctx.arc(ring.x, ring.y, ring.radius, 0, Math.PI * 2);
@@ -145,7 +145,7 @@ export default function AuthBackground() {
         if (p.y < 0) p.y = H;
         if (p.y > H) p.y = 0;
 
-        ctx.fillStyle = `rgba(201,255,90,${p.alpha})`;
+        ctx.fillStyle = `rgba(16,185,129,${p.alpha})`;
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
         ctx.fill();
@@ -156,7 +156,7 @@ export default function AuthBackground() {
           const dy = p.y - q.y;
           const dist = Math.sqrt(dx * dx + dy * dy);
           if (dist < CONNECTION_DIST) {
-            ctx.strokeStyle = `rgba(201,255,90,${(1 - dist / CONNECTION_DIST) * 0.14})`;
+            ctx.strokeStyle = `rgba(16,185,129,${(1 - dist / CONNECTION_DIST) * 0.14})`;
             ctx.lineWidth = 0.5;
             ctx.beginPath();
             ctx.moveTo(p.x, p.y);
@@ -172,13 +172,13 @@ export default function AuthBackground() {
       const phase = t * 0.0008;
       const outerR = Math.min(W, H) * 0.22 + Math.sin(phase) * 6;
 
-      ctx.strokeStyle = "rgba(201,255,90,0.12)";
+      ctx.strokeStyle = "rgba(16,185,129,0.14)";
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
       ctx.stroke();
 
-      ctx.strokeStyle = "rgba(201,255,90,0.07)";
+      ctx.strokeStyle = "rgba(16,185,129,0.08)";
       ctx.lineWidth = 0.7;
       ctx.beginPath();
       ctx.arc(cx, cy, outerR * 0.55, 0, Math.PI * 2);
@@ -186,7 +186,7 @@ export default function AuthBackground() {
 
       // Centre dot glow
       const dotGlow = ctx.createRadialGradient(cx, cy, 0, cx, cy, 16);
-      dotGlow.addColorStop(0, "rgba(201,255,90,0.5)");
+      dotGlow.addColorStop(0, "rgba(16,185,129,0.5)");
       dotGlow.addColorStop(1, "transparent");
       ctx.fillStyle = dotGlow;
       ctx.beginPath();

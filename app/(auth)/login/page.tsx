@@ -77,8 +77,8 @@ export default function LoginPage() {
                 <p className="text-xl font-extrabold leading-none tracking-tight text-cream" style={{ fontFamily: "var(--font-syne)" }}>
                   Venue<span className="text-orange">OS</span>
                 </p>
-                <p className="mt-0.5 text-[10px] font-bold uppercase tracking-widest text-orange/50">
-                  PACEE · pacee.in
+                <p className="mt-0.5 text-[10px] font-bold uppercase tracking-widest text-cream-dim">
+                  Sports Facility Platform
                 </p>
               </div>
             </div>
@@ -87,12 +87,10 @@ export default function LoginPage() {
           {/* Middle — Hero tagline */}
           <div className="anim-up anim-d2 flex flex-col gap-5">
             <div className="inline-flex w-fit items-center gap-2 rounded-full border border-orange/25 bg-orange/8 px-4 py-1.5 backdrop-blur-md">
-              {/* <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-orange" /> */}
-              {/* <span className="text-xs font-semibold uppercase tracking-widest text-orange">Sports Venue Platform</span> */}
             </div>
             <h2 className="text-5xl font-extrabold leading-[1.05] tracking-tight text-cream xl:text-6xl" style={{ fontFamily: "var(--font-syne)" }}>
               Never Play<br />
-              <span className="bg-clip-text text-transparent" style={{ backgroundImage: "linear-gradient(135deg, #c9ff5a 0%, #9ae63a 100%)" }}>
+              <span className="bg-clip-text text-transparent" style={{ backgroundImage: "linear-gradient(135deg, #10b981 0%, #34d399 100%)" }}>
                 Alone Again.
               </span>
             </h2>
@@ -117,7 +115,7 @@ export default function LoginPage() {
                 </div>
               ))}
             </div>
-            <p className="mt-5 text-xs text-cream/15">© 2025 Pacee Arena Private Limited</p>
+            <p className="mt-5 text-xs text-cream/15">© 2025 VenueOS Technologies Inc.</p>
           </div>
         </div>
 
@@ -129,7 +127,7 @@ export default function LoginPage() {
             <p className="text-2xl font-extrabold tracking-tight text-cream" style={{ fontFamily: "var(--font-syne)" }}>
               Venue<span className="text-orange">OS</span>
             </p>
-            <p className="text-[10px] font-bold uppercase tracking-widest text-orange/50">PACEE</p>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-orange/50">Sports Facility OS</p>
           </div>
 
           <div className="w-full max-w-[420px]">
@@ -141,9 +139,9 @@ export default function LoginPage() {
               </div>
               <h1 className="text-4xl font-extrabold tracking-tight text-cream sm:text-[2.6rem]" style={{ fontFamily: "var(--font-syne)" }}>
                 Welcome{" "}
-                <span className="bg-clip-text text-transparent" style={{ backgroundImage: "linear-gradient(135deg, #c9ff5a, #9ae63a)" }}>back</span>
+                <span className="bg-clip-text text-transparent" style={{ backgroundImage: "linear-gradient(135deg, #10b981, #34d399)" }}>back</span>
               </h1>
-              <p className="mt-2 text-sm text-cream/40">Sign in to manage your venue on PACEE</p>
+              <p className="mt-2 text-sm text-cream/40">Sign in to manage your sports venue</p>
             </div>
 
             {/* Glass card */}
@@ -153,10 +151,10 @@ export default function LoginPage() {
                 background: "rgba(12,12,12,0.65)",
                 border: "1px solid rgba(255,255,255,0.08)",
                 backdropFilter: "blur(32px) saturate(1.2)",
-                boxShadow: "0 0 0 1px rgba(201,255,90,0.08), 0 32px 64px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.06)",
+                boxShadow: "0 0 0 1px rgba(16,185,129,0.12), 0 32px 64px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.06)",
               }}
             >
-              <div className="mb-6 h-px w-full rounded-full" style={{ background: "linear-gradient(90deg, transparent, rgba(201,255,90,0.35), transparent)" }} />
+              <div className="mb-6 h-px w-full rounded-full" style={{ background: "linear-gradient(90deg, transparent, rgba(16,185,129,0.35), transparent)" }} />
 
               <form onSubmit={onSubmit} noValidate className="flex flex-col gap-5">
                 <Field id="login-email" label="Email address" type="email" name="email" placeholder="you@venue.com" autoComplete="email" value={form.email} onChange={onChange} error={errors.email} />
@@ -172,8 +170,8 @@ export default function LoginPage() {
 
                 <button
                   id="login-submit" type="submit" disabled={loading}
-                  className="group relative mt-1 flex w-full items-center justify-center gap-2 overflow-hidden rounded-xl py-3.5 text-sm font-bold text-ink transition-all duration-300 active:scale-[0.98] disabled:opacity-60 hover:shadow-[0_0_32px_rgba(201,255,90,0.5)]"
-                  style={{ background: "linear-gradient(135deg, #c9ff5a 0%, #b8f24a 100%)" }}
+                  className="group relative mt-1 flex w-full items-center justify-center gap-2 overflow-hidden rounded-xl py-3.5 text-sm font-bold text-ink transition-all duration-300 active:scale-[0.98] disabled:opacity-60 hover:shadow-[0_0_32px_rgba(16,185,129,0.4)]"
+                  style={{ background: "linear-gradient(135deg, #10b981 0%, #059669 100%)" }}
                 >
                   <span className="pointer-events-none absolute inset-0 translate-x-[-100%] bg-white/10 skew-x-[-20deg] transition-transform duration-500 group-hover:translate-x-[200%]" aria-hidden />
                   {loading ? <><Spinner /> Signing in…</> : "Sign in to VenueOS"}
@@ -192,7 +190,7 @@ export default function LoginPage() {
             </div>
 
             <p className="anim-up anim-d4 mt-5 text-center text-sm text-cream/35">
-              New to PACEE?{" "}
+              New to VenueOS?{" "}
               <Link href="/register" className="font-semibold text-orange underline-offset-2 hover:underline">Create your venue account →</Link>
             </p>
           </div>

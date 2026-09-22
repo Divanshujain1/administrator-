@@ -93,7 +93,7 @@ const STATS = [
     color: "text-cream",
   },
   {
-    label: "PACEE Commission",
+    label: "Platform Commission",
     value: `₹${totalCommission.toLocaleString("en-IN")}`,
     sub: "8% average rate",
     color: "text-orange",
@@ -132,7 +132,7 @@ export default function SettlementsPage() {
             Settlements
           </h1>
           <p className="mt-1 text-sm text-cream-dim">
-            Reconcile PACEE demand commissions, gateway fees and owner payouts.
+            Reconcile platform commissions, gateway fees and owner payouts.
           </p>
         </div>
         <button className="mt-4 sm:mt-0 self-start rounded-[3px] bg-orange px-5 py-2.5 text-sm font-bold text-ink hover-accent-lift">

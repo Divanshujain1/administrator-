@@ -1,8 +1,8 @@
-# PACEE VenueOS
+# VenueOS
 
 > **Never Play Alone Again.** — The operational source of truth for sports venues.
 
-PACEE VenueOS is the B2B venue operating system by **Pacee Arena Private Limited** ([pacee.in](https://pacee.in)). It manages bookings, facilities, calendars, members, events, payments, and daily operations — all from one dashboard.
+VenueOS is the premier B2B sports venue operating system. It manages bookings, facilities, calendars, members, events, payments, and daily operations — all from one dashboard.
 
 ---
 
@@ -21,7 +21,7 @@ PACEE VenueOS is the B2B venue operating system by **Pacee Arena Private Limited
 ## Project Structure
 
 ```
-PACEE-venue/
+venueos/
 ├── app/
 │   ├── (app)/                 # Main VenueOS Dashboard shell (with AppSidebar)
 │   │   ├── layout.tsx         # AppShellLayout + VenueProvider

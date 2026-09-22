@@ -341,8 +341,8 @@ const WALLET_BY_VENUE: Record<VenueId, AdWalletData> = {
       },
     ],
   },
-  "pacee-sports-pune": {
-    venueId: "pacee-sports-pune",
+  "apex-sports-pune": {
+    venueId: "apex-sports-pune",
     availableBalance: 9800,
     reservedBalance: 2500,
     totalAdded: 20000,
@@ -380,7 +380,7 @@ const WALLET_BY_VENUE: Record<VenueId, AdWalletData> = {
     transactions: [
       {
         id: "pune-t1",
-        venueId: "pacee-sports-pune",
+        venueId: "apex-sports-pune",
         date: "2026-09-22",
         label: "Campaign spend",
         campaign: "Weeknight Box Cricket",
@@ -391,7 +391,7 @@ const WALLET_BY_VENUE: Record<VenueId, AdWalletData> = {
       },
       {
         id: "pune-t2",
-        venueId: "pacee-sports-pune",
+        venueId: "apex-sports-pune",
         date: "2026-09-21",
         label: "Budget reservation",
         campaign: "Sunday Social Squash",
@@ -402,7 +402,7 @@ const WALLET_BY_VENUE: Record<VenueId, AdWalletData> = {
       },
       {
         id: "pune-t3",
-        venueId: "pacee-sports-pune",
+        venueId: "apex-sports-pune",
         date: "2026-09-20",
         label: "Wallet top-up",
         campaign: "Manual top-up",
@@ -413,7 +413,7 @@ const WALLET_BY_VENUE: Record<VenueId, AdWalletData> = {
       },
       {
         id: "pune-t4",
-        venueId: "pacee-sports-pune",
+        venueId: "apex-sports-pune",
         date: "2026-09-18",
         label: "Campaign spend",
         campaign: "Badminton Doubles Night",
@@ -424,7 +424,7 @@ const WALLET_BY_VENUE: Record<VenueId, AdWalletData> = {
       },
       {
         id: "pune-t5",
-        venueId: "pacee-sports-pune",
+        venueId: "apex-sports-pune",
         date: "2026-09-16",
         label: "Hold released",
         campaign: "Student Peak Discount",
@@ -435,7 +435,7 @@ const WALLET_BY_VENUE: Record<VenueId, AdWalletData> = {
       },
       {
         id: "pune-t6",
-        venueId: "pacee-sports-pune",
+        venueId: "apex-sports-pune",
         date: "2026-09-14",
         label: "Campaign spend",
         campaign: "Weeknight Box Cricket",
@@ -446,7 +446,7 @@ const WALLET_BY_VENUE: Record<VenueId, AdWalletData> = {
       },
       {
         id: "pune-t7",
-        venueId: "pacee-sports-pune",
+        venueId: "apex-sports-pune",
         date: "2026-09-12",
         label: "Partial refund",
         campaign: "Sunday Social Squash",
@@ -457,7 +457,7 @@ const WALLET_BY_VENUE: Record<VenueId, AdWalletData> = {
       },
       {
         id: "pune-t8",
-        venueId: "pacee-sports-pune",
+        venueId: "apex-sports-pune",
         date: "2026-09-10",
         label: "Budget reservation",
         campaign: "Badminton Doubles Night",
@@ -468,7 +468,7 @@ const WALLET_BY_VENUE: Record<VenueId, AdWalletData> = {
       },
       {
         id: "pune-t9",
-        venueId: "pacee-sports-pune",
+        venueId: "apex-sports-pune",
         date: "2026-09-08",
         label: "Campaign spend",
         campaign: "Student Peak Discount",
@@ -479,7 +479,7 @@ const WALLET_BY_VENUE: Record<VenueId, AdWalletData> = {
       },
       {
         id: "pune-t10",
-        venueId: "pacee-sports-pune",
+        venueId: "apex-sports-pune",
         date: "2026-09-05",
         label: "Wallet top-up",
         campaign: "Manual top-up",
@@ -490,7 +490,7 @@ const WALLET_BY_VENUE: Record<VenueId, AdWalletData> = {
       },
       {
         id: "pune-t11",
-        venueId: "pacee-sports-pune",
+        venueId: "apex-sports-pune",
         date: "2026-09-02",
         label: "Opening top-up",
         campaign: "Manual top-up",

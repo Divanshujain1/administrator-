@@ -77,15 +77,15 @@ export default function AuthBrandPanel() {
 
       // ── Background gradient ──
       const bg = ctx.createLinearGradient(0, 0, W, H);
-      bg.addColorStop(0, "#0a0a0a");
-      bg.addColorStop(0.5, "#110800");
-      bg.addColorStop(1, "#0f0500");
+      bg.addColorStop(0, "#060d09");
+      bg.addColorStop(0.5, "#0a1711");
+      bg.addColorStop(1, "#07120d");
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, W, H);
 
       // ── Radial glow centre ──
       const glow = ctx.createRadialGradient(W * 0.5, H * 0.55, 0, W * 0.5, H * 0.55, W * 0.65);
-      glow.addColorStop(0, "rgba(201,255,90,0.14)");
+      glow.addColorStop(0, "rgba(16,185,129,0.15)");
       glow.addColorStop(1, "transparent");
       ctx.fillStyle = glow;
       ctx.fillRect(0, 0, W, H);
@@ -96,7 +96,7 @@ export default function AuthBrandPanel() {
       const gridAlpha = 0.10;
 
       ctx.save();
-      ctx.strokeStyle = `rgba(201,255,90,${gridAlpha})`;
+      ctx.strokeStyle = `rgba(16,185,129,${gridAlpha})`;
       ctx.lineWidth = 0.8;
 
       // Vertical (perspective) lines
@@ -138,7 +138,7 @@ export default function AuthBrandPanel() {
         const ring = rings[i];
         ring.radius += ring.speed;
         ring.alpha = 0.4 * (1 - ring.radius / ring.maxRadius);
-        ctx.strokeStyle = `rgba(201,255,90,${ring.alpha})`;
+        ctx.strokeStyle = `rgba(16,185,129,${ring.alpha})`;
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.arc(ring.x, ring.y, ring.radius, 0, Math.PI * 2);
@@ -158,7 +158,7 @@ export default function AuthBrandPanel() {
         if (p.y > H) p.y = 0;
 
         // Draw dot
-        ctx.fillStyle = `rgba(201,255,90,${p.alpha})`;
+        ctx.fillStyle = `rgba(16,185,129,${p.alpha})`;
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
         ctx.fill();
@@ -171,7 +171,7 @@ export default function AuthBrandPanel() {
           const dist = Math.sqrt(dx * dx + dy * dy);
           if (dist < CONNECTION_DIST) {
             const lineAlpha = (1 - dist / CONNECTION_DIST) * 0.18;
-            ctx.strokeStyle = `rgba(201,255,90,${lineAlpha})`;
+            ctx.strokeStyle = `rgba(16,185,129,${lineAlpha})`;
             ctx.lineWidth = 0.6;
             ctx.beginPath();
             ctx.moveTo(p.x, p.y);
@@ -189,16 +189,16 @@ export default function AuthBrandPanel() {
       // Outer breathe ring
       const outerR = Math.min(W, H) * 0.32 + Math.sin(phase) * 8;
       const grad = ctx.createRadialGradient(cx, cy, outerR * 0.6, cx, cy, outerR);
-      grad.addColorStop(0, "rgba(201,255,90,0.06)");
-      grad.addColorStop(1, "rgba(201,255,90,0)");
-      ctx.strokeStyle = "rgba(201,255,90,0.15)";
+      grad.addColorStop(0, "rgba(16,185,129,0.06)");
+      grad.addColorStop(1, "rgba(16,185,129,0)");
+      ctx.strokeStyle = "rgba(16,185,129,0.15)";
       ctx.lineWidth = 1.2;
       ctx.beginPath();
       ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
       ctx.stroke();
 
       // Inner ring
-      ctx.strokeStyle = "rgba(201,255,90,0.10)";
+      ctx.strokeStyle = "rgba(16,185,129,0.10)";
       ctx.lineWidth = 0.8;
       ctx.beginPath();
       ctx.arc(cx, cy, outerR * 0.55, 0, Math.PI * 2);
@@ -206,7 +206,7 @@ export default function AuthBrandPanel() {
 
       // Centre dot glow
       const dotGlow = ctx.createRadialGradient(cx, cy, 0, cx, cy, 20);
-      dotGlow.addColorStop(0, "rgba(201,255,90,0.6)");
+      dotGlow.addColorStop(0, "rgba(16,185,129,0.6)");
       dotGlow.addColorStop(1, "transparent");
       ctx.fillStyle = dotGlow;
       ctx.beginPath();
@@ -259,10 +259,8 @@ export default function AuthBrandPanel() {
         <div>
           <div className="flex items-center gap-3">
             {/* Icon mark */}
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange shadow-[0_0_20px_rgba(201,255,90,0.5)]">
-              <svg className="h-5 w-5 text-ink" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 3v11.25A2.25 2.25 0 0 0 6 16.5h2.25M3.75 3h-1.5m1.5 0h16.5m0 0h1.5m-1.5 0v11.25A2.25 2.25 0 0 1 18 16.5h-2.25m-7.5 0h7.5m-7.5 0-1 3m8.5-3 1 3m0 0 .5 1.5m-.5-1.5h-9.5m0 0-.5 1.5M9 11.25v1.5M12 9v3.75m3-6v6" />
-              </svg>
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange shadow-[0_0_20px_var(--orange-dim)]">
+              <span className="text-sm font-black text-ink">V</span>
             </div>
             <div>
               <p
@@ -271,8 +269,8 @@ export default function AuthBrandPanel() {
               >
                 Venue<span className="text-orange">OS</span>
               </p>
-              <p className="mt-0.5 text-[10px] font-bold uppercase tracking-widest text-orange/60">
-                PACEE · pacee.in
+              <p className="mt-0.5 text-[10px] font-bold uppercase tracking-widest text-cream-dim">
+                Sports Facility Platform
               </p>
             </div>
           </div>
@@ -297,7 +295,7 @@ export default function AuthBrandPanel() {
             <span
               className="bg-clip-text text-transparent"
               style={{
-                backgroundImage: "linear-gradient(135deg, #c9ff5a 0%, #9ae63a 100%)",
+                backgroundImage: "linear-gradient(135deg, #10b981 0%, #34d399 100%)",
               }}
             >
               Alone Again.
@@ -333,7 +331,7 @@ export default function AuthBrandPanel() {
             ))}
           </div>
           <p className="mt-6 text-xs text-cream-dim/40">
-            © 2025 Pacee Arena Private Limited · pacee.in
+            © 2025 VenueOS Technologies Inc. · All rights reserved.
           </p>
         </div>
       </div>

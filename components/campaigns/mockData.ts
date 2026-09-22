@@ -8,7 +8,7 @@ export type CampaignStatus =
   | "Completed"
   | "Cancelled";
 
-export type CampaignChannel = "PACEE" | "Social" | "WhatsApp" | "Email";
+export type CampaignChannel = "Venue Network" | "Social" | "WhatsApp" | "Email";
 
 export type CampaignObjective =
   | "Fill Empty Slots"
@@ -72,7 +72,7 @@ export const CAMPAIGN_STATUSES: CampaignStatus[] = [
 ];
 
 export const CAMPAIGN_CHANNELS: CampaignChannel[] = [
-  "PACEE",
+  "Venue Network",
   "Social",
   "WhatsApp",
   "Email",
@@ -109,9 +109,9 @@ function buildCampaigns(venueId: VenueId, now: Date): Campaign[] {
             name: "Friday Football Push",
             status: "Active",
             objective: "Fill Empty Slots",
-            channel: "PACEE",
+            channel: "Venue Network",
             audience: "Football players · 5 km · Intermediate+",
-            description: "Fill Friday 6–9 PM turf gaps with PACEE matchmakers.",
+            description: "Fill Friday 6–9 PM turf gaps with community matchmakers.",
             startDate: shiftDays(now, -5),
             endDate: shiftDays(now, 9),
             budgetCredits: 120,
@@ -128,7 +128,7 @@ function buildCampaigns(venueId: VenueId, now: Date): Campaign[] {
             objective: "Promote Open Match",
             channel: "WhatsApp",
             audience: "Badminton · Beginner–Intermediate",
-            description: "Promote Saturday social courts to nearby PACEE users.",
+            description: "Promote Saturday social courts to nearby venue players.",
             startDate: shiftDays(now, -2),
             endDate: shiftDays(now, 5),
             budgetCredits: 60,
@@ -161,7 +161,7 @@ function buildCampaigns(venueId: VenueId, now: Date): Campaign[] {
             status: "Scheduled",
             objective: "New Customers",
             channel: "Social",
-            audience: "New PACEE users · Bengaluru South",
+            audience: "New community players · Bengaluru South",
             description: "First-booking incentive for new venue guests.",
             startDate: shiftDays(now, 3),
             endDate: shiftDays(now, 17),
@@ -177,9 +177,9 @@ function buildCampaigns(venueId: VenueId, now: Date): Campaign[] {
             name: "Night Cup Awareness",
             status: "Completed",
             objective: "Event Promotion",
-            channel: "PACEE",
+            channel: "Venue Network",
             audience: "Football squads · Citywide",
-            description: "Drive entries for the PACEE Night Football Cup.",
+            description: "Drive entries for the Night Football Cup.",
             startDate: shiftDays(now, -28),
             endDate: shiftDays(now, -7),
             budgetCredits: 200,
@@ -228,7 +228,7 @@ function buildCampaigns(venueId: VenueId, now: Date): Campaign[] {
             name: "Women's Badminton Night",
             status: "Active",
             objective: "Promote Open Match",
-            channel: "PACEE",
+            channel: "Venue Network",
             audience: "Women players · Intermediate",
             description: "Boost Thursday women-first open match.",
             startDate: shiftDays(now, -1),
@@ -274,7 +274,7 @@ function buildCampaigns(venueId: VenueId, now: Date): Campaign[] {
             creditsSpent: 0,
           },
         ]
-      : venueId === "pacee-sports-pune"
+      : venueId === "apex-sports-pune"
         ? [
             {
               id: "pune-c1",
@@ -282,9 +282,9 @@ function buildCampaigns(venueId: VenueId, now: Date): Campaign[] {
               name: "Weeknight Box Cricket",
               status: "Active",
               objective: "Fill Empty Slots",
-              channel: "PACEE",
+              channel: "Venue Network",
               audience: "Cricket · 8 km · Evening",
-              description: "Fill Tue–Thu cage gaps with PACEE squads.",
+              description: "Fill Tue–Thu cage gaps with local squads.",
               startDate: shiftDays(now, -4),
               endDate: shiftDays(now, 10),
               budgetCredits: 110,
@@ -384,7 +384,7 @@ function buildCampaigns(venueId: VenueId, now: Date): Campaign[] {
               name: "Monsoon Early Bird",
               status: "Completed",
               objective: "Fill Empty Slots",
-              channel: "PACEE",
+              channel: "Venue Network",
               audience: "Morning players",
               description: "Boost 6–9 AM occupancy during rains.",
               startDate: shiftDays(now, -45),
@@ -435,7 +435,7 @@ function buildCampaigns(venueId: VenueId, now: Date): Campaign[] {
               name: "Multi-purpose Hall Evenings",
               status: "Scheduled",
               objective: "Fill Empty Slots",
-              channel: "PACEE",
+              channel: "Venue Network",
               audience: "Football / Multi-sport",
               description: "Scheduled push for soft evening blocks.",
               startDate: shiftDays(now, 8),
@@ -454,7 +454,7 @@ function buildCampaigns(venueId: VenueId, now: Date): Campaign[] {
               name: "Lunchtime Padél Push",
               status: "Active",
               objective: "Fill Empty Slots",
-              channel: "PACEE",
+              channel: "Venue Network",
               audience: "Padél · Bandra offices",
               description: "Fill weekday 12–3 PM rooftop courts.",
               startDate: shiftDays(now, -6),
@@ -556,7 +556,7 @@ function buildCampaigns(venueId: VenueId, now: Date): Campaign[] {
               name: "Recovery Studio Bundles",
               status: "Completed",
               objective: "New Customers",
-              channel: "PACEE",
+              channel: "Venue Network",
               audience: "Active padél / futsal players",
               description: "Cross-sell recovery slots after matches.",
               startDate: shiftDays(now, -35),
@@ -573,7 +573,7 @@ function buildCampaigns(venueId: VenueId, now: Date): Campaign[] {
               name: "Women's Padél Circle",
               status: "Active",
               objective: "Promote Open Match",
-              channel: "PACEE",
+              channel: "Venue Network",
               audience: "Women padél · All levels",
               description: "Grow recurring women-first sessions.",
               startDate: shiftDays(now, -3),
@@ -607,7 +607,7 @@ function buildCampaigns(venueId: VenueId, now: Date): Campaign[] {
               name: "Weekend Padél Doubles Cup",
               status: "Scheduled",
               objective: "Event Promotion",
-              channel: "PACEE",
+              channel: "Venue Network",
               audience: "Intermediate+ doubles",
               description: "Upcoming weekend mini-cup registrations.",
               startDate: shiftDays(now, 9),
@@ -677,10 +677,10 @@ export function filterCampaigns(
 
 export function nextCampaignIds(campaigns: Campaign[], venueId: VenueId) {
   const prefix =
-    venueId === "arena-45" ? "a45" : venueId === "pacee-sports-pune" ? "pune" : "mum";
+    venueId === "arena-45" ? "a45" : venueId === "apex-sports-pune" ? "pune" : "mum";
   const n = campaigns.length + 1;
   const id = `${prefix}-c${n}`;
-  const codeNum = 1000 + n + (venueId === "arena-45" ? 0 : venueId === "pacee-sports-pune" ? 1200 : 2300);
+  const codeNum = 1000 + n + (venueId === "arena-45" ? 0 : venueId === "apex-sports-pune" ? 1200 : 2300);
   return { id, code: `CMP-${codeNum}` };
 }
 

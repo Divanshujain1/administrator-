@@ -79,7 +79,7 @@ export const NAV_SUBTITLES: Record<string, string> = {
   bookings: "Online, offline, walk-in and recurring reservations",
   bulk: "Commercial agreements across dates, facilities and venues",
   facilities: "Courts, turfs, dependencies and availability rules",
-  "open-matches": "Turn empty inventory into successful PACEE matches",
+  "open-matches": "Turn empty inventory into successful community matches",
   customers: "Sports CRM, consent and player value",
   memberships: "Passbooks, usage, renewals and retention",
   academies: "Coaching batches, attendance and fee tracking",

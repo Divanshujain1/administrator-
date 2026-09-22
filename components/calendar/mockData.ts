@@ -133,7 +133,7 @@ function buildArenaItems(today: Date): CalendarItem[] {
       status: "Confirmed",
       payment: "Paid",
       players: 12,
-      source: "PACEE app",
+      source: "Member app",
     },
     {
       id: "a45-c2",
@@ -215,7 +215,7 @@ function buildArenaItems(today: Date): CalendarItem[] {
       status: "Completed",
       payment: "Paid",
       players: 10,
-      source: "PACEE app",
+      source: "Member app",
     },
     {
       id: "a45-c8",
@@ -240,7 +240,7 @@ function buildArenaItems(today: Date): CalendarItem[] {
       endTime: "19:00",
       kind: "event",
       title: "Inter-corporate 5s",
-      customer: "PACEE Events",
+      customer: "Venue Tournaments",
       activityType: "Tournament",
       status: "Confirmed",
       payment: "Paid",
@@ -260,7 +260,7 @@ function buildArenaItems(today: Date): CalendarItem[] {
       status: "Hold",
       payment: "Pending",
       players: 2,
-      source: "PACEE app",
+      source: "Member app",
     },
   ];
 }
@@ -284,7 +284,7 @@ function buildPuneItems(today: Date): CalendarItem[] {
       status: "Checked in",
       payment: "Paid",
       players: 10,
-      source: "PACEE app",
+      source: "Member app",
     },
     {
       id: "pune-c2",
@@ -339,7 +339,7 @@ function buildPuneItems(today: Date): CalendarItem[] {
       status: "Confirmed",
       payment: "Paid",
       players: 4,
-      source: "PACEE app",
+      source: "Member app",
     },
     {
       id: "pune-c6",
@@ -387,7 +387,7 @@ function buildMumbaiItems(today: Date): CalendarItem[] {
       status: "Checked in",
       payment: "Paid",
       players: 4,
-      source: "PACEE app",
+      source: "Member app",
     },
     {
       id: "mum-c2",
@@ -495,7 +495,7 @@ const FACILITIES: Record<VenueId, CalendarFacility[]> = {
     { id: "a45-f4", name: "Badminton Court 2", sport: "Badminton", status: "Maintenance" },
     { id: "a45-f5", name: "Table Tennis Bay", sport: "Table Tennis", status: "Available" },
   ],
-  "pacee-sports-pune": [
+  "apex-sports-pune": [
     { id: "pune-f1", name: "Box Cricket Cage", sport: "Cricket", status: "Occupied" },
     { id: "pune-f2", name: "Squash Court", sport: "Squash", status: "Reserved" },
     { id: "pune-f3", name: "Multi-purpose Hall", sport: "Football", status: "Reserved" },
@@ -515,7 +515,7 @@ export function getCalendarData(venueId: VenueId, today = new Date()): VenueCale
   const facilities = FACILITIES[venueId] ?? FACILITIES["arena-45"];
   let items: CalendarItem[];
   switch (venueId) {
-    case "pacee-sports-pune":
+    case "apex-sports-pune":
       items = buildPuneItems(today);
       break;
     case "urban-play-mumbai":

@@ -49,7 +49,7 @@ function emptyForm(): FormState {
     name: "",
     objective: "",
     audience: "",
-    channel: "PACEE",
+    channel: "Venue Network",
     startDate: start,
     endDate: end.toISOString().slice(0, 10),
     budgetCredits: "50",

@@ -2,7 +2,7 @@ import OverviewDashboard from "@/components/operate/overview/OverviewDashboard";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Overview — PACEE VenueOS",
+  title: "Overview — VenueOS",
   description: "Live venue operations, today schedule, metrics and alerts.",
 };
 

@@ -32,7 +32,7 @@ const EVENTS = [
   },
   {
     id: "EV-103",
-    name: "PACEE Super-Over Weekend Bash",
+    name: "Super-Over Weekend Bash",
     sport: "Box Cricket",
     type: "Player Tournament",
     venue: "Cricket Arena",

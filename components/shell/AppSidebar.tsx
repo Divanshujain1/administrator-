@@ -73,7 +73,7 @@ export default function AppSidebar({ collapsed, onToggleCollapsed }: AppSidebarP
             title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-orange text-sm font-black tracking-tighter text-ink hover-accent-lift max-[900px]:pointer-events-none max-[900px]:cursor-default"
           >
-            P
+            V
           </button>
           <div
             className={[
@@ -81,8 +81,8 @@ export default function AppSidebar({ collapsed, onToggleCollapsed }: AppSidebarP
               collapsed ? "hidden max-[900px]:block" : "block",
             ].join(" ")}
           >
-            <p className="truncate text-[15px] font-bold tracking-[0.08em]">PACEE</p>
-            <p className="truncate text-[11px] text-cream-dim">VenueOS</p>
+            <p className="truncate text-[15px] font-bold tracking-[0.04em]">VenueOS</p>
+            <p className="truncate text-[11px] text-cream-dim">Sports Facility OS</p>
           </div>
         </div>
 
@@ -194,7 +194,7 @@ export default function AppSidebar({ collapsed, onToggleCollapsed }: AppSidebarP
             }}
           >
             <p className="text-xl font-bold leading-none text-cream">{MOCK_GROWTH_CREDITS}</p>
-            <p className="mt-1 text-[11px] text-cream-dim">PACEE Growth Credits</p>
+            <p className="mt-1 text-[11px] text-cream-dim">Venue Growth Credits</p>
           </div>
         </div>
         {collapsed ? (

@@ -17,11 +17,11 @@ const outfit = Outfit({
 });
 
 export const metadata: Metadata = {
-  title: "VenueOS — PACEE",
-  description: "Venue operations console for PACEE facilities",
+  title: "VenueOS — Smart Sports Facility & Arena Management",
+  description: "All-in-one operating system for sports venues, turfs, and athletic arenas",
 };
 
-const themeInitScript = `(function(){try{var t=localStorage.getItem('pacee-venue-theme');if(t==='light'){document.documentElement.classList.add('light');document.documentElement.style.colorScheme='light';}}catch(e){}})();`;
+const themeInitScript = `(function(){try{var t=localStorage.getItem('venueos-theme')||localStorage.getItem('pacee-venue-theme');if(t==='light'){document.documentElement.classList.add('light');document.documentElement.style.colorScheme='light';}}catch(e){}})();`;
 
 export default function RootLayout({
   children,

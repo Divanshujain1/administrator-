@@ -241,7 +241,7 @@ const PUNE: Facility[] = [
   {
     id: "pune-f1",
     code: "FAC-101",
-    venueId: "pacee-sports-pune",
+    venueId: "apex-sports-pune",
     name: "Box Cricket Cage",
     sport: "Cricket",
     type: "Other",
@@ -257,7 +257,7 @@ const PUNE: Facility[] = [
   {
     id: "pune-f2",
     code: "FAC-102",
-    venueId: "pacee-sports-pune",
+    venueId: "apex-sports-pune",
     name: "Squash Court",
     sport: "Squash",
     type: "Court",
@@ -273,7 +273,7 @@ const PUNE: Facility[] = [
   {
     id: "pune-f3",
     code: "FAC-103",
-    venueId: "pacee-sports-pune",
+    venueId: "apex-sports-pune",
     name: "Multi-purpose Hall",
     sport: "Football",
     type: "Field",
@@ -289,7 +289,7 @@ const PUNE: Facility[] = [
   {
     id: "pune-f4",
     code: "FAC-104",
-    venueId: "pacee-sports-pune",
+    venueId: "apex-sports-pune",
     name: "Badminton Court A",
     sport: "Badminton",
     type: "Court",
@@ -305,7 +305,7 @@ const PUNE: Facility[] = [
   {
     id: "pune-f5",
     code: "FAC-105",
-    venueId: "pacee-sports-pune",
+    venueId: "apex-sports-pune",
     name: "Badminton Court B",
     sport: "Badminton",
     type: "Court",
@@ -322,7 +322,7 @@ const PUNE: Facility[] = [
   {
     id: "pune-f6",
     code: "FAC-106",
-    venueId: "pacee-sports-pune",
+    venueId: "apex-sports-pune",
     name: "Tennis Court 1",
     sport: "Tennis",
     type: "Court",
@@ -338,7 +338,7 @@ const PUNE: Facility[] = [
   {
     id: "pune-f7",
     code: "FAC-107",
-    venueId: "pacee-sports-pune",
+    venueId: "apex-sports-pune",
     name: "Basketball Court",
     sport: "Basketball",
     type: "Court",
@@ -458,7 +458,7 @@ const MUMBAI: Facility[] = [
 
 const BY_VENUE: Record<VenueId, Facility[]> = {
   "arena-45": ARENA,
-  "pacee-sports-pune": PUNE,
+  "apex-sports-pune": PUNE,
   "urban-play-mumbai": MUMBAI,
 };
 
@@ -560,7 +560,7 @@ export function nextFacilityIds(
   venueId: VenueId,
 ): { id: string; code: string } {
   const prefix =
-    venueId === "arena-45" ? "a45-f" : venueId === "pacee-sports-pune" ? "pune-f" : "mum-f";
+    venueId === "arena-45" ? "a45-f" : venueId === "apex-sports-pune" ? "pune-f" : "mum-f";
   let max = 0;
   for (const f of existing) {
     const m = f.id.match(/(\d+)$/);
@@ -568,7 +568,7 @@ export function nextFacilityIds(
   }
   const next = max + 1;
   const codePrefix =
-    venueId === "arena-45" ? "FAC-" : venueId === "pacee-sports-pune" ? "FAC-1" : "FAC-2";
+    venueId === "arena-45" ? "FAC-" : venueId === "apex-sports-pune" ? "FAC-1" : "FAC-2";
   return {
     id: `${prefix}${next}`,
     code: `${codePrefix}${String(existing.length + 1).padStart(2, "0")}`,

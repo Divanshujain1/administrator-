@@ -304,7 +304,7 @@ const REVIEWS_BY_VENUE: Record<VenueId, SeedBundle> = {
         date: "2026-09-16",
         facilityId: "a45-f5",
         facilityName: "Table Tennis Hall",
-        text: "Tables are excellent. Easy booking on PACEE.",
+        text: "Tables are excellent. Easy booking on the venue app.",
         sentiment: "Positive",
         responseStatus: "Responded",
         response: "Thanks Ananya — glad the tables played well.",
@@ -487,7 +487,7 @@ const REVIEWS_BY_VENUE: Record<VenueId, SeedBundle> = {
       },
     ],
   },
-  "pacee-sports-pune": {
+  "apex-sports-pune": {
     insights: [
       {
         id: "pune-i1",
@@ -510,7 +510,7 @@ const REVIEWS_BY_VENUE: Record<VenueId, SeedBundle> = {
     reviews: [
       {
         id: "pune-r1",
-        venueId: "pacee-sports-pune",
+        venueId: "apex-sports-pune",
         reviewerName: "Siddharth Kulkarni",
         rating: 5,
         date: "2026-09-21",
@@ -524,7 +524,7 @@ const REVIEWS_BY_VENUE: Record<VenueId, SeedBundle> = {
       },
       {
         id: "pune-r2",
-        venueId: "pacee-sports-pune",
+        venueId: "apex-sports-pune",
         reviewerName: "Neha Joshi",
         rating: 4,
         date: "2026-09-20",
@@ -539,7 +539,7 @@ const REVIEWS_BY_VENUE: Record<VenueId, SeedBundle> = {
       },
       {
         id: "pune-r3",
-        venueId: "pacee-sports-pune",
+        venueId: "apex-sports-pune",
         reviewerName: "Amit Pawar",
         rating: 2,
         date: "2026-09-19",
@@ -554,7 +554,7 @@ const REVIEWS_BY_VENUE: Record<VenueId, SeedBundle> = {
       },
       {
         id: "pune-r4",
-        venueId: "pacee-sports-pune",
+        venueId: "apex-sports-pune",
         reviewerName: "Rutuja Deshmukh",
         rating: 5,
         date: "2026-09-18",
@@ -568,7 +568,7 @@ const REVIEWS_BY_VENUE: Record<VenueId, SeedBundle> = {
       },
       {
         id: "pune-r5",
-        venueId: "pacee-sports-pune",
+        venueId: "apex-sports-pune",
         reviewerName: "Omkar Shinde",
         rating: 3,
         date: "2026-09-16",
@@ -583,7 +583,7 @@ const REVIEWS_BY_VENUE: Record<VenueId, SeedBundle> = {
       },
       {
         id: "pune-r6",
-        venueId: "pacee-sports-pune",
+        venueId: "apex-sports-pune",
         reviewerName: "Shreya Patil",
         rating: 5,
         date: "2026-09-15",
@@ -597,7 +597,7 @@ const REVIEWS_BY_VENUE: Record<VenueId, SeedBundle> = {
       },
       {
         id: "pune-r7",
-        venueId: "pacee-sports-pune",
+        venueId: "apex-sports-pune",
         reviewerName: "Karan Bhosale",
         rating: 1,
         date: "2026-09-13",
@@ -612,7 +612,7 @@ const REVIEWS_BY_VENUE: Record<VenueId, SeedBundle> = {
       },
       {
         id: "pune-r8",
-        venueId: "pacee-sports-pune",
+        venueId: "apex-sports-pune",
         reviewerName: "Aditi Ghate",
         rating: 4,
         date: "2026-09-12",
@@ -627,7 +627,7 @@ const REVIEWS_BY_VENUE: Record<VenueId, SeedBundle> = {
       },
       {
         id: "pune-r9",
-        venueId: "pacee-sports-pune",
+        venueId: "apex-sports-pune",
         reviewerName: "Varun Salvi",
         rating: 5,
         date: "2026-09-10",
@@ -641,7 +641,7 @@ const REVIEWS_BY_VENUE: Record<VenueId, SeedBundle> = {
       },
       {
         id: "pune-r10",
-        venueId: "pacee-sports-pune",
+        venueId: "apex-sports-pune",
         reviewerName: "Prajakta More",
         rating: 4,
         date: "2026-09-08",
@@ -655,7 +655,7 @@ const REVIEWS_BY_VENUE: Record<VenueId, SeedBundle> = {
       },
       {
         id: "pune-r11",
-        venueId: "pacee-sports-pune",
+        venueId: "apex-sports-pune",
         reviewerName: "Tejas Naik",
         rating: 3,
         date: "2026-09-06",
@@ -670,7 +670,7 @@ const REVIEWS_BY_VENUE: Record<VenueId, SeedBundle> = {
       },
       {
         id: "pune-r12",
-        venueId: "pacee-sports-pune",
+        venueId: "apex-sports-pune",
         reviewerName: "Manasi Kadam",
         rating: 5,
         date: "2026-09-04",
@@ -684,7 +684,7 @@ const REVIEWS_BY_VENUE: Record<VenueId, SeedBundle> = {
       },
       {
         id: "pune-r13",
-        venueId: "pacee-sports-pune",
+        venueId: "apex-sports-pune",
         reviewerName: "Gaurav Ingle",
         rating: 2,
         date: "2026-09-02",
@@ -700,7 +700,7 @@ const REVIEWS_BY_VENUE: Record<VenueId, SeedBundle> = {
       },
       {
         id: "pune-r14",
-        venueId: "pacee-sports-pune",
+        venueId: "apex-sports-pune",
         reviewerName: "Sonal Rane",
         rating: 4,
         date: "2026-08-28",
@@ -714,7 +714,7 @@ const REVIEWS_BY_VENUE: Record<VenueId, SeedBundle> = {
       },
       {
         id: "pune-r15",
-        venueId: "pacee-sports-pune",
+        venueId: "apex-sports-pune",
         reviewerName: "Devansh Bhatt",
         rating: 5,
         date: "2026-08-22",
@@ -728,7 +728,7 @@ const REVIEWS_BY_VENUE: Record<VenueId, SeedBundle> = {
       },
       {
         id: "pune-r16",
-        venueId: "pacee-sports-pune",
+        venueId: "apex-sports-pune",
         reviewerName: "Ira Joshi",
         rating: 4,
         date: "2026-08-18",

@@ -11,7 +11,7 @@ import {
 
 export type ThemeMode = "dark" | "light";
 
-const STORAGE_KEY = "pacee-venue-theme";
+const STORAGE_KEY = "venueos-theme";
 
 type ThemeContextValue = {
   theme: ThemeMode;
@@ -34,7 +34,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let initial: ThemeMode = "dark";
     try {
-      const stored = localStorage.getItem(STORAGE_KEY);
+      const stored = localStorage.getItem(STORAGE_KEY) || localStorage.getItem("pacee-venue-theme");
       if (stored === "light" || stored === "dark") initial = stored;
     } catch {
       /* ignore */
