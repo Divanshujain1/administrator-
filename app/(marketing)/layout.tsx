@@ -11,5 +11,12 @@ export default function MarketingLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  return <div className="min-h-screen bg-black text-[#f0ece4] selection:bg-[#ff4500] selection:text-white">{children}</div>;
+  return (
+    <div
+      data-theme-lock="dark"
+      className="min-h-screen bg-black text-cream selection:bg-orange selection:text-ink"
+    >
+      {children}
+    </div>
+  );
 }

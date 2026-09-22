@@ -19,7 +19,7 @@ export default function AlertsPanel({ alerts, onDismiss }: AlertsPanelProps) {
   return (
     <section className="flex h-full flex-col rounded-xl border border-border bg-dark2">
       <div className="border-b border-border px-5 py-4">
-        <h2 className="font-[family-name:var(--font-syne)] text-lg font-bold text-cream">
+        <h2 className="font-[family-name:var(--font-syne)] text-xl font-bold text-cream">
           Action centre
         </h2>
         <p className="mt-1 text-xs text-cream-dim">Highest-priority operational tasks</p>

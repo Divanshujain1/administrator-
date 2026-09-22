@@ -37,17 +37,17 @@ export default function CancelMatchConfirm({
   const paid = joinedRevenue(match);
 
   return (
-    <div className="fixed inset-0 z-[90] flex items-center justify-center p-4">
-      <button type="button" className="absolute inset-0 bg-black/70" aria-label="Keep match" onClick={onCancel} />
+    <div className="fixed inset-0 z-[90] flex justify-end">
+      <button type="button" className="absolute inset-0 scrim" aria-label="Keep match" onClick={onCancel} />
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="cancel-match-title"
-        className="relative z-[91] w-full max-w-md rounded-lg border border-border bg-dark p-5"
+        className="relative z-[91] flex h-full w-full max-w-md flex-col border-l border-border bg-dark p-5"
       >
         <h2
           id="cancel-match-title"
-          className="font-[family-name:var(--font-syne)] text-lg font-extrabold text-cream"
+          className="font-[family-name:var(--font-syne)] text-xl font-extrabold text-cream"
         >
           Cancel this open match?
         </h2>
@@ -85,7 +85,7 @@ export default function CancelMatchConfirm({
           <button
             type="button"
             onClick={onCancel}
-            className="flex-1 rounded-lg bg-orange px-3.5 py-2.5 text-sm font-bold text-ink hover:bg-[#ff5500]"
+            className="flex-1 rounded-lg bg-orange px-3.5 py-2.5 text-sm font-bold text-ink hover-accent-lift"
           >
             Keep Match
           </button>

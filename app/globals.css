@@ -7,27 +7,30 @@
   --border: #2a2a2a;
   --cream: #f0ece4;
   --cream-dim: #a8a49c;
-  --orange: #ff4500;
-  --orange-dim: rgba(255, 69, 0, 0.12);
+  --orange: #c9ff5a;
+  --orange-dim: rgba(201, 255, 90, 0.12);
   --ink: #0a0a0a;
   --select-menu: #161616;
   --sidebar-track: #151515;
   --sidebar-thumb: #3a3a3a;
+  --scrim: rgba(0, 0, 0, 0.6);
 }
 
 html.light {
   --black: #f4f1ea;
   --dark: #ffffff;
-  --dark2: #eae6de;
-  --border: #dcd7ce;
-  --cream: #111111;
-  --cream-dim: #5f5b54;
-  --orange: #ff4d00;
-  --orange-dim: rgba(255, 77, 0, 0.12);
+  --dark2: #ebe6dc;
+  --border: #c9c2b4;
+  --cream: #141414;
+  /* Darker muted text so secondary copy stays readable on cream/white */
+  --cream-dim: #4a453c;
+  --orange: #c9ff5a;
+  --orange-dim: rgba(63, 98, 18, 0.12);
   --ink: #111111;
   --select-menu: #ffffff;
-  --sidebar-track: #eae6de;
-  --sidebar-thumb: #cfc8bc;
+  --sidebar-track: #e5e0d6;
+  --sidebar-thumb: #c8c0b2;
+  --scrim: rgba(20, 20, 20, 0.4);
   color-scheme: light;
 }
 
@@ -63,14 +66,30 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* Title face: characterful but open (Bricolage Grotesque via --font-syne) */
+:where(h1, h2, h3) {
+  font-family: var(--font-syne), var(--font-outfit), system-ui, sans-serif;
+  letter-spacing: -0.015em;
+  line-height: 1.18;
+  font-optical-sizing: auto;
+}
+
+:where(h1) {
+  font-size: clamp(2.15rem, 1.7rem + 1.4vw, 3rem);
+}
+
+:where(h2) {
+  font-size: clamp(1.35rem, 1.2rem + 0.6vw, 1.65rem);
+}
+
 ::selection {
   background-color: var(--orange);
-  color: #fff;
+  color: #000;
 }
 
 ::-moz-selection {
   background-color: var(--orange);
-  color: #fff;
+  color: #000;
 }
 
 /* Native selects + time/date pickers */
@@ -250,3 +269,111 @@ input[type="date"]::-webkit-datetime-edit-year-field:focus {
 .sidebar-scroll::-webkit-scrollbar-corner {
   background: transparent;
 }
+
+/* Primary accent button hover (replaces old orange #ff5500 hover) */
+.hover-accent-lift {
+  transition:
+    background-color 160ms ease,
+    box-shadow 160ms ease,
+    transform 160ms ease,
+    filter 160ms ease;
+}
+
+.hover-accent-lift:hover {
+  background-color: color-mix(in srgb, var(--orange) 72%, #ffffff);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--orange) 50%, transparent),
+    0 10px 28px rgba(201, 255, 90, 0.34);
+  transform: translateY(-1px);
+  filter: saturate(1.08);
+}
+
+.hover-accent-lift:active {
+  transform: translateY(0);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--orange) 35%, transparent),
+    0 4px 14px rgba(201, 255, 90, 0.22);
+  filter: none;
+}
+
+.hover-accent-lift:disabled,
+.hover-accent-lift[aria-disabled="true"] {
+  transform: none;
+  box-shadow: none;
+  filter: none;
+}
+
+/* Light mode: lime fills stay bright; accent TEXT goes dark for contrast */
+html.light .text-orange {
+  color: #3f6212;
+}
+html.light .hover\:text-orange:hover {
+  color: #3f6212;
+}
+html.light .group:hover .group-hover\:text-orange {
+  color: #3f6212;
+}
+
+/* Status chip / metric tones readable on light surfaces */
+html.light .text-emerald-200,
+html.light .text-emerald-300,
+html.light .text-emerald-400,
+html.light .text-green-300,
+html.light .text-green-400 {
+  color: #047857;
+}
+html.light .text-amber-200,
+html.light .text-amber-300,
+html.light .text-amber-400 {
+  color: #b45309;
+}
+html.light .text-red-300,
+html.light .text-red-400,
+html.light .text-rose-300,
+html.light .text-rose-400 {
+  color: #b91c1c;
+}
+html.light .text-sky-200,
+html.light .text-sky-300,
+html.light .text-sky-400 {
+  color: #0369a1;
+}
+html.light .text-lime-300,
+html.light .text-lime-400 {
+  color: #3f6212;
+}
+
+html.light .hover-accent-lift:hover {
+  background-color: color-mix(in srgb, #c9ff5a 78%, #3f6212);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, #3f6212 22%, transparent),
+    0 8px 20px rgba(63, 98, 18, 0.18);
+  filter: none;
+}
+
+/* Auth / marketing stay dark even when app theme is light */
+[data-theme-lock="dark"] {
+  --black: #0a0a0a;
+  --dark: #121212;
+  --dark2: #1a1a1a;
+  --border: #2a2a2a;
+  --cream: #f0ece4;
+  --cream-dim: #a8a49c;
+  --orange: #c9ff5a;
+  --orange-dim: rgba(201, 255, 90, 0.12);
+  --ink: #0a0a0a;
+  --scrim: rgba(0, 0, 0, 0.6);
+  color-scheme: dark;
+  background: var(--black);
+  color: var(--cream);
+}
+
+[data-theme-lock="dark"] .text-orange {
+  color: var(--orange);
+}
+
+.scrim {
+  background: var(--scrim);
+}
+
+

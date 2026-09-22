@@ -15,7 +15,7 @@ export default function TodaySchedule({ bookings, selectedId, onSelect }: TodayS
     <section className="flex h-full flex-col rounded-xl border border-border bg-dark2">
       <div className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
         <div>
-          <h2 className="font-[family-name:var(--font-syne)] text-lg font-bold text-cream">
+          <h2 className="font-[family-name:var(--font-syne)] text-xl font-bold text-cream">
             Today&apos;s live venue
           </h2>
           <p className="mt-1 text-xs text-cream-dim">Current and upcoming activity</p>

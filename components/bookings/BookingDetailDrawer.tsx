@@ -80,7 +80,7 @@ export default function BookingDetailDrawer({
     <div className="fixed inset-0 z-[80] flex justify-end">
       <button
         type="button"
-        className="absolute inset-0 bg-black/70"
+        className="absolute inset-0 scrim"
         aria-label="Close drawer"
         onClick={onClose}
       />
@@ -95,7 +95,7 @@ export default function BookingDetailDrawer({
             <p className="text-[10px] font-semibold tracking-wide text-orange uppercase">Booking</p>
             <h2
               id="booking-drawer-title"
-              className="mt-1 font-[family-name:var(--font-syne)] text-xl font-extrabold text-cream"
+              className="mt-1 font-[family-name:var(--font-syne)] text-2xl font-extrabold text-cream"
             >
               {booking.id}
             </h2>

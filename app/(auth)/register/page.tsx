@@ -150,7 +150,7 @@ function Steps({ current }: { current: number }) {
             <div className="flex items-center gap-2">
               <div className={[
                 "flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-bold transition-all duration-300",
-                active ? "bg-orange text-white shadow-[0_0_14px_rgba(255,69,0,0.5)]"
+                active ? "bg-orange text-ink shadow-[0_0_14px_rgba(201,255,90,0.5)]"
                   : done ? "bg-orange/20 text-orange"
                     : "border border-white/10 text-cream/25",
               ].join(" ")}>
@@ -238,8 +238,8 @@ export default function RegisterPage() {
         <div className="hidden flex-col justify-between p-12 xl:p-16 lg:flex">
           <div className="anim-up anim-d1">
             <div className="flex items-center gap-3">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange shadow-[0_0_20px_rgba(255,69,0,0.5)]">
-                <svg className="h-5 w-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange shadow-[0_0_20px_rgba(201,255,90,0.5)]">
+                <svg className="h-5 w-5 text-ink" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 3v11.25A2.25 2.25 0 0 0 6 16.5h2.25M3.75 3h-1.5m1.5 0h16.5m0 0h1.5m-1.5 0v11.25A2.25 2.25 0 0 1 18 16.5h-2.25m-7.5 0h7.5m-7.5 0-1 3m8.5-3 1 3m0 0 .5 1.5m-.5-1.5h-9.5m0 0-.5 1.5M9 11.25v1.5M12 9v3.75m3-6v6" />
                 </svg>
               </div>
@@ -259,7 +259,7 @@ export default function RegisterPage() {
             </div>
             <h2 className="text-5xl font-extrabold leading-[1.05] tracking-tight text-cream xl:text-6xl" style={{ fontFamily: "var(--font-syne)" }}>
               Never Play<br />
-              <span className="bg-clip-text text-transparent" style={{ backgroundImage: "linear-gradient(135deg, #ff4500 0%, #ff8c00 100%)" }}>
+              <span className="bg-clip-text text-transparent" style={{ backgroundImage: "linear-gradient(135deg, #c9ff5a 0%, #9ae63a 100%)" }}>
                 Alone Again.
               </span>
             </h2>
@@ -307,7 +307,7 @@ export default function RegisterPage() {
               </div>
               <h1 className="text-4xl font-extrabold tracking-tight text-cream sm:text-[2.6rem]" style={{ fontFamily: "var(--font-syne)" }}>
                 Register your{" "}
-                <span className="bg-clip-text text-transparent" style={{ backgroundImage: "linear-gradient(135deg, #ff4500, #ff8c00)" }}>venue</span>
+                <span className="bg-clip-text text-transparent" style={{ backgroundImage: "linear-gradient(135deg, #c9ff5a, #9ae63a)" }}>venue</span>
               </h1>
               <p className="mt-2 text-sm text-cream/40">Set up your PACEE VenueOS account in two quick steps</p>
             </div>
@@ -322,10 +322,10 @@ export default function RegisterPage() {
                 background: "rgba(12,12,12,0.65)",
                 border: "1px solid rgba(255,255,255,0.08)",
                 backdropFilter: "blur(32px) saturate(1.2)",
-                boxShadow: "0 0 0 1px rgba(255,69,0,0.08), 0 32px 64px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.06)",
+                boxShadow: "0 0 0 1px rgba(201,255,90,0.08), 0 32px 64px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.06)",
               }}
             >
-              <div className="mb-5 h-px w-full rounded-full" style={{ background: "linear-gradient(90deg, transparent, rgba(255,69,0,0.35), transparent)" }} />
+              <div className="mb-5 h-px w-full rounded-full" style={{ background: "linear-gradient(90deg, transparent, rgba(201,255,90,0.35), transparent)" }} />
 
               {/* ── STEP 1 ── */}
               {step === 1 && (
@@ -405,7 +405,7 @@ export default function RegisterPage() {
                           onChange={(e) => { setAgreed(e.target.checked); if (errors.agreed) setErrors((p) => ({ ...p, agreed: undefined })); }}
                           className="peer h-4 w-4 cursor-pointer appearance-none rounded border border-white/10 bg-white/[0.03] transition-all checked:border-orange checked:bg-orange focus:outline-none focus:ring-2 focus:ring-orange/30"
                         />
-                        <svg className="pointer-events-none absolute inset-0 m-auto hidden h-2.5 w-2.5 text-white peer-checked:block" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
+                        <svg className="pointer-events-none absolute inset-0 m-auto hidden h-2.5 w-2.5 text-ink peer-checked:block" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
                           <path strokeLinecap="round" strokeLinejoin="round" d="m4.5 12.75 6 6 9-13.5" />
                         </svg>
                       </div>
@@ -468,10 +468,10 @@ function PrimaryBtn({ children, className = "", ...props }: React.ButtonHTMLAttr
     <button
       {...props}
       className={[
-        "group relative flex items-center justify-center gap-2 overflow-hidden rounded-xl py-3.5 text-sm font-bold text-white transition-all duration-300 active:scale-[0.98] disabled:opacity-60 hover:shadow-[0_0_32px_rgba(255,69,0,0.5)]",
+        "group relative flex items-center justify-center gap-2 overflow-hidden rounded-xl py-3.5 text-sm font-bold text-ink transition-all duration-300 active:scale-[0.98] disabled:opacity-60 hover:shadow-[0_0_32px_rgba(201,255,90,0.5)]",
         className,
       ].join(" ")}
-      style={{ background: "linear-gradient(135deg, #ff4500 0%, #ff7a00 100%)" }}
+      style={{ background: "linear-gradient(135deg, #c9ff5a 0%, #b8f24a 100%)" }}
     >
       <span className="pointer-events-none absolute inset-0 translate-x-[-100%] bg-white/10 skew-x-[-20deg] transition-transform duration-500 group-hover:translate-x-[200%]" aria-hidden />
       {children}

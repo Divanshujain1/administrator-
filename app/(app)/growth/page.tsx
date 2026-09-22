@@ -1,5 +1,5 @@
-import PlaceholderPage from "@/components/shell/PlaceholderPage";
+import GrowthStudioView from "@/components/growth-studio/GrowthStudioView";
 
 export default function Page() {
-  return <PlaceholderPage routeId="growth" />;
+  return <GrowthStudioView />;
 }

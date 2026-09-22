@@ -53,10 +53,10 @@ export default function BookingDetailPopover({
           : "Block";
 
   return (
-    <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-[80] flex justify-end">
       <button
         type="button"
-        className="absolute inset-0 bg-black/70"
+        className="absolute inset-0 scrim"
         aria-label="Close"
         onClick={onClose}
       />
@@ -64,14 +64,14 @@ export default function BookingDetailPopover({
         role="dialog"
         aria-modal="true"
         aria-labelledby="booking-detail-title"
-        className="relative z-[81] w-full max-w-lg rounded-lg border border-border bg-dark p-5"
+        className="relative z-[81] flex h-full w-full max-w-md flex-col overflow-y-auto border-l border-border bg-dark p-5"
       >
         <p className="text-[10px] font-semibold tracking-[0.12em] text-orange uppercase">
           {kindLabel}
         </p>
         <h2
           id="booking-detail-title"
-          className="mt-1 font-[family-name:var(--font-syne)] text-xl font-extrabold text-cream"
+          className="mt-1 font-[family-name:var(--font-syne)] text-2xl font-extrabold text-cream"
         >
           {item.title}
         </h2>

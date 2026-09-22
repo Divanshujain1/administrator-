@@ -23,7 +23,7 @@ export default function BookingMetrics({ metrics }: BookingMetricsProps) {
           <p className="text-[11px] font-semibold tracking-wide text-cream-dim uppercase">
             {card.label}
           </p>
-          <p className="mt-1.5 font-[family-name:var(--font-syne)] text-2xl font-extrabold text-cream">
+          <p className="mt-1.5 font-[family-name:var(--font-syne)] text-3xl font-extrabold text-cream">
             {card.value}
           </p>
         </div>

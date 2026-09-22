@@ -1,5 +1,5 @@
-import PlaceholderPage from "@/components/shell/PlaceholderPage";
+import ReviewsView from "@/components/reviews/ReviewsView";
 
 export default function Page() {
-  return <PlaceholderPage routeId="reviews" />;
+  return <ReviewsView />;
 }

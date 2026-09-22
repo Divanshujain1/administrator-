@@ -11,7 +11,7 @@ export default function FacilityStatusStrip({ facilities }: FacilityStatusStripP
     <section className="rounded-xl border border-border bg-dark2 px-5 py-4">
       <div className="mb-4 flex items-center justify-between gap-3">
         <div>
-          <h2 className="font-[family-name:var(--font-syne)] text-lg font-bold text-cream">
+          <h2 className="font-[family-name:var(--font-syne)] text-xl font-bold text-cream">
             Facility status
           </h2>
           <p className="mt-1 text-xs text-cream-dim">Quick scan of courts and turfs right now</p>

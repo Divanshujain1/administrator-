@@ -11,7 +11,7 @@ type CalendarFiltersProps = {
 const field =
   "rounded-lg border border-border bg-dark2 px-3 py-2 text-sm outline-none focus:border-orange";
 const inputField =
-  "rounded-lg border border-border bg-dark2 px-3 py-2 text-sm text-cream outline-none [color-scheme:dark] focus:border-orange";
+  "rounded-lg border border-border bg-dark2 px-3 py-2 text-sm text-cream outline-none focus:border-orange";
 
 export default function CalendarFilters({ facilities, filters, onChange }: CalendarFiltersProps) {
   const sports = Array.from(new Set(facilities.map((f) => f.sport))).sort();

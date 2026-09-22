@@ -46,7 +46,7 @@ export default function FacilityDetailDrawer({
 
   return (
     <div className="fixed inset-0 z-[80] flex justify-end">
-      <button type="button" className="absolute inset-0 bg-black/70" aria-label="Close" onClick={onClose} />
+      <button type="button" className="absolute inset-0 scrim" aria-label="Close" onClick={onClose} />
       <aside
         role="dialog"
         aria-modal="true"
@@ -58,7 +58,7 @@ export default function FacilityDetailDrawer({
             <p className="text-[10px] font-semibold tracking-wide text-orange uppercase">Facility</p>
             <h2
               id="facility-drawer-title"
-              className="mt-1 font-[family-name:var(--font-syne)] text-xl font-extrabold text-cream"
+              className="mt-1 font-[family-name:var(--font-syne)] text-2xl font-extrabold text-cream"
             >
               {facility.name}
             </h2>
