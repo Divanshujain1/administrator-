@@ -71,7 +71,7 @@ export default function AppSidebar({ collapsed, onToggleCollapsed }: AppSidebarP
             onClick={onToggleCollapsed}
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-orange text-sm font-black tracking-tighter text-white transition-opacity hover:opacity-90 max-[900px]:pointer-events-none max-[900px]:cursor-default"
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-orange text-sm font-black tracking-tighter text-ink hover-accent-lift max-[900px]:pointer-events-none max-[900px]:cursor-default"
           >
             P
           </button>
@@ -152,7 +152,7 @@ export default function AppSidebar({ collapsed, onToggleCollapsed }: AppSidebarP
                       ? "justify-center px-0 py-2.5 max-[900px]:justify-start max-[900px]:gap-2.5 max-[900px]:px-2.5 max-[900px]:py-2"
                       : "gap-2.5 px-2.5 py-2",
                     active
-                      ? "bg-orange font-bold text-white"
+                      ? "bg-orange font-bold text-ink"
                       : "font-medium text-cream-dim hover:bg-dark2 hover:text-cream",
                   ].join(" ")}
                 >
@@ -214,7 +214,7 @@ export default function AppSidebar({ collapsed, onToggleCollapsed }: AppSidebarP
           onClick={onQuickBooking}
           title="Quick booking"
           className={[
-            "rounded-lg border border-orange bg-orange font-bold text-white transition-opacity hover:opacity-90",
+            "rounded-lg border border-orange bg-orange font-bold text-ink hover-accent-lift",
             collapsed
               ? "mx-auto flex h-9 w-9 items-center justify-center text-lg max-[900px]:mx-0 max-[900px]:h-auto max-[900px]:w-full max-[900px]:px-3 max-[900px]:py-2.5 max-[900px]:text-sm"
               : "w-full px-3 py-2.5 text-sm",
@@ -244,7 +244,7 @@ export default function AppSidebar({ collapsed, onToggleCollapsed }: AppSidebarP
         <button
           type="button"
           aria-label="Close navigation"
-          className="fixed inset-0 z-[55] hidden bg-black/50 max-[900px]:block"
+          className="fixed inset-0 z-[55] hidden scrim max-[900px]:block"
           onClick={() => setMobileOpen(false)}
         />
       ) : null}

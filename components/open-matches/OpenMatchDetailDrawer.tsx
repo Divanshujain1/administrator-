@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useBodyScrollLock } from "@/components/shell/useBodyScrollLock";
 import OpenMatchStatusChip from "./OpenMatchStatusChip";
 import PlayerList from "./PlayerList";
-import AddPlayerModal from "./AddPlayerModal";
+import AddPlayerDrawer from "./AddPlayerDrawer";
 import {
   displayStatus,
   formatDisplayDate,
@@ -141,7 +141,7 @@ export default function OpenMatchDetailDrawer({
   return (
     <>
       <div className="fixed inset-0 z-[80] flex justify-end">
-        <button type="button" className="absolute inset-0 bg-black/70" aria-label="Close" onClick={onClose} />
+        <button type="button" className="absolute inset-0 scrim" aria-label="Close" onClick={onClose} />
         <aside
           role="dialog"
           aria-modal="true"
@@ -155,7 +155,7 @@ export default function OpenMatchDetailDrawer({
               </p>
               <h2
                 id="om-drawer-title"
-                className="mt-1 font-[family-name:var(--font-syne)] text-xl font-extrabold text-cream"
+                className="mt-1 font-[family-name:var(--font-syne)] text-2xl font-extrabold text-cream"
               >
                 {current.title}
               </h2>
@@ -285,7 +285,7 @@ export default function OpenMatchDetailDrawer({
         </aside>
       </div>
 
-      <AddPlayerModal
+      <AddPlayerDrawer
         open={addOpen}
         existingNames={current.players.map((p) => p.name)}
         onClose={() => setAddOpen(false)}

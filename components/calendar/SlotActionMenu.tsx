@@ -29,7 +29,7 @@ type SlotActionMenuProps = {
 const field =
   "w-full rounded-lg border border-border bg-dark2 px-3 py-2 text-sm outline-none focus:border-orange";
 const inputField =
-  "w-full rounded-lg border border-border bg-dark2 px-3 py-2 text-sm text-cream outline-none placeholder:text-cream-dim [color-scheme:dark] accent-orange focus:border-orange";
+  "w-full rounded-lg border border-border bg-dark2 px-3 py-2 text-sm text-cream outline-none placeholder:text-cream-dim accent-orange focus:border-orange";
 const labelCls = "mb-1 block text-[11px] font-semibold tracking-wide text-cream-dim uppercase";
 
 type FormState = {
@@ -445,10 +445,10 @@ export default function SlotActionMenu({
   }
 
   return (
-    <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-[80] flex justify-end">
       <button
         type="button"
-        className="absolute inset-0 bg-black/70"
+        className="absolute inset-0 scrim"
         aria-label="Close"
         onClick={onClose}
       />
@@ -456,12 +456,12 @@ export default function SlotActionMenu({
         role="dialog"
         aria-modal="true"
         aria-labelledby="slot-action-title"
-        className="relative z-[81] flex w-full max-w-md flex-col rounded-lg border border-border bg-dark"
+        className="relative z-[81] flex h-full w-full max-w-md flex-col border-l border-border bg-dark"
       >
         <div className="border-b border-border px-5 py-4">
           <h2
             id="slot-action-title"
-            className="font-[family-name:var(--font-syne)] text-lg font-extrabold text-cream"
+            className="font-[family-name:var(--font-syne)] text-xl font-extrabold text-cream"
           >
             {title}
           </h2>
@@ -488,7 +488,7 @@ export default function SlotActionMenu({
             />
           </div>
 
-          <div className="min-h-[200px] rounded-lg border border-border bg-black/40 p-3">
+          <div className="min-h-[200px] rounded-lg border border-border bg-dark2 p-3">
             <TypeFields typeId={typeId} form={form} setForm={setForm} />
           </div>
         </div>
@@ -504,7 +504,7 @@ export default function SlotActionMenu({
           <button
             type="button"
             onClick={submit}
-            className="flex-1 rounded-lg bg-orange px-3.5 py-2.5 text-sm font-bold text-ink hover:bg-[#ff5500]"
+            className="flex-1 rounded-lg bg-orange px-3.5 py-2.5 text-sm font-bold text-ink hover-accent-lift"
           >
             {primaryLabel(typeId)}
           </button>

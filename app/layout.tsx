@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
-import { Outfit, Syne } from "next/font/google";
+import { Bricolage_Grotesque, Outfit } from "next/font/google";
 import { ThemeProvider } from "@/components/shell/ThemeProvider";
 import "./globals.css";
 
-const syne = Syne({
+/** Display / title face — kept on --font-syne so existing title classes pick it up. */
+const display = Bricolage_Grotesque({
   subsets: ["latin"],
   variable: "--font-syne",
-  weight: ["400", "500", "600", "700", "800"],
+  weight: ["500", "600", "700", "800"],
 });
 
 const outfit = Outfit({
@@ -28,7 +29,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${syne.variable} ${outfit.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${display.variable} ${outfit.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>

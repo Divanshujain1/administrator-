@@ -1,5 +1,5 @@
-import PlaceholderPage from "@/components/shell/PlaceholderPage";
+import GrowthCreditsView from "@/components/growth-credits/GrowthCreditsView";
 
 export default function Page() {
-  return <PlaceholderPage routeId="credits" />;
+  return <GrowthCreditsView />;
 }

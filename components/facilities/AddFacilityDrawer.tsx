@@ -16,7 +16,7 @@ import {
 const field =
   "w-full rounded-lg border border-border bg-dark2 px-3 py-2 text-sm outline-none focus:border-orange";
 const inputField =
-  "w-full rounded-lg border border-border bg-dark2 px-3 py-2 text-sm text-cream outline-none [color-scheme:dark] accent-orange focus:border-orange";
+  "w-full rounded-lg border border-border bg-dark2 px-3 py-2 text-sm text-cream outline-none accent-orange focus:border-orange";
 const labelCls = "mb-1 block text-[11px] font-semibold tracking-wide text-cream-dim uppercase";
 
 type AddFacilityDrawerProps = {
@@ -112,10 +112,10 @@ export default function AddFacilityDrawer({
   }
 
   return (
-    <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-[80] flex justify-end">
       <button
         type="button"
-        className="absolute inset-0 bg-black/60 backdrop-blur-md"
+        className="absolute inset-0 scrim"
         aria-label="Close"
         onClick={onClose}
       />
@@ -123,12 +123,12 @@ export default function AddFacilityDrawer({
         role="dialog"
         aria-modal="true"
         aria-labelledby="add-facility-title"
-        className="relative z-[81] flex max-h-[min(90vh,840px)] w-full max-w-lg flex-col overflow-hidden rounded-lg border border-border bg-dark shadow-xl"
+        className="relative z-[81] flex h-full w-full max-w-md flex-col border-l border-border bg-dark"
       >
         <div className="shrink-0 border-b border-border px-5 py-4">
           <h2
             id="add-facility-title"
-            className="font-[family-name:var(--font-syne)] text-xl font-extrabold text-cream"
+            className="font-[family-name:var(--font-syne)] text-2xl font-extrabold text-cream"
           >
             Add Facility
           </h2>
@@ -292,7 +292,7 @@ export default function AddFacilityDrawer({
           <button
             type="button"
             onClick={submit}
-            className="flex-1 rounded-lg bg-orange px-3.5 py-2.5 text-sm font-bold text-ink hover:bg-[#ff5500]"
+            className="flex-1 rounded-lg bg-orange px-3.5 py-2.5 text-sm font-bold text-ink hover-accent-lift"
           >
             Add Facility
           </button>

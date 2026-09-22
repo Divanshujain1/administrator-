@@ -18,7 +18,7 @@ export default function OpenMatchHeader({
     <div className="mb-6 flex flex-col gap-4 border-b border-border pb-6 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
         <p className="text-[11px] font-semibold tracking-[0.14em] text-orange uppercase">Operate</p>
-        <h1 className="mt-2 font-[family-name:var(--font-syne)] text-3xl font-extrabold tracking-tight text-cream md:text-4xl">
+        <h1 className="mt-2 font-[family-name:var(--font-syne)] text-4xl font-extrabold tracking-tight text-cream md:text-5xl">
           Open Matches
         </h1>
         <p className="mt-2 max-w-2xl text-sm text-cream-dim">
@@ -34,7 +34,7 @@ export default function OpenMatchHeader({
         <button
           type="button"
           onClick={onCreate}
-          className="rounded-[3px] bg-orange px-3.5 py-2 font-[family-name:var(--font-syne)] text-xs font-bold tracking-wide text-ink uppercase transition-colors hover:bg-[#ff5500]"
+          className="rounded-[3px] bg-orange px-3.5 py-2 font-[family-name:var(--font-syne)] text-xs font-bold tracking-wide text-ink uppercase transition-colors hover-accent-lift"
         >
           Create Open Match
         </button>

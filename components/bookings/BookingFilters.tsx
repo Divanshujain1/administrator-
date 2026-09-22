@@ -30,7 +30,7 @@ export default function BookingFilters({
         placeholder="Search customer, phone, booking ID"
         value={filters.search}
         onChange={(e) => onChange({ ...filters, search: e.target.value })}
-        className={`${field} min-w-[240px] flex-1 text-cream placeholder:text-cream-dim [color-scheme:dark]`}
+        className={`${field} min-w-[240px] flex-1 text-cream placeholder:text-cream-dim`}
         aria-label="Search bookings"
       />
       <OperateSelect
@@ -54,7 +54,7 @@ export default function BookingFilters({
         <input
           type="date"
           aria-label="Custom date"
-          className={`${field} text-cream [color-scheme:dark]`}
+          className={`${field} text-cream`}
           value={filters.customDate}
           onChange={(e) => onChange({ ...filters, customDate: e.target.value })}
         />

@@ -54,17 +54,17 @@ export default function BookingChip({
       </p>
       <div className="mt-1 flex flex-wrap gap-1">
         {item.payment && item.payment !== "Paid" ? (
-          <span className="rounded border border-amber-500/30 bg-black/30 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-amber-200">
+          <span className="rounded border border-amber-500/30 bg-dark2/80 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-amber-200">
             {item.payment === "Partial" ? "Partial" : "Unpaid"}
           </span>
         ) : null}
         {item.status ? (
-          <span className="rounded border border-border bg-black/30 px-1.5 py-0.5 text-[9px] font-semibold text-cream-dim">
+          <span className="rounded border border-border bg-dark2/80 px-1.5 py-0.5 text-[9px] font-semibold text-cream-dim">
             {item.status}
           </span>
         ) : null}
         {typeof item.players === "number" ? (
-          <span className="rounded border border-border bg-black/30 px-1.5 py-0.5 text-[9px] font-semibold text-cream-dim">
+          <span className="rounded border border-border bg-dark2/80 px-1.5 py-0.5 text-[9px] font-semibold text-cream-dim">
             {item.players} players
           </span>
         ) : null}

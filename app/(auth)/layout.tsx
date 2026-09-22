@@ -8,5 +8,9 @@ export const metadata: Metadata = {
 export default function AuthLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  return <>{children}</>;
+  return (
+    <div data-theme-lock="dark" className="min-h-screen bg-black text-cream">
+      {children}
+    </div>
+  );
 }
