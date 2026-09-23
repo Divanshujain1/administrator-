@@ -1,5 +1,5 @@
-import PlaceholderPage from "@/components/shell/PlaceholderPage";
+import VenueSetupPage from "@/components/venue-setup/VenueSetupPage";
 
 export default function Page() {
-  return <PlaceholderPage routeId="venue-setup" />;
+  return <VenueSetupPage />;
 }

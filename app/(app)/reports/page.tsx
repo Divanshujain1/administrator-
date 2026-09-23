@@ -1,5 +1,5 @@
-import PlaceholderPage from "@/components/shell/PlaceholderPage";
+import ReportsPage from "@/components/reports/ReportsPage";
 
 export default function Page() {
-  return <PlaceholderPage routeId="reports" />;
+  return <ReportsPage />;
 }

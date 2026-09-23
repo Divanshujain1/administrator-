@@ -25,7 +25,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       try {
         localStorage.setItem(STORAGE_KEY, next ? "1" : "0");
       } catch {
-        /* ignore */
+        
       }
       return next;
     });
