@@ -18,7 +18,7 @@ export default function SupportPage() {
           <h1 className="text-[32px] font-extrabold tracking-tight text-cream" style={{ fontFamily: "var(--font-syne)" }}>Help & Support</h1>
           <p className="mt-1 text-sm text-cream-dim">Create support tickets, view documentation, and get onboarding help.</p>
         </div>
-        <button className="mt-4 sm:mt-0 rounded-[3px] bg-orange px-5 py-2.5 text-sm font-bold text-ink hover-accent-lift self-start">
+        <button onClick={() => window.alert('Opening New Ticket form...')} className="mt-4 sm:mt-0 rounded-[3px] bg-orange px-5 py-2.5 text-sm font-bold text-ink hover-accent-lift self-start">
           + New Ticket
         </button>
       </div>
@@ -72,7 +72,7 @@ export default function SupportPage() {
           <div className="rounded-xl border border-border bg-dark p-6">
             <h3 className="text-lg font-bold text-cream mb-2" style={{ fontFamily: "var(--font-syne)" }}>Knowledge Base</h3>
             <p className="text-sm text-cream-dim mb-4">Read articles on how to set up your venue, configure GST, and more.</p>
-            <button className="w-full rounded-lg border border-border bg-dark2 py-2.5 text-sm font-bold text-cream hover:bg-dark hover:border-orange/50 transition-colors">
+            <button onClick={() => window.alert('Opening Knowledge Base...')} className="w-full rounded-lg border border-border bg-dark2 py-2.5 text-sm font-bold text-cream hover:bg-dark hover:border-orange/50 transition-colors">
               Browse Articles ↗
             </button>
           </div>

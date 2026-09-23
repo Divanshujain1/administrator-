@@ -45,7 +45,7 @@ export default function IntegrationsPage() {
             </div>
             <h3 className="text-lg font-bold text-cream mb-2" style={{ fontFamily: "var(--font-syne)" }}>{int.name}</h3>
             <p className="text-sm text-cream-dim flex-1 mb-6">{int.desc}</p>
-            <button className={`w-full rounded-lg py-2.5 text-sm font-bold transition-all ${
+            <button onClick={() => window.alert(`${int.status === 'Connected' ? 'Disconnecting' : 'Connecting'} ${int.name}...`)} className={`w-full rounded-lg py-2.5 text-sm font-bold transition-all ${
               int.status === 'Connected' 
                 ? 'border border-border bg-dark2 text-cream hover:bg-red-500/10 hover:text-red-400 hover:border-red-500/30'
                 : 'bg-orange text-ink hover-accent-lift'
