@@ -1,5 +1,5 @@
-import PlaceholderPage from "@/components/shell/PlaceholderPage";
+import SettingsPage from "@/components/settings/SettingsPage";
 
 export default function Page() {
-  return <PlaceholderPage routeId="settings" />;
+  return <SettingsPage />;
 }

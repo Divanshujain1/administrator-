@@ -1,36 +1,36 @@
 @import "tailwindcss";
 
 :root {
-  --black: #07100c;
-  --dark: #0d1712;
-  --dark2: #14221a;
-  --border: #203328;
-  --cream: #eff6f1;
-  --cream-dim: #8ca194;
-  --orange: #10b981;
-  --orange-dim: rgba(16, 185, 129, 0.14);
-  --ink: #03170e;
-  --select-menu: #0e1813;
-  --sidebar-track: #0b140f;
-  --sidebar-thumb: #22352a;
-  --scrim: rgba(3, 10, 6, 0.65);
+  --black: #080A0B;
+  --dark: #0F1316;
+  --dark2: #181E23;
+  --border: #263038;
+  --cream: #F0F4F8;
+  --cream-dim: #8B99A3;
+  --orange: #CCFF00;
+  --orange-dim: rgba(204, 255, 0, 0.12);
+  --ink: #050606;
+  --select-menu: #13181C;
+  --sidebar-track: #0A0D0F;
+  --sidebar-thumb: #232B32;
+  --scrim: rgba(0, 0, 0, 0.75);
 }
 
 html.light {
-  --black: #f4f7f4;
-  --dark: #ffffff;
-  --dark2: #e8f0eb;
-  --border: #cfded5;
-  --cream: #0c1912;
+  --black: #F5F7FA;
+  --dark: #FFFFFF;
+  --dark2: #EAEFF4;
+  --border: #D1D9E0;
+  --cream: #111418;
   /* Darker muted text so secondary copy stays readable on cream/white */
-  --cream-dim: #4b6354;
-  --orange: #059669;
-  --orange-dim: rgba(5, 150, 105, 0.12);
-  --ink: #ffffff;
-  --select-menu: #ffffff;
-  --sidebar-track: #e4ede7;
-  --sidebar-thumb: #bfcfc5;
-  --scrim: rgba(6, 18, 11, 0.4);
+  --cream-dim: #5C6B77;
+  --orange: #047857;
+  --orange-dim: rgba(4, 120, 87, 0.12);
+  --ink: #FFFFFF;
+  --select-menu: #FFFFFF;
+  --sidebar-track: #E2E8F0;
+  --sidebar-thumb: #CBD5E1;
+  --scrim: rgba(17, 20, 24, 0.5);
   color-scheme: light;
 }
 
@@ -280,19 +280,19 @@ input[type="date"]::-webkit-datetime-edit-year-field:focus {
 }
 
 .hover-accent-lift:hover {
-  background-color: color-mix(in srgb, var(--orange) 85%, #ffffff);
+  background-color: color-mix(in srgb, var(--orange) 95%, #ffffff);
   box-shadow:
     0 0 0 1px color-mix(in srgb, var(--orange) 50%, transparent),
-    0 10px 28px rgba(16, 185, 129, 0.35);
+    0 10px 28px rgba(204, 255, 0, 0.25);
   transform: translateY(-1px);
-  filter: saturate(1.08);
+  filter: saturate(1.1);
 }
 
 .hover-accent-lift:active {
   transform: translateY(0);
   box-shadow:
     0 0 0 1px color-mix(in srgb, var(--orange) 35%, transparent),
-    0 4px 14px rgba(16, 185, 129, 0.22);
+    0 4px 14px rgba(204, 255, 0, 0.15);
   filter: none;
 }
 
@@ -353,16 +353,16 @@ html.light .hover-accent-lift:hover {
 
 /* Auth / marketing stay dark even when app theme is light */
 [data-theme-lock="dark"] {
-  --black: #07100c;
-  --dark: #0d1712;
-  --dark2: #14221a;
-  --border: #203328;
-  --cream: #eff6f1;
-  --cream-dim: #8ca194;
-  --orange: #10b981;
-  --orange-dim: rgba(16, 185, 129, 0.14);
-  --ink: #03170e;
-  --scrim: rgba(3, 10, 6, 0.65);
+  --black: #080A0B;
+  --dark: #0F1316;
+  --dark2: #181E23;
+  --border: #263038;
+  --cream: #F0F4F8;
+  --cream-dim: #8B99A3;
+  --orange: #CCFF00;
+  --orange-dim: rgba(204, 255, 0, 0.12);
+  --ink: #050606;
+  --scrim: rgba(0, 0, 0, 0.75);
   color-scheme: dark;
   background: var(--black);
   color: var(--cream);

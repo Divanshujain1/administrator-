@@ -1,163 +1,299 @@
 "use client";
-import { useState } from "react";
+import { useState, useMemo } from "react";
 
-const PAYMENTS = [
-  {
-    id: "PAY-9001",
-    booking: "BK-24031",
-    customer: "Rohan Mehta",
-    method: "UPI",
-    ref: "razor_72HH1",
-    date: "2026-09-18",
-    amount: 2400,
-    status: "Reconciled",
-  },
-  {
-    id: "PAY-9002",
-    booking: "BK-24032",
-    customer: "Ananya Kulkarni",
-    method: "Membership credit",
-    ref: "MEM-220",
-    date: "2026-09-18",
-    amount: 650,
-    status: "Reconciled",
-  },
-  {
-    id: "PAY-9003",
-    booking: "BK-24033",
-    customer: "BluePeak Technologies",
-    method: "Bank transfer",
-    ref: "UTR984221",
-    date: "2026-09-18",
-    amount: 2800,
-    status: "Pending review",
-  },
-  {
-    id: "PAY-9004",
-    booking: "BB-1007",
-    customer: "BluePeak Technologies",
-    method: "Bank transfer",
-    ref: "UTR981004",
-    date: "2026-09-11",
-    amount: 24000,
-    status: "Reconciled",
-  },
-  {
-    id: "PAY-9005",
-    booking: "BK-24034",
-    customer: "Vikram Singhania",
-    method: "Cash",
-    ref: "CASH-09-18",
-    date: "2026-09-18",
-    amount: 1200,
-    status: "Reconciled",
-  },
-  {
-    id: "PAY-9006",
-    booking: "BK-24035",
-    customer: "Priya Sharma",
-    method: "UPI",
-    ref: "razor_82KK9",
-    date: "2026-09-17",
-    amount: 800,
-    status: "Reconciled",
-  },
-  {
-    id: "PAY-9007",
-    booking: "BK-24036",
-    customer: "Abhishek Joshi",
-    method: "Split pay",
-    ref: "SPLIT-441",
-    date: "2026-09-17",
-    amount: 1000,
-    status: "Pending review",
-  },
-  {
-    id: "PAY-9008",
-    booking: "BK-24037",
-    customer: "Meera Iyer",
-    method: "Card",
-    ref: "HDFC_CC_5512",
-    date: "2026-09-16",
-    amount: 3600,
-    status: "Refund pending",
-  },
+/* ─── Types ─────────────────────────────────────────────── */
+type PaymentMethod = "UPI" | "Cash" | "Card" | "Bank transfer" | "Membership credit" | "Split pay";
+type PaymentStatus = "Reconciled" | "Pending review" | "Refund pending";
+
+interface Payment {
+  id: string;
+  booking: string;
+  customer: string;
+  method: PaymentMethod;
+  ref: string;
+  date: string;
+  amount: number;
+  status: PaymentStatus;
+  notes?: string;
+}
+
+/* ─── Seed Data ─────────────────────────────────────────── */
+const SEED_PAYMENTS: Payment[] = [
+  { id: "PAY-9001", booking: "BK-24031", customer: "Rohan Mehta", method: "UPI", ref: "razor_72HH1", date: "2026-09-18", amount: 2400, status: "Reconciled" },
+  { id: "PAY-9002", booking: "BK-24032", customer: "Ananya Kulkarni", method: "Membership credit", ref: "MEM-220", date: "2026-09-18", amount: 650, status: "Reconciled" },
+  { id: "PAY-9003", booking: "BK-24033", customer: "BluePeak Technologies", method: "Bank transfer", ref: "UTR984221", date: "2026-09-18", amount: 2800, status: "Pending review" },
+  { id: "PAY-9004", booking: "BB-1007", customer: "BluePeak Technologies", method: "Bank transfer", ref: "UTR981004", date: "2026-09-11", amount: 24000, status: "Reconciled" },
+  { id: "PAY-9005", booking: "BK-24034", customer: "Vikram Singhania", method: "Cash", ref: "CASH-09-18", date: "2026-09-18", amount: 1200, status: "Reconciled" },
+  { id: "PAY-9006", booking: "BK-24035", customer: "Priya Sharma", method: "UPI", ref: "razor_82KK9", date: "2026-09-17", amount: 800, status: "Reconciled" },
+  { id: "PAY-9007", booking: "BK-24036", customer: "Abhishek Joshi", method: "Split pay", ref: "SPLIT-441", date: "2026-09-17", amount: 1000, status: "Pending review" },
+  { id: "PAY-9008", booking: "BK-24037", customer: "Meera Iyer", method: "Card", ref: "HDFC_CC_5512", date: "2026-09-16", amount: 3600, status: "Refund pending" },
 ];
 
-const STATUS_STYLES: Record<string, string> = {
+const STATUS_STYLES: Record<PaymentStatus, string> = {
   Reconciled: "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30",
   "Pending review": "bg-amber-500/15 text-amber-400 border border-amber-500/30",
   "Refund pending": "bg-red-500/15 text-red-400 border border-red-500/30",
 };
 
-const STAT_CARDS = [
-  {
-    label: "Collected Today",
-    value: "₹5,850",
-    sub: "+12% vs yesterday",
-    color: "text-cream",
-    icon: "₹",
-  },
-  {
-    label: "Pending Reconciliation",
-    value: "2",
-    sub: "Needs attention",
-    color: "text-amber-400",
-    icon: "⏳",
-  },
-  {
-    label: "Cash Drawer",
-    value: "₹3,250",
-    sub: "Counted at 10:00 AM",
-    color: "text-cream",
-    icon: "🏧",
-  },
-  {
-    label: "Online Share",
-    value: "74%",
-    sub: "UPI + Card + Net",
-    color: "text-orange",
-    icon: "📱",
-  },
-  {
-    label: "Refund Pending",
-    value: "₹650",
-    sub: "1 transaction",
-    color: "text-red-400",
-    icon: "↩",
-  },
-];
+const METHOD_ICON: Record<string, string> = {
+  UPI: "📱", Cash: "💵", Card: "💳", "Bank transfer": "🏦",
+  "Membership credit": "⭐", "Split pay": "✂️",
+};
 
-export default function PaymentsPage() {
-  const [search, setSearch] = useState("");
-  const filtered = PAYMENTS.filter(
-    (p) =>
-      p.customer.toLowerCase().includes(search.toLowerCase()) ||
-      p.id.toLowerCase().includes(search.toLowerCase()) ||
-      p.method.toLowerCase().includes(search.toLowerCase()),
+function fmt(n: number) { return `₹${n.toLocaleString("en-IN")}`; }
+function today() { return new Date().toISOString().slice(0, 10); }
+function nextId(payments: Payment[]) {
+  const nums = payments.map(p => parseInt(p.id.replace("PAY-", ""))).filter(Boolean);
+  return `PAY-${Math.max(...nums, 9008) + 1}`;
+}
+
+/* ─── Sub-components ─────────────────────────────────────── */
+function Drawer({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: React.ReactNode }) {
+  if (!open) return null;
+  return (
+    <>
+      <button className="fixed inset-0 z-[70] scrim" onClick={onClose} aria-label="Close" />
+      <div className="fixed inset-y-0 right-0 z-[80] flex w-full max-w-[480px] flex-col border-l border-border bg-dark shadow-2xl">
+        <div className="flex items-center justify-between border-b border-border px-6 py-5">
+          <p className="text-base font-bold text-cream" style={{ fontFamily: "var(--font-syne)" }}>{title}</p>
+          <button onClick={onClose} className="grid h-8 w-8 place-items-center rounded-lg text-cream-dim hover:bg-dark2 hover:text-cream text-lg">✕</button>
+        </div>
+        <div className="flex-1 overflow-y-auto px-6 py-6 space-y-5">{children}</div>
+      </div>
+    </>
   );
+}
+
+function Modal({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: React.ReactNode }) {
+  if (!open) return null;
+  return (
+    <>
+      <button className="fixed inset-0 z-[70] scrim" onClick={onClose} aria-label="Close" />
+      <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
+        <div className="w-full max-w-lg rounded-xl border border-border bg-dark shadow-2xl">
+          <div className="flex items-center justify-between border-b border-border px-6 py-5">
+            <p className="text-base font-bold text-cream" style={{ fontFamily: "var(--font-syne)" }}>{title}</p>
+            <button onClick={onClose} className="grid h-8 w-8 place-items-center rounded-lg text-cream-dim hover:bg-dark2 hover:text-cream text-lg">✕</button>
+          </div>
+          <div className="px-6 py-6">{children}</div>
+        </div>
+      </div>
+    </>
+  );
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label className="text-[11px] font-bold uppercase tracking-wider text-cream-dim">{label}</label>
+      {children}
+    </div>
+  );
+}
+
+const inputCls = "w-full rounded-lg border border-border bg-dark2 px-3 py-2.5 text-sm text-cream placeholder:text-cream-dim outline-none focus:border-orange/60 focus:ring-1 focus:ring-orange/20";
+const selectCls = "w-full rounded-lg border border-border bg-dark2 px-3 py-2.5 text-sm text-cream outline-none focus:border-orange/60";
+
+/* ─── Record Payment Drawer ─────────────────────────────── */
+function RecordPaymentDrawer({ open, onClose, onSave }: { open: boolean; onClose: () => void; onSave: (p: Payment) => void }) {
+  const [customer, setCustomer] = useState("");
+  const [booking, setBooking] = useState("");
+  const [amount, setAmount] = useState("");
+  const [method, setMethod] = useState<PaymentMethod>("UPI");
+  const [ref, setRef] = useState("");
+  const [notes, setNotes] = useState("");
+
+  function handleSave() {
+    if (!customer.trim() || !amount) return;
+    const refVal = ref.trim() || (method === "UPI" ? `razor_${Math.random().toString(36).slice(2,8).toUpperCase()}` : `REF-${Date.now()}`);
+    onSave({ id: "", booking: booking.trim() || `BK-${Date.now()}`, customer: customer.trim(), method, ref: refVal, date: today(), amount: parseFloat(amount), status: "Pending review", notes: notes.trim() });
+    setCustomer(""); setBooking(""); setAmount(""); setMethod("UPI"); setRef(""); setNotes("");
+    onClose();
+  }
+
+  return (
+    <Drawer open={open} onClose={onClose} title="Record Payment">
+      <Field label="Customer Name">
+        <input className={inputCls} placeholder="e.g. Rohan Mehta" value={customer} onChange={e => setCustomer(e.target.value)} />
+      </Field>
+      <Field label="Booking Reference">
+        <input className={inputCls} placeholder="e.g. BK-24039" value={booking} onChange={e => setBooking(e.target.value)} />
+      </Field>
+      <Field label="Amount (₹)">
+        <input type="number" className={inputCls} placeholder="0" min="0" value={amount} onChange={e => setAmount(e.target.value)} />
+      </Field>
+      <Field label="Payment Method">
+        <select className={selectCls} value={method} onChange={e => setMethod(e.target.value as PaymentMethod)}>
+          {["UPI","Cash","Card","Bank transfer","Membership credit","Split pay"].map(m => <option key={m}>{m}</option>)}
+        </select>
+      </Field>
+      <Field label="Reference / Transaction ID">
+        <input className={inputCls} placeholder="Auto-generated if blank" value={ref} onChange={e => setRef(e.target.value)} />
+      </Field>
+      <Field label="Notes (optional)">
+        <textarea className={inputCls + " resize-none"} rows={3} placeholder="Any remarks..." value={notes} onChange={e => setNotes(e.target.value)} />
+      </Field>
+      <div className="flex gap-2 pt-2">
+        <button onClick={onClose} className="flex-1 rounded-lg border border-border bg-dark2 py-2.5 text-sm font-semibold text-cream-dim hover:text-cream">Cancel</button>
+        <button onClick={handleSave} disabled={!customer.trim() || !amount} className="flex-1 rounded-lg bg-orange py-2.5 text-sm font-bold text-ink hover-accent-lift disabled:opacity-40 disabled:cursor-not-allowed">Save Payment</button>
+      </div>
+    </Drawer>
+  );
+}
+
+/* ─── Payment Detail Drawer ─────────────────────────────── */
+function PaymentDetailDrawer({ payment, onClose, onReconcile, onRefund }: { payment: Payment | null; onClose: () => void; onReconcile: (id: string) => void; onRefund: (id: string) => void }) {
+  if (!payment) return null;
+  return (
+    <Drawer open={!!payment} onClose={onClose} title={`Payment ${payment.id}`}>
+      <div className="rounded-xl border border-border bg-dark2 p-5 space-y-4">
+        <div className="flex justify-between items-center">
+          <span className="text-3xl font-extrabold text-cream" style={{ fontFamily: "var(--font-syne)" }}>{fmt(payment.amount)}</span>
+          <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-bold ${STATUS_STYLES[payment.status]}`}>{payment.status}</span>
+        </div>
+        <div className="grid grid-cols-2 gap-3 text-sm">
+          {[
+            ["Customer", payment.customer],
+            ["Booking", payment.booking],
+            ["Method", `${METHOD_ICON[payment.method]} ${payment.method}`],
+            ["Reference", payment.ref],
+            ["Date", payment.date],
+            ["Payment ID", payment.id],
+          ].map(([k, v]) => (
+            <div key={k}>
+              <p className="text-[10px] font-bold uppercase tracking-wider text-cream-dim">{k}</p>
+              <p className="mt-0.5 font-medium text-cream">{v}</p>
+            </div>
+          ))}
+        </div>
+        {payment.notes && <div className="rounded-lg border border-border bg-dark p-3 text-xs text-cream-dim">{payment.notes}</div>}
+      </div>
+      <div className="space-y-2 pt-1">
+        {payment.status === "Pending review" && (
+          <button onClick={() => { onReconcile(payment.id); onClose(); }} className="w-full rounded-lg bg-orange py-2.5 text-sm font-bold text-ink hover-accent-lift">✓ Mark as Reconciled</button>
+        )}
+        {payment.status !== "Refund pending" && payment.status !== "Reconciled" && (
+          <button onClick={() => { onRefund(payment.id); onClose(); }} className="w-full rounded-lg border border-red-500/40 bg-red-500/10 py-2.5 text-sm font-bold text-red-400 hover:bg-red-500/20">↩ Issue Refund</button>
+        )}
+        <button className="w-full rounded-lg border border-border bg-dark2 py-2.5 text-sm font-semibold text-cream-dim hover:text-cream">⬇ Download Receipt</button>
+      </div>
+    </Drawer>
+  );
+}
+
+/* ─── QR Modal ───────────────────────────────────────────── */
+function QRModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  return (
+    <Modal open={open} onClose={onClose} title="Collection QR Code">
+      <div className="flex flex-col items-center gap-6">
+        <div className="relative">
+          <div className="h-48 w-48 rounded-xl bg-white p-3">
+            <div className="h-full w-full rounded-lg bg-[repeating-linear-gradient(45deg,#000_0px,#000_3px,#fff_3px,#fff_8px)] opacity-90" />
+          </div>
+          <div className="absolute inset-0 flex items-center justify-center">
+            <div className="rounded-lg bg-white p-2">
+              <div className="grid h-8 w-8 place-items-center rounded bg-emerald-600 text-xs font-black text-white">P</div>
+            </div>
+          </div>
+        </div>
+        <div className="w-full rounded-xl border border-border bg-dark2 px-5 py-4 text-center">
+          <p className="text-xs text-cream-dim mb-1">Scan to pay PACE Venue</p>
+          <p className="font-mono text-sm font-bold text-cream">pacevenue@upi</p>
+          <p className="mt-2 text-xs text-cream-dim">Payments auto-reconcile within 30 minutes</p>
+        </div>
+        <div className="flex w-full gap-2">
+          <button className="flex-1 rounded-lg border border-border bg-dark2 py-2.5 text-sm font-semibold text-cream-dim hover:text-cream">Share Link</button>
+          <button className="flex-1 rounded-lg bg-orange py-2.5 text-sm font-bold text-ink hover-accent-lift">Download QR</button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+/* ─── Main Page ──────────────────────────────────────────── */
+export default function PaymentsPage() {
+  const [payments, setPayments] = useState<Payment[]>(SEED_PAYMENTS);
+  const [search, setSearch] = useState("");
+  const [methodFilter, setMethodFilter] = useState("All methods");
+  const [dateFilter, setDateFilter] = useState("All time");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [recordOpen, setRecordOpen] = useState(false);
+  const [qrOpen, setQrOpen] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+
+  function showToast(msg: string) {
+    setToast(msg);
+    setTimeout(() => setToast(null), 2800);
+  }
+
+  function addPayment(p: Omit<Payment, "id">) {
+    const id = nextId(payments);
+    setPayments(prev => [{ ...p, id }, ...prev]);
+    showToast(`${id} recorded successfully`);
+  }
+
+  function reconcile(id: string) {
+    setPayments(prev => prev.map(p => p.id === id ? { ...p, status: "Reconciled" } : p));
+    showToast(`${id} marked as reconciled`);
+  }
+
+  function issueRefund(id: string) {
+    setPayments(prev => prev.map(p => p.id === id ? { ...p, status: "Refund pending" } : p));
+    showToast(`Refund initiated for ${id}`);
+  }
+
+  const filtered = useMemo(() => {
+    return payments.filter(p => {
+      const matchSearch = p.customer.toLowerCase().includes(search.toLowerCase()) ||
+        p.id.toLowerCase().includes(search.toLowerCase()) ||
+        p.method.toLowerCase().includes(search.toLowerCase());
+      const matchMethod = methodFilter === "All methods" || p.method === methodFilter;
+      let matchDate = true;
+      if (dateFilter === "Today") matchDate = p.date === today();
+      else if (dateFilter === "This week") {
+        const d = new Date(p.date), now = new Date();
+        const weekAgo = new Date(now); weekAgo.setDate(now.getDate() - 7);
+        matchDate = d >= weekAgo;
+      } else if (dateFilter === "This month") {
+        matchDate = p.date.startsWith(new Date().toISOString().slice(0, 7));
+      }
+      return matchSearch && matchMethod && matchDate;
+    });
+  }, [payments, search, methodFilter, dateFilter]);
+
+  const totalCollected = payments.filter(p => p.date === today()).reduce((s, p) => s + p.amount, 0);
+  const pendingCount = payments.filter(p => p.status === "Pending review").length;
+  const cashAmount = payments.filter(p => p.method === "Cash" && p.date === today()).reduce((s, p) => s + p.amount, 0);
+  const onlineAmount = payments.filter(p => ["UPI", "Card", "Bank transfer"].includes(p.method) && p.date === today()).reduce((s, p) => s + p.amount, 0);
+  const todayTotal = onlineAmount + cashAmount;
+  const onlinePct = todayTotal > 0 ? Math.round((onlineAmount / todayTotal) * 100) : 0;
+  const refundAmt = payments.filter(p => p.status === "Refund pending").reduce((s, p) => s + p.amount, 0);
+
+  const STAT_CARDS = [
+    { label: "Collected Today", value: fmt(totalCollected), sub: "All channels", color: "text-cream", icon: "₹" },
+    { label: "Pending Reconciliation", value: String(pendingCount), sub: "Needs attention", color: "text-amber-400", icon: "⏳" },
+    { label: "Cash Drawer", value: fmt(cashAmount), sub: "Cash payments today", color: "text-cream", icon: "💵" },
+    { label: "Online Share", value: `${onlinePct}%`, sub: "UPI + Card + Net", color: "text-orange", icon: "📱" },
+    { label: "Refund Pending", value: fmt(refundAmt), sub: `${payments.filter(p => p.status === "Refund pending").length} transaction(s)`, color: "text-red-400", icon: "↩" },
+  ];
+
+  const selected = selectedId ? payments.find(p => p.id === selectedId) ?? null : null;
 
   return (
     <div className="flex flex-col gap-7">
       {/* Header */}
       <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h1
-            className="text-[32px] font-extrabold tracking-tight text-cream"
-            style={{ fontFamily: "var(--font-syne)" }}
-          >
-            Payments &amp; Reconciliation
+          <h1 className="text-[32px] font-extrabold tracking-tight text-cream" style={{ fontFamily: "var(--font-syne)" }}>
+            Payments & Reconciliation
           </h1>
-          <p className="mt-1 text-sm text-cream-dim">
-            Record UPI, QR, card, cash, bank transfer, membership and split
-            payments.
-          </p>
+          <p className="mt-1 text-sm text-cream-dim">Record UPI, QR, card, cash, bank transfer, membership and split payments.</p>
         </div>
         <div className="flex items-center gap-2.5 mt-4 sm:mt-0">
-          <button className="rounded-[3px] border border-border bg-dark2 px-4 py-2.5 text-sm font-semibold text-cream-dim transition-all hover:border-orange/50 hover:text-cream">
+          <button onClick={() => setQrOpen(true)} className="rounded-[3px] border border-border bg-dark2 px-4 py-2.5 text-sm font-semibold text-cream-dim transition-all hover:border-orange/50 hover:text-cream">
             Show Collection QR
           </button>
-          <button className="rounded-[3px] bg-orange px-5 py-2.5 text-sm font-bold text-ink hover-accent-lift">
+          <button onClick={() => setRecordOpen(true)} className="rounded-[3px] bg-orange px-5 py-2.5 text-sm font-bold text-ink hover-accent-lift">
             + Record Payment
           </button>
         </div>
@@ -165,23 +301,13 @@ export default function PaymentsPage() {
 
       {/* KPI Cards */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-        {STAT_CARDS.map((c) => (
-          <div
-            key={c.label}
-            className="rounded-lg border border-border bg-dark p-4 flex flex-col gap-2"
-          >
+        {STAT_CARDS.map(c => (
+          <div key={c.label} className="rounded-lg border border-border bg-dark p-4 flex flex-col gap-2">
             <div className="flex items-center justify-between">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-cream-dim">
-                {c.label}
-              </p>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-cream-dim">{c.label}</p>
               <span className="text-base">{c.icon}</span>
             </div>
-            <p
-              className={`text-2xl font-extrabold ${c.color}`}
-              style={{ fontFamily: "var(--font-syne)" }}
-            >
-              {c.value}
-            </p>
+            <p className={`text-2xl font-extrabold ${c.color}`} style={{ fontFamily: "var(--font-syne)" }}>{c.value}</p>
             <p className="text-[11px] text-cream-dim">{c.sub}</p>
           </div>
         ))}
@@ -189,105 +315,91 @@ export default function PaymentsPage() {
 
       {/* Table card */}
       <div className="rounded-lg border border-border bg-dark overflow-hidden">
-        {/* Table toolbar */}
-        <div className="flex items-center justify-between border-b border-border px-5 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
           <p className="text-sm font-bold text-cream">All Transactions</p>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2">
             <div className="relative">
-              <input
-                type="text"
-                placeholder="Search payments…"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="w-52 rounded-lg border border-border bg-dark2 px-3 py-2 pl-8 text-xs text-cream placeholder:text-cream-dim outline-none focus:border-orange/50 focus:ring-1 focus:ring-orange/20"
-              />
-              <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-cream-dim text-xs">
-                🔍
-              </span>
+              <input type="text" placeholder="Search payments…" value={search} onChange={e => setSearch(e.target.value)}
+                className="w-44 rounded-lg border border-border bg-dark2 px-3 py-2 pl-8 text-xs text-cream placeholder:text-cream-dim outline-none focus:border-orange/50" />
+              <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-cream-dim text-xs">🔍</span>
             </div>
-            <select className="rounded-lg border border-border bg-dark2 px-3 py-2 text-xs text-cream-dim outline-none focus:border-orange/50">
+            <select value={methodFilter} onChange={e => setMethodFilter(e.target.value)}
+              className="rounded-lg border border-border bg-dark2 px-3 py-2 text-xs text-cream-dim outline-none focus:border-orange/50">
               <option>All methods</option>
               <option>UPI</option>
               <option>Cash</option>
               <option>Card</option>
               <option>Bank transfer</option>
+              <option>Membership credit</option>
+              <option>Split pay</option>
+            </select>
+            <select value={dateFilter} onChange={e => setDateFilter(e.target.value)}
+              className="rounded-lg border border-border bg-dark2 px-3 py-2 text-xs text-cream-dim outline-none focus:border-orange/50">
+              <option>All time</option>
+              <option>Today</option>
+              <option>This week</option>
+              <option>This month</option>
             </select>
           </div>
         </div>
 
-        {/* Table */}
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border">
-                {[
-                  "PAYMENT",
-                  "BOOKING",
-                  "CUSTOMER",
-                  "METHOD",
-                  "REFERENCE",
-                  "DATE",
-                  "AMOUNT",
-                  "STATUS",
-                  "",
-                ].map((h) => (
-                  <th
-                    key={h}
-                    className="px-5 py-3 text-left text-[10px] font-bold uppercase tracking-wider text-cream-dim"
-                  >
-                    {h}
-                  </th>
+                {["PAYMENT", "BOOKING", "CUSTOMER", "METHOD", "REFERENCE", "DATE", "AMOUNT", "STATUS", ""].map(h => (
+                  <th key={h} className="px-5 py-3 text-left text-[10px] font-bold uppercase tracking-wider text-cream-dim">{h}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
-              {filtered.map((p, i) => (
-                <tr
-                  key={p.id}
-                  className="border-b border-border transition-colors hover:bg-dark2"
-                >
-                  <td className="px-5 py-4 font-bold text-cream">{p.id}</td>
-                  <td className="px-5 py-4 font-mono text-xs text-cream-dim">
-                    {p.booking}
-                  </td>
+              {filtered.map(p => (
+                <tr key={p.id} className={`border-b border-border transition-colors hover:bg-dark2 cursor-pointer ${selectedId === p.id ? "bg-dark2" : ""}`}
+                  onClick={() => setSelectedId(p.id === selectedId ? null : p.id)}>
+                  <td className="px-5 py-4 font-bold text-cream font-mono text-xs">{p.id}</td>
+                  <td className="px-5 py-4 font-mono text-xs text-cream-dim">{p.booking}</td>
                   <td className="px-5 py-4 text-cream">{p.customer}</td>
-                  <td className="px-5 py-4 text-cream-dim">{p.method}</td>
-                  <td className="px-5 py-4 font-mono text-xs text-cream-dim">
-                    {p.ref}
+                  <td className="px-5 py-4 text-cream-dim">
+                    <span className="inline-flex items-center gap-1.5">{METHOD_ICON[p.method]} {p.method}</span>
                   </td>
+                  <td className="px-5 py-4 font-mono text-xs text-cream-dim">{p.ref}</td>
                   <td className="px-5 py-4 text-cream-dim">{p.date}</td>
-                  <td className="px-5 py-4 font-bold text-cream">
-                    ₹{p.amount.toLocaleString("en-IN")}
+                  <td className="px-5 py-4 font-bold text-cream">{fmt(p.amount)}</td>
+                  <td className="px-5 py-4">
+                    <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold ${STATUS_STYLES[p.status]}`}>{p.status}</span>
                   </td>
                   <td className="px-5 py-4">
-                    <span
-                      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold ${STATUS_STYLES[p.status] ?? ""}`}
-                    >
-                      {p.status}
-                    </span>
-                  </td>
-                  <td className="px-5 py-4">
-                    <button className="rounded border border-border bg-dark2 px-3 py-1.5 text-[11px] font-semibold text-cream-dim transition-all hover:border-orange/40 hover:text-cream">
+                    <button onClick={e => { e.stopPropagation(); setSelectedId(p.id); }}
+                      className="rounded border border-border bg-dark2 px-3 py-1.5 text-[11px] font-semibold text-cream-dim transition-all hover:border-orange/40 hover:text-cream">
                       Open
                     </button>
                   </td>
                 </tr>
               ))}
+              {filtered.length === 0 && (
+                <tr><td colSpan={9} className="px-5 py-10 text-center text-sm text-cream-dim">No payments match your filters.</td></tr>
+              )}
             </tbody>
           </table>
         </div>
 
-        {/* Footer */}
         <div className="border-t border-border px-5 py-3 flex items-center justify-between">
-          <p className="text-xs text-cream-dim">
-            Showing {filtered.length} of {PAYMENTS.length} transactions
-          </p>
-          <p className="text-xs font-bold text-orange">
-            Total: ₹
-            {filtered.reduce((s, p) => s + p.amount, 0).toLocaleString("en-IN")}
-          </p>
+          <p className="text-xs text-cream-dim">Showing {filtered.length} of {payments.length} transactions</p>
+          <p className="text-xs font-bold text-orange">Total: {fmt(filtered.reduce((s, p) => s + p.amount, 0))}</p>
         </div>
       </div>
+
+      {/* Drawers & Modals */}
+      <RecordPaymentDrawer open={recordOpen} onClose={() => setRecordOpen(false)} onSave={p => addPayment(p)} />
+      <PaymentDetailDrawer payment={selected} onClose={() => setSelectedId(null)} onReconcile={reconcile} onRefund={issueRefund} />
+      <QRModal open={qrOpen} onClose={() => setQrOpen(false)} />
+
+      {/* Toast */}
+      {toast && (
+        <div role="status" className="fixed bottom-6 left-1/2 z-[90] max-w-md -translate-x-1/2 rounded-lg border border-border bg-dark2 px-4 py-3 text-sm font-medium text-cream shadow-lg animate-in">
+          ✓ {toast}
+        </div>
+      )}
     </div>
   );
 }
