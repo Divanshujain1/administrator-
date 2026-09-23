@@ -35,7 +35,7 @@ export default function CustomersPage() {
           <h1 className="text-[32px] font-extrabold tracking-tight text-cream" style={{ fontFamily: "var(--font-syne)" }}>Customers</h1>
           <p className="mt-1 text-sm text-cream-dim">Sports CRM, player profiles, and lifetime value tracking.</p>
         </div>
-        <button className="mt-4 sm:mt-0 rounded-[3px] bg-orange px-5 py-2.5 text-sm font-bold text-ink hover-accent-lift self-start">
+        <button onClick={() => window.alert('Opening New Customer form...')} className="mt-4 sm:mt-0 rounded-[3px] bg-orange px-5 py-2.5 text-sm font-bold text-ink hover-accent-lift self-start">
           + Add Customer
         </button>
       </div>
@@ -113,7 +113,7 @@ export default function CustomersPage() {
                     <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold ${STATUS_STYLES[c.status]}`}>{c.status}</span>
                   </td>
                   <td className="px-5 py-4">
-                    <button className="rounded border border-border bg-dark2 px-3 py-1.5 text-[11px] font-semibold text-cream-dim transition-all hover:border-orange/40 hover:text-cream">
+                    <button onClick={() => window.alert(`Opening profile for ${c.name}...`)} className="rounded border border-border bg-dark2 px-3 py-1.5 text-[11px] font-semibold text-cream-dim transition-all hover:border-orange/40 hover:text-cream">
                       View Profile
                     </button>
                   </td>

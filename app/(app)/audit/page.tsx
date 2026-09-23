@@ -20,7 +20,7 @@ export default function AuditPage() {
           <h1 className="text-[32px] font-extrabold tracking-tight text-cream" style={{ fontFamily: "var(--font-syne)" }}>Audit Logs</h1>
           <p className="mt-1 text-sm text-cream-dim">Immutable record of sensitive actions, refunds, and permission changes.</p>
         </div>
-        <button className="mt-4 sm:mt-0 rounded-[3px] border border-border bg-dark2 px-5 py-2.5 text-sm font-bold text-cream-dim hover:text-cream self-start">
+        <button onClick={() => window.alert('Exporting logs to CSV...')} className="mt-4 sm:mt-0 rounded-[3px] border border-border bg-dark2 px-5 py-2.5 text-sm font-bold text-cream-dim hover:text-cream self-start">
           Export Logs
         </button>
       </div>

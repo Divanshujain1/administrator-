@@ -18,7 +18,7 @@ export default function AcademiesPage() {
           <h1 className="text-[32px] font-extrabold tracking-tight text-cream" style={{ fontFamily: "var(--font-syne)" }}>Academies & Coaching</h1>
           <p className="mt-1 text-sm text-cream-dim">Manage batches, attendance, coaches, and recurring fees.</p>
         </div>
-        <button className="mt-4 sm:mt-0 rounded-[3px] bg-orange px-5 py-2.5 text-sm font-bold text-ink hover-accent-lift self-start">
+        <button onClick={() => window.alert('Opening Create Batch form...')} className="mt-4 sm:mt-0 rounded-[3px] bg-orange px-5 py-2.5 text-sm font-bold text-ink hover-accent-lift self-start">
           + Create Batch
         </button>
       </div>
@@ -59,7 +59,7 @@ export default function AcademiesPage() {
                   </td>
                   <td className="px-5 py-4 font-mono text-xs text-cream-dim">₹{b.fee}</td>
                   <td className="px-5 py-4">
-                    <button className="rounded border border-border bg-dark2 px-3 py-1.5 text-[11px] font-semibold text-cream-dim hover:border-orange/40 hover:text-cream">
+                    <button onClick={() => window.alert(`Managing roster for ${b.group}...`)} className="rounded border border-border bg-dark2 px-3 py-1.5 text-[11px] font-semibold text-cream-dim hover:border-orange/40 hover:text-cream">
                       Manage Roster
                     </button>
                   </td>

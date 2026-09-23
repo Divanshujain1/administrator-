@@ -24,7 +24,7 @@ export default function BulkPage() {
           <h1 className="text-[32px] font-extrabold tracking-tight text-cream" style={{ fontFamily: "var(--font-syne)" }}>Bulk Bookings</h1>
           <p className="mt-1 text-sm text-cream-dim">Commercial agreements, recurring slots, and full-venue lockouts.</p>
         </div>
-        <button className="mt-4 sm:mt-0 rounded-[3px] bg-orange px-5 py-2.5 text-sm font-bold text-ink hover-accent-lift self-start">
+        <button onClick={() => window.alert('New Agreement flow coming soon.')} className="mt-4 sm:mt-0 rounded-[3px] bg-orange px-5 py-2.5 text-sm font-bold text-ink hover-accent-lift self-start">
           + New Agreement
         </button>
       </div>
@@ -57,7 +57,7 @@ export default function BulkPage() {
                     <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold ${STATUS_STYLES[b.status]}`}>{b.status}</span>
                   </td>
                   <td className="px-5 py-4">
-                    <button className="rounded border border-border bg-dark2 px-3 py-1.5 text-[11px] font-semibold text-cream-dim hover:border-orange/40 hover:text-cream">
+                    <button onClick={() => window.alert(`Viewing details for ${b.id}`)} className="rounded border border-border bg-dark2 px-3 py-1.5 text-[11px] font-semibold text-cream-dim hover:border-orange/40 hover:text-cream">
                       Details
                     </button>
                   </td>
