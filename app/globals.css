@@ -17,20 +17,20 @@
 }
 
 html.light {
-  --black: #F5F7FA;
-  --dark: #FFFFFF;
-  --dark2: #EAEFF4;
-  --border: #D1D9E0;
-  --cream: #111418;
-  /* Darker muted text so secondary copy stays readable on cream/white */
-  --cream-dim: #5C6B77;
-  --orange: #047857;
-  --orange-dim: rgba(4, 120, 87, 0.12);
-  --ink: #FFFFFF;
-  --select-menu: #FFFFFF;
-  --sidebar-track: #E2E8F0;
-  --sidebar-thumb: #CBD5E1;
-  --scrim: rgba(17, 20, 24, 0.5);
+  /* Cool off-white canvas with a hint of lime — counterpart to charcoal + #CCFF00 */
+  --black: #f2f4ef;
+  --dark: #ffffff;
+  --dark2: #e6eadf;
+  --border: #c5cdc0;
+  --cream: #121410;
+  --cream-dim: #4a5348;
+  --orange: #ccff00;
+  --orange-dim: rgba(80, 120, 0, 0.12);
+  --ink: #111411;
+  --select-menu: #ffffff;
+  --sidebar-track: #e0e5d8;
+  --sidebar-thumb: #b4bdaa;
+  --scrim: rgba(18, 20, 16, 0.4);
   color-scheme: light;
 }
 
@@ -66,6 +66,39 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* Light canvas: lime wash + grid + grain so it isn't a flat white slab */
+html.light body,
+html.light .venue-canvas {
+  background-color: #eef1e6;
+  background-image:
+    radial-gradient(ellipse 90% 55% at 8% -8%, rgba(204, 255, 0, 0.28), transparent 52%),
+    radial-gradient(ellipse 70% 45% at 100% 0%, rgba(159, 206, 0, 0.14), transparent 48%),
+    radial-gradient(ellipse 50% 40% at 70% 100%, rgba(80, 120, 0, 0.07), transparent 55%),
+    radial-gradient(rgba(47, 82, 0, 0.11) 1.15px, transparent 1.15px),
+    repeating-linear-gradient(
+      0deg,
+      transparent 0,
+      transparent 39px,
+      rgba(47, 82, 0, 0.055) 39px,
+      rgba(47, 82, 0, 0.055) 40px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      transparent 0,
+      transparent 39px,
+      rgba(47, 82, 0, 0.055) 39px,
+      rgba(47, 82, 0, 0.055) 40px
+    );
+  background-size:
+    auto,
+    auto,
+    auto,
+    16px 16px,
+    auto,
+    auto;
+  background-attachment: fixed;
+}
+
 /* Title face: characterful but open (Bricolage Grotesque via --font-syne) */
 :where(h1, h2, h3) {
   font-family: var(--font-syne), var(--font-outfit), system-ui, sans-serif;
@@ -82,14 +115,18 @@ body {
   font-size: clamp(1.35rem, 1.2rem + 0.6vw, 1.65rem);
 }
 
-::selection {
+::selection,
+input::selection,
+textarea::selection {
   background-color: var(--orange);
-  color: #000;
+  color: #111411;
 }
 
-::-moz-selection {
+::-moz-selection,
+input::-moz-selection,
+textarea::-moz-selection {
   background-color: var(--orange);
-  color: #000;
+  color: #111411;
 }
 
 /* Native selects + time/date pickers */
@@ -137,6 +174,12 @@ select optgroup {
   border-color: color-mix(in srgb, var(--orange) 40%, var(--border));
 }
 
+html.light .operate-select-trigger:hover,
+html.light .operate-select-trigger:focus-visible,
+html.light .operate-select-trigger[aria-expanded="true"] {
+  background-color: color-mix(in srgb, var(--dark2) 70%, #ffffff);
+}
+
 .operate-select-trigger:focus-visible,
 .operate-select-trigger[aria-expanded="true"] {
   background-color: color-mix(in srgb, var(--dark2) 85%, var(--cream));
@@ -179,16 +222,12 @@ html:not(.light) .operate-select-menu {
   color: var(--cream);
 }
 
-.operate-select-option[aria-selected="true"] {
-  background-color: var(--orange-dim);
-  color: var(--orange);
-  font-weight: 600;
-}
-
+.operate-select-option[aria-selected="true"],
 .operate-select-option[aria-selected="true"]:hover,
 .operate-select-option[aria-selected="true"].is-active {
-  background-color: color-mix(in srgb, var(--orange) 22%, transparent);
-  color: var(--orange);
+  background-color: var(--orange);
+  color: var(--ink);
+  font-weight: 600;
 }
 
 input[type="time"]::-webkit-calendar-picker-indicator,
@@ -303,15 +342,28 @@ input[type="date"]::-webkit-datetime-edit-year-field:focus {
   filter: none;
 }
 
-/* Light mode: emerald fills stay bright; accent TEXT goes deep dark green for contrast */
-html.light .text-orange {
-  color: #047857;
+/* Light mode: lime fills stay electric; accent TEXT goes olive so it stays readable */
+html.light .text-orange,
+html.light .hover\:text-orange:hover,
+html.light .group:hover .group-hover\:text-orange,
+html.light [class*="text-orange/"] {
+  color: #2f5200;
 }
-html.light .hover\:text-orange:hover {
-  color: #047857;
+
+html.light .accent-gradient-text {
+  background-image: none;
+  color: #2f5200;
+  -webkit-text-fill-color: #2f5200;
 }
-html.light .group:hover .group-hover\:text-orange {
-  color: #047857;
+
+html.light .text-cream\/15,
+html.light .text-cream\/20,
+html.light .text-cream\/25,
+html.light .text-cream\/30,
+html.light .text-cream\/35,
+html.light .text-cream\/40,
+html.light .text-cream\/50 {
+  color: var(--cream-dim);
 }
 
 /* Status chip / metric tones readable on light surfaces */
@@ -340,15 +392,31 @@ html.light .text-sky-400 {
 }
 html.light .text-lime-300,
 html.light .text-lime-400 {
-  color: #047857;
+  color: #3d6b00;
 }
 
 html.light .hover-accent-lift:hover {
-  background-color: #047857;
+  background-color: color-mix(in srgb, #ccff00 78%, #3d6b00);
   box-shadow:
-    0 0 0 1px rgba(4, 120, 87, 0.3),
-    0 8px 20px rgba(5, 150, 105, 0.22);
+    0 0 0 1px color-mix(in srgb, #3d6b00 22%, transparent),
+    0 8px 20px rgba(80, 120, 0, 0.18);
   filter: none;
+}
+
+/* Cards / panels: a little depth so white surfaces don't flatten */
+html.light main .rounded-lg.border.border-border.bg-dark,
+html.light main .rounded-xl.border.border-border.bg-dark,
+html.light main .rounded-lg.border.border-border.bg-dark2,
+html.light main .rounded-xl.border.border-border.bg-dark2 {
+  box-shadow: 0 1px 2px rgba(16, 20, 18, 0.045);
+}
+
+html.light [role="dialog"].bg-dark {
+  box-shadow: -12px 0 40px rgba(16, 20, 18, 0.1);
+}
+
+html.light .operate-select-menu {
+  box-shadow: 0 12px 32px rgba(16, 20, 18, 0.12);
 }
 
 /* Auth / marketing stay dark even when app theme is light */
@@ -374,6 +442,39 @@ html.light .hover-accent-lift:hover {
 
 .scrim {
   background: var(--scrim);
+}
+
+.accent-gradient-text {
+  background-image: linear-gradient(135deg, #ccff00 0%, #9fce00 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.auth-glass-card {
+  background: color-mix(in srgb, var(--dark) 86%, transparent);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(32px) saturate(1.2);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--orange) 16%, transparent),
+    0 28px 56px rgba(0, 0, 0, 0.35);
+}
+
+html.light .auth-glass-card {
+  background: var(--dark);
+  box-shadow: 0 16px 48px rgba(16, 20, 18, 0.1);
+}
+
+.auth-field {
+  background-color: var(--dark2);
+  border-color: var(--border);
+  color: var(--cream);
+}
+
+.auth-field:hover,
+.auth-field:focus {
+  background-color: var(--dark2);
+  border-color: color-mix(in srgb, var(--orange) 45%, var(--border));
 }
 
 

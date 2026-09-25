@@ -27,7 +27,7 @@ export default function NavbarThemeToggle({
         title="Switch to light mode"
         className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-all ${
           isLight
-            ? "bg-dark text-orange shadow-sm font-semibold"
+            ? "bg-orange text-ink shadow-sm font-semibold"
             : "text-cream-dim hover:text-cream"
         }`}
       >
@@ -55,7 +55,7 @@ export default function NavbarThemeToggle({
         title="Switch to dark mode"
         className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-all ${
           !isLight
-            ? "bg-dark text-orange shadow-sm font-semibold"
+            ? "bg-orange text-ink shadow-sm font-semibold"
             : "text-cream-dim hover:text-cream"
         }`}
       >

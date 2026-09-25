@@ -90,7 +90,7 @@ export default function LoginPage() {
             </div>
             <h2 className="text-5xl font-extrabold leading-[1.05] tracking-tight text-cream xl:text-6xl" style={{ fontFamily: "var(--font-syne)" }}>
               Never Play<br />
-              <span className="bg-clip-text text-transparent" style={{ backgroundImage: "linear-gradient(135deg, #10b981 0%, #34d399 100%)" }}>
+              <span className="accent-gradient-text">
                 Alone Again.
               </span>
             </h2>
@@ -139,22 +139,14 @@ export default function LoginPage() {
               </div>
               <h1 className="text-4xl font-extrabold tracking-tight text-cream sm:text-[2.6rem]" style={{ fontFamily: "var(--font-syne)" }}>
                 Welcome{" "}
-                <span className="bg-clip-text text-transparent" style={{ backgroundImage: "linear-gradient(135deg, #10b981, #34d399)" }}>back</span>
+                <span className="accent-gradient-text">back</span>
               </h1>
               <p className="mt-2 text-sm text-cream/40">Sign in to manage your sports venue</p>
             </div>
 
             {/* Glass card */}
-            <div
-              className="anim-up anim-d2 rounded-2xl p-8"
-              style={{
-                background: "rgba(12,12,12,0.65)",
-                border: "1px solid rgba(255,255,255,0.08)",
-                backdropFilter: "blur(32px) saturate(1.2)",
-                boxShadow: "0 0 0 1px rgba(16,185,129,0.12), 0 32px 64px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.06)",
-              }}
-            >
-              <div className="mb-6 h-px w-full rounded-full" style={{ background: "linear-gradient(90deg, transparent, rgba(16,185,129,0.35), transparent)" }} />
+            <div className="auth-glass-card anim-up anim-d2 rounded-2xl p-8">
+              <div className="mb-6 h-px w-full rounded-full bg-gradient-to-r from-transparent via-orange/40 to-transparent" />
 
               <form onSubmit={onSubmit} noValidate className="flex flex-col gap-5">
                 <Field id="login-email" label="Email address" type="email" name="email" placeholder="you@venue.com" autoComplete="email" value={form.email} onChange={onChange} error={errors.email} />
@@ -170,8 +162,7 @@ export default function LoginPage() {
 
                 <button
                   id="login-submit" type="submit" disabled={loading}
-                  className="group relative mt-1 flex w-full items-center justify-center gap-2 overflow-hidden rounded-xl py-3.5 text-sm font-bold text-ink transition-all duration-300 active:scale-[0.98] disabled:opacity-60 hover:shadow-[0_0_32px_rgba(16,185,129,0.4)]"
-                  style={{ background: "linear-gradient(135deg, #10b981 0%, #059669 100%)" }}
+                  className="group relative mt-1 flex w-full items-center justify-center gap-2 overflow-hidden rounded-xl bg-orange py-3.5 text-sm font-bold text-ink transition-all duration-300 hover-accent-lift active:scale-[0.98] disabled:opacity-60"
                 >
                   <span className="pointer-events-none absolute inset-0 translate-x-[-100%] bg-white/10 skew-x-[-20deg] transition-transform duration-500 group-hover:translate-x-[200%]" aria-hidden />
                   {loading ? <><Spinner /> Signing in…</> : "Sign in to VenueOS"}
@@ -216,10 +207,9 @@ function inputClass(error?: string) {
     error
       ? "bg-red-500/5 border-red-500/40 focus:border-red-400 focus:ring-red-500/10"
       : [
-          "bg-white/[0.03] border-white/[0.08]",
-          "hover:border-orange/30 hover:bg-white/[0.05]",
-          "focus:border-orange/50 focus:ring-orange/10 focus:bg-white/[0.05]",
-          "shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]",
+          "auth-field",
+          "hover:border-orange/40",
+          "focus:border-orange focus:ring-orange/20",
         ].join(" "),
   ].join(" ");
 }

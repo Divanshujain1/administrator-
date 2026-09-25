@@ -8,7 +8,7 @@ type FacilityStatusStripProps = {
 
 export default function FacilityStatusStrip({ facilities }: FacilityStatusStripProps) {
   return (
-    <section className="rounded-xl border border-border bg-dark2 px-5 py-4">
+    <section className="rounded-xl border border-border bg-dark px-5 py-4">
       <div className="mb-4 flex items-center justify-between gap-3">
         <div>
           <h2 className="font-[family-name:var(--font-syne)] text-xl font-bold text-cream">

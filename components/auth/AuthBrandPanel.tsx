@@ -292,12 +292,7 @@ export default function AuthBrandPanel() {
             style={{ fontFamily: "var(--font-syne)" }}
           >
             Never Play<br />
-            <span
-              className="bg-clip-text text-transparent"
-              style={{
-                backgroundImage: "linear-gradient(135deg, #10b981 0%, #34d399 100%)",
-              }}
-            >
+            <span className="accent-gradient-text">
               Alone Again.
             </span>
           </h2>

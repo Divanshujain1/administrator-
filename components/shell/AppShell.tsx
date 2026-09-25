@@ -32,11 +32,11 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="min-h-screen bg-black text-cream">
+    <div className="venue-canvas min-h-screen text-cream">
       <AppSidebar collapsed={collapsed} onToggleCollapsed={toggleCollapsed} />
       <main
         className={[
-          "min-h-screen min-w-0 bg-black transition-[padding] duration-250 max-[900px]:pl-0 max-[900px]:pt-16",
+          "venue-canvas min-h-screen min-w-0 transition-[padding] duration-250 max-[900px]:pl-0 max-[900px]:pt-16",
           ready && collapsed ? "pl-[72px]" : "pl-[270px]",
         ].join(" ")}
       >
