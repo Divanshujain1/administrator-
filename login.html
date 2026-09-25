@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta content="width=device-width,initial-scale=1" name="viewport"/>
+  <title>PACEE — Auth test</title>
+  <meta name="robots" content="noindex"/>
+  <link href="assets/favicon.png" rel="icon"/>
+  <link href="styles.css" rel="stylesheet"/>
+  <link href="login.css" rel="stylesheet"/>
+</head>
+<body class="auth-test-page">
+  <div class="auth-test-banner">
+    <div class="container">
+      <strong>Temporary test page</strong>
+      <span>Does not change the marketing site</span>
+    </div>
+  </div>
+
+  <header class="header">
+    <div class="container nav">
+      <a class="brand" href="index.html">
+        <img alt="PACEE" src="assets/pacee-mark.png"/>
+        <span>PACEE</span>
+      </a>
+      <div class="nav-actions">
+        <a class="btn btn-ghost" href="index.html">Back to site</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="auth-shell">
+    <section class="auth-copy">
+      <div class="eyebrow">Backend harness</div>
+      <h1>Test login and profile.</h1>
+      <p>Sign in against the real PACEE API, then load and edit <code>/api/v1/profile/me</code>. Existing homepage, Play, Community, and Events pages are untouched.</p>
+      <p class="small" id="apiHint">API: http://localhost:5000</p>
+    </section>
+
+    <section>
+      <div class="auth-card" id="authCard">
+        <div class="auth-status" id="apiStatus"><i></i><span>Checking API…</span></div>
+        <form class="auth-form hidden" id="firebaseSetup">
+          <p class="small" style="text-transform:none;letter-spacing:0;font-weight:700">
+            Server is missing Firebase web config. Paste the public web API key and project ID from the backend <code>.env</code> (<code>FIREBASE_WEB_API_KEY</code>, <code>FIREBASE_PROJECT_ID</code>).
+          </p>
+          <label>Firebase web API key
+            <input id="fbApiKey" type="text" autocomplete="off" placeholder="FIREBASE_WEB_API_KEY"/>
+          </label>
+          <label>Firebase project ID
+            <input id="fbProjectId" type="text" autocomplete="off" placeholder="FIREBASE_PROJECT_ID"/>
+          </label>
+          <div class="auth-actions">
+            <button class="btn btn-dark" id="saveFbConfig" type="submit">Use these and continue</button>
+          </div>
+        </form>
+        <div class="auth-tabs">
+          <button type="button" class="active" data-mode="login">Log in</button>
+          <button type="button" data-mode="register">Register</button>
+        </div>
+
+        <form class="auth-form" id="authForm">
+          <label id="emailField">Email
+            <input id="email" type="email" autocomplete="email" placeholder="you@email.com"/>
+          </label>
+          <label id="phoneField" class="hidden">Phone
+            <input id="phone" type="tel" autocomplete="tel" placeholder="+91 98765 43210"/>
+          </label>
+          <label>Password
+            <input id="password" type="password" autocomplete="current-password" placeholder="Password" required/>
+          </label>
+          <label class="hidden" id="usePhoneWrap">
+            <span style="display:flex;align-items:center;gap:8px;text-transform:none;letter-spacing:0;font-size:14px;color:var(--ink)">
+              <input id="usePhone" type="checkbox" style="width:auto;height:auto"/>
+              Log in with phone instead
+            </span>
+          </label>
+          <div class="auth-actions">
+            <button class="btn btn-primary" id="submitBtn" type="submit">Log in</button>
+          </div>
+          <div class="auth-message" id="authMessage"></div>
+        </form>
+      </div>
+
+      <div class="profile-card-test hidden" id="profileCard">
+        <div class="profile-head">
+          <div>
+            <div class="eyebrow">Signed in</div>
+            <h2 id="profileName">Player</h2>
+            <div class="small" id="profileMeta"></div>
+          </div>
+          <button class="btn btn-ghost" id="logoutBtn" type="button">Log out</button>
+        </div>
+        <div class="stats-row" id="statsRow">
+          <div class="stat-box"><strong id="statMatches">—</strong><span>Games</span></div>
+          <div class="stat-box"><strong id="statReliability">—</strong><span>Reliability</span></div>
+          <div class="stat-box"><strong id="statGroups">—</strong><span>Squads</span></div>
+        </div>
+        <form class="auth-form" id="profileForm">
+          <div class="profile-grid">
+            <label>First name<input id="firstName" name="firstName"/></label>
+            <label>Last name<input id="lastName" name="lastName"/></label>
+            <label>City<input id="city" name="city"/></label>
+            <label>Skill
+              <select id="skillLevel" name="skillLevel">
+                <option value="">Unset</option>
+                <option value="beginner">Beginner</option>
+                <option value="intermediate">Intermediate</option>
+                <option value="advanced">Advanced</option>
+              </select>
+            </label>
+            <label class="full">Bio<textarea id="bio" name="bio"></textarea></label>
+          </div>
+          <div class="auth-actions">
+            <button class="btn btn-primary" type="submit">Save profile</button>
+          </div>
+          <div class="auth-message" id="profileMessage"></div>
+        </form>
+        <pre class="raw-json" id="rawJson">{}</pre>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="login.js"></script>
+</body>
+</html>
