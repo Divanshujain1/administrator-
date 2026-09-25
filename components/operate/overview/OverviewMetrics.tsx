@@ -17,7 +17,7 @@ export default function OverviewMetrics({ metrics }: OverviewMetricsProps) {
         {metrics.map((metric) => (
           <article
             key={metric.id}
-            className="rounded-xl border border-border bg-dark2 px-4 py-4 transition-colors hover:border-orange/25"
+            className="rounded-xl border border-border bg-dark px-4 py-4 transition-colors hover:border-orange/25"
           >
             <p className="text-[11px] font-semibold tracking-[0.12em] text-cream-dim uppercase">
               {metric.label}

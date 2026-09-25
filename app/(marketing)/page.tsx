@@ -128,13 +128,6 @@ export default function LandingPage() {
             <a href="#testimonials" className="transition-colors hover:text-cream hover:text-orange">
               Testimonials
             </a>
-            <Link
-              href="/overview"
-              className="inline-flex items-center gap-1.5 rounded-full border border-border bg-dark2/60 px-3 py-1 text-xs font-semibold text-cream transition-colors hover:border-orange/50 hover:text-orange"
-            >
-              <span className="h-2 w-2 rounded-full bg-orange animate-ping" />
-              Live Dashboard
-            </Link>
           </nav>
 
           {/* Controls: Theme Toggle & CTAs */}
@@ -212,14 +205,6 @@ export default function LandingPage() {
               <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15M12 9l3 3m0 0-3 3m3-3H2.25" />
             </svg>
             Sign In to Console
-          </Link>
-
-          <Link
-            href="/overview"
-            className="flex items-center gap-2 rounded-xl border border-border bg-dark2/60 px-5 py-3.5 text-sm font-semibold text-cream transition-all hover:border-orange/50 hover:text-orange"
-          >
-            <span className="h-2 w-2 rounded-full bg-orange animate-pulse" />
-            Live Dashboard Demo
           </Link>
         </div>
 
@@ -322,9 +307,6 @@ export default function LandingPage() {
                 <span className="h-3 w-3 rounded-full bg-green-500/70" />
                 <span className="ml-3 text-xs font-mono text-cream-dim">https://venueos.app/overview</span>
               </div>
-              <Link href="/overview" className="text-xs font-bold text-orange hover:underline">
-                Open Full Screen Dashboard ↗
-              </Link>
             </div>
 
             {/* Tab Body */}
@@ -617,9 +599,6 @@ export default function LandingPage() {
             </Link>
             <Link href="/register" className="hover:text-cream hover:text-orange">
               Register Venue
-            </Link>
-            <Link href="/overview" className="hover:text-cream hover:text-orange">
-              Dashboard Demo
             </Link>
           </div>
 

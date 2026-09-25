@@ -53,10 +53,9 @@ function inputCls(error?: string) {
     error
       ? "bg-red-500/5 border-red-500/40 focus:border-red-400 focus:ring-red-500/10"
       : [
-          "bg-white/[0.03] border-white/[0.08]",
-          "hover:border-orange/30 hover:bg-white/[0.05]",
-          "focus:border-orange/50 focus:ring-orange/10 focus:bg-white/[0.05]",
-          "shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]",
+          "auth-field",
+          "hover:border-orange/40",
+          "focus:border-orange focus:ring-orange/20",
         ].join(" "),
   ].join(" ");
 }
@@ -257,7 +256,7 @@ export default function RegisterPage() {
             </div>
             <h2 className="text-5xl font-extrabold leading-[1.05] tracking-tight text-cream xl:text-6xl" style={{ fontFamily: "var(--font-syne)" }}>
               Never Play<br />
-              <span className="bg-clip-text text-transparent" style={{ backgroundImage: "linear-gradient(135deg, #10b981 0%, #34d399 100%)" }}>
+              <span className="accent-gradient-text">
                 Alone Again.
               </span>
             </h2>
@@ -305,7 +304,7 @@ export default function RegisterPage() {
               </div>
               <h1 className="text-4xl font-extrabold tracking-tight text-cream sm:text-[2.6rem]" style={{ fontFamily: "var(--font-syne)" }}>
                 Register your{" "}
-                <span className="bg-clip-text text-transparent" style={{ backgroundImage: "linear-gradient(135deg, #10b981, #34d399)" }}>venue</span>
+                <span className="accent-gradient-text">venue</span>
               </h1>
               <p className="mt-2 text-sm text-cream/40">Set up your VenueOS account in two quick steps</p>
             </div>
@@ -314,16 +313,8 @@ export default function RegisterPage() {
             <Steps current={step} />
 
             {/* Glass card */}
-            <div
-              className="anim-up anim-d2 rounded-2xl p-7 sm:p-8"
-              style={{
-                background: "rgba(12,12,12,0.65)",
-                border: "1px solid rgba(255,255,255,0.08)",
-                backdropFilter: "blur(32px) saturate(1.2)",
-                boxShadow: "0 0 0 1px rgba(16,185,129,0.12), 0 32px 64px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.06)",
-              }}
-            >
-              <div className="mb-5 h-px w-full rounded-full" style={{ background: "linear-gradient(90deg, transparent, rgba(16,185,129,0.35), transparent)" }} />
+            <div className="auth-glass-card anim-up anim-d2 rounded-2xl p-7 sm:p-8">
+              <div className="mb-5 h-px w-full rounded-full bg-gradient-to-r from-transparent via-orange/40 to-transparent" />
 
               {/* ── STEP 1 ── */}
               {step === 1 && (
@@ -344,8 +335,8 @@ export default function RegisterPage() {
                         backgroundRepeat: "no-repeat", backgroundPosition: "right 12px center", backgroundSize: "16px",
                       }}
                     >
-                      <option value="" disabled style={{ background: "#0c0c0c" }}>Select venue type…</option>
-                      {VENUE_TYPES.map((o) => <option key={o} value={o} style={{ background: "#0c0c0c" }}>{o}</option>)}
+                      <option value="" disabled>Select venue type…</option>
+                      {VENUE_TYPES.map((o) => <option key={o} value={o}>{o}</option>)}
                     </select>
                     {errors.venueType && <ErrorMsg>{errors.venueType}</ErrorMsg>}
                   </div>
@@ -401,7 +392,7 @@ export default function RegisterPage() {
                         <input
                           id="reg-terms" type="checkbox" checked={agreed}
                           onChange={(e) => { setAgreed(e.target.checked); if (errors.agreed) setErrors((p) => ({ ...p, agreed: undefined })); }}
-                          className="peer h-4 w-4 cursor-pointer appearance-none rounded border border-white/10 bg-white/[0.03] transition-all checked:border-orange checked:bg-orange focus:outline-none focus:ring-2 focus:ring-orange/30"
+                          className="peer h-4 w-4 cursor-pointer appearance-none rounded border border-border bg-dark2 transition-all checked:border-orange checked:bg-orange focus:outline-none focus:ring-2 focus:ring-orange/30"
                         />
                         <svg className="pointer-events-none absolute inset-0 m-auto hidden h-2.5 w-2.5 text-ink peer-checked:block" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
                           <path strokeLinecap="round" strokeLinejoin="round" d="m4.5 12.75 6 6 9-13.5" />
@@ -419,7 +410,7 @@ export default function RegisterPage() {
 
                   <div className="flex gap-3 pt-1">
                     <button id="reg-back" type="button" onClick={() => { setErrors({}); setStep(1); }}
-                      className="flex items-center gap-2 rounded-xl border border-white/10 px-4 py-3 text-sm font-semibold text-cream/40 transition-all hover:border-white/20 hover:text-cream active:scale-[0.98]">
+                      className="flex items-center gap-2 rounded-xl border border-border bg-dark2 px-4 py-3 text-sm font-semibold text-cream-dim transition-all hover:border-orange/40 hover:text-cream active:scale-[0.98]">
                       <ArrowLeft /> Back
                     </button>
                     <PrimaryBtn id="reg-submit" type="submit" disabled={loading} className="flex-1">
@@ -466,10 +457,9 @@ function PrimaryBtn({ children, className = "", ...props }: React.ButtonHTMLAttr
     <button
       {...props}
       className={[
-        "group relative flex items-center justify-center gap-2 overflow-hidden rounded-xl py-3.5 text-sm font-bold text-ink transition-all duration-300 active:scale-[0.98] disabled:opacity-60 hover:shadow-[0_0_32px_rgba(16,185,129,0.4)]",
+        "group relative flex items-center justify-center gap-2 overflow-hidden rounded-xl bg-orange py-3.5 text-sm font-bold text-ink transition-all duration-300 hover-accent-lift active:scale-[0.98] disabled:opacity-60",
         className,
       ].join(" ")}
-      style={{ background: "linear-gradient(135deg, #10b981 0%, #059669 100%)" }}
     >
       <span className="pointer-events-none absolute inset-0 translate-x-[-100%] bg-white/10 skew-x-[-20deg] transition-transform duration-500 group-hover:translate-x-[200%]" aria-hidden />
       {children}
