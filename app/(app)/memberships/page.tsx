@@ -1,12 +1,15 @@
 "use client";
-import { useState, useMemo } from "react";
 
-const MEMBERSHIPS = [
-  { id: "MEM-001", customer: "Rohan Mehta", plan: "Gold Annual", status: "Active", expires: "2027-09-20", usage: "45 / 100 hrs" },
-  { id: "MEM-002", customer: "Ananya Kulkarni", plan: "Silver Monthly", status: "Expiring soon", expires: "2026-09-30", usage: "8 / 10 hrs" },
-  { id: "MEM-003", customer: "Vikram Singhania", plan: "Weekend Pass", status: "Expired", expires: "2026-08-01", usage: "10 / 10 hrs" },
-  { id: "MEM-004", customer: "Priya Sharma", plan: "Gold Annual", status: "Active", expires: "2027-01-15", usage: "12 / 100 hrs" },
-];
+import { useEffect, useMemo, useState } from "react";
+import { useVenue } from "@/components/operate/VenueContext";
+import { customerNameOptions, getCustomersData } from "@/components/customers/mockData";
+import ManageMembershipDrawer from "@/components/memberships/ManageMembershipDrawer";
+import SellMembershipDrawer from "@/components/memberships/SellMembershipDrawer";
+import {
+  getMembershipsData,
+  nextMembershipId,
+  type Membership,
+} from "@/components/memberships/mockData";
 
 const STATUS_STYLES: Record<string, string> = {
   Active: "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30",
@@ -15,36 +18,96 @@ const STATUS_STYLES: Record<string, string> = {
 };
 
 export default function MembershipsPage() {
+  const { selectedVenueId } = useVenue();
+  const [memberships, setMemberships] = useState<Membership[]>(() => getMembershipsData());
+  const [customers] = useState(() => customerNameOptions(getCustomersData()));
   const [search, setSearch] = useState("");
+  const [sellOpen, setSellOpen] = useState(false);
+  const [manageId, setManageId] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
 
-  const filtered = useMemo(() => MEMBERSHIPS.filter(m => 
-    m.customer.toLowerCase().includes(search.toLowerCase()) || m.plan.toLowerCase().includes(search.toLowerCase())
-  ), [search]);
+  useEffect(() => {
+    setMemberships(getMembershipsData());
+    setSearch("");
+    setSellOpen(false);
+    setManageId(null);
+    setToast(null);
+  }, [selectedVenueId]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = window.setTimeout(() => setToast(null), 2800);
+    return () => window.clearTimeout(t);
+  }, [toast]);
+
+  const filtered = useMemo(
+    () =>
+      memberships.filter(
+        (m) =>
+          m.customer.toLowerCase().includes(search.toLowerCase()) ||
+          m.plan.toLowerCase().includes(search.toLowerCase()),
+      ),
+    [memberships, search],
+  );
+
+  const selected = manageId ? memberships.find((m) => m.id === manageId) ?? null : null;
 
   return (
     <div className="flex flex-col gap-7">
       <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h1 className="text-[32px] font-extrabold tracking-tight text-cream" style={{ fontFamily: "var(--font-syne)" }}>Memberships</h1>
-          <p className="mt-1 text-sm text-cream-dim">Passbooks, usage limits, renewals and retention.</p>
+          <h1
+            className="text-[32px] font-extrabold tracking-tight text-cream"
+            style={{ fontFamily: "var(--font-syne)" }}
+          >
+            Memberships
+          </h1>
+          <p className="mt-1 text-sm text-cream-dim">
+            Passbooks, usage limits, renewals and retention.
+          </p>
         </div>
-        <button onClick={() => window.alert('Opening Sell Membership form...')} className="mt-4 sm:mt-0 rounded-[3px] bg-orange px-5 py-2.5 text-sm font-bold text-ink hover-accent-lift self-start">
+        <button
+          type="button"
+          onClick={() => setSellOpen(true)}
+          className="mt-4 sm:mt-0 rounded-[3px] bg-orange px-5 py-2.5 text-sm font-bold text-ink hover-accent-lift self-start"
+        >
           + Sell Membership
         </button>
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <div className="rounded-lg border border-border bg-dark p-5">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-cream-dim">Active Members</p>
-          <p className="mt-2 text-2xl font-extrabold text-cream" style={{ fontFamily: "var(--font-syne)" }}>425</p>
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-cream-dim">
+            Active Members
+          </p>
+          <p
+            className="mt-2 text-2xl font-extrabold text-cream"
+            style={{ fontFamily: "var(--font-syne)" }}
+          >
+            425
+          </p>
         </div>
         <div className="rounded-lg border border-border bg-dark p-5">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-cream-dim">Expiring Next 30 Days</p>
-          <p className="mt-2 text-2xl font-extrabold text-amber-400" style={{ fontFamily: "var(--font-syne)" }}>42</p>
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-cream-dim">
+            Expiring Next 30 Days
+          </p>
+          <p
+            className="mt-2 text-2xl font-extrabold text-amber-400"
+            style={{ fontFamily: "var(--font-syne)" }}
+          >
+            42
+          </p>
         </div>
         <div className="rounded-lg border border-border bg-dark p-5">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-cream-dim">Monthly Recurring Rev</p>
-          <p className="mt-2 text-2xl font-extrabold text-orange" style={{ fontFamily: "var(--font-syne)" }}>₹1,25,000</p>
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-cream-dim">
+            Monthly Recurring Rev
+          </p>
+          <p
+            className="mt-2 text-2xl font-extrabold text-orange"
+            style={{ fontFamily: "var(--font-syne)" }}
+          >
+            ₹1,25,000
+          </p>
         </div>
       </div>
 
@@ -52,9 +115,16 @@ export default function MembershipsPage() {
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
           <p className="text-sm font-bold text-cream">Issued Passbooks</p>
           <div className="relative">
-            <input type="text" placeholder="Search members…" value={search} onChange={e => setSearch(e.target.value)}
-              className="w-52 rounded-lg border border-border bg-dark2 px-3 py-2 pl-8 text-xs text-cream placeholder:text-cream-dim outline-none focus:border-orange/50" />
-            <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-cream-dim text-xs">🔍</span>
+            <input
+              type="text"
+              placeholder="Search members…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-52 rounded-lg border border-border bg-dark2 px-3 py-2 pl-8 text-xs text-cream placeholder:text-cream-dim outline-none focus:border-orange/50"
+            />
+            <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-cream-dim text-xs">
+              🔍
+            </span>
           </div>
         </div>
 
@@ -62,13 +132,18 @@ export default function MembershipsPage() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border">
-                {["ID", "MEMBER", "PLAN", "USAGE", "EXPIRES", "STATUS", ""].map(h => (
-                  <th key={h} className="px-5 py-3 text-left text-[10px] font-bold uppercase tracking-wider text-cream-dim">{h}</th>
+                {["ID", "MEMBER", "PLAN", "USAGE", "EXPIRES", "STATUS", ""].map((h) => (
+                  <th
+                    key={h}
+                    className="px-5 py-3 text-left text-[10px] font-bold uppercase tracking-wider text-cream-dim"
+                  >
+                    {h}
+                  </th>
                 ))}
               </tr>
             </thead>
             <tbody>
-              {filtered.map(m => (
+              {filtered.map((m) => (
                 <tr key={m.id} className="border-b border-border transition-colors hover:bg-dark2">
                   <td className="px-5 py-4 font-mono text-xs text-orange">{m.id}</td>
                   <td className="px-5 py-4 font-bold text-cream">{m.customer}</td>
@@ -76,10 +151,18 @@ export default function MembershipsPage() {
                   <td className="px-5 py-4 text-cream-dim">{m.usage}</td>
                   <td className="px-5 py-4 font-mono text-xs text-cream-dim">{m.expires}</td>
                   <td className="px-5 py-4">
-                    <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold ${STATUS_STYLES[m.status]}`}>{m.status}</span>
+                    <span
+                      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold ${STATUS_STYLES[m.status]}`}
+                    >
+                      {m.status}
+                    </span>
                   </td>
                   <td className="px-5 py-4">
-                    <button onClick={() => window.alert(`Managing membership ${m.id}...`)} className="rounded border border-border bg-dark2 px-3 py-1.5 text-[11px] font-semibold text-cream-dim transition-all hover:border-orange/40 hover:text-cream">
+                    <button
+                      type="button"
+                      onClick={() => setManageId(m.id)}
+                      className="rounded border border-border bg-dark2 px-3 py-1.5 text-[11px] font-semibold text-cream-dim transition-all hover:border-orange/40 hover:text-cream"
+                    >
                       Manage
                     </button>
                   </td>
@@ -89,6 +172,37 @@ export default function MembershipsPage() {
           </table>
         </div>
       </div>
+
+      <SellMembershipDrawer
+        open={sellOpen}
+        customers={customers}
+        onClose={() => setSellOpen(false)}
+        onCreate={(draft) => {
+          const created: Membership = { ...draft, id: nextMembershipId(memberships) };
+          setMemberships((prev) => [created, ...prev]);
+          setSellOpen(false);
+          setToast(`${created.id} issued to ${created.customer}`);
+        }}
+      />
+
+      <ManageMembershipDrawer
+        membership={selected}
+        onClose={() => setManageId(null)}
+        onSave={(id, patch) => {
+          setMemberships((prev) => prev.map((m) => (m.id === id ? { ...m, ...patch } : m)));
+          setManageId(null);
+          setToast(`${id} updated`);
+        }}
+      />
+
+      {toast ? (
+        <div
+          role="status"
+          className="fixed bottom-6 left-1/2 z-[100] max-w-md -translate-x-1/2 rounded-lg border border-border bg-dark2 px-4 py-3 text-sm font-medium text-cream shadow-lg"
+        >
+          {toast}
+        </div>
+      ) : null}
     </div>
   );
 }
