@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { NAV_GROUPS } from "@/components/navigation/nav";
+import { useQuickBooking } from "@/components/bookings/QuickBookingContext";
 import { useVenue, type VenueId } from "@/components/operate/VenueContext";
 import OperateSelect from "@/components/shell/OperateSelect";
 import ThemeToggle from "@/components/shell/ThemeToggle";
@@ -23,6 +24,7 @@ type AppSidebarProps = {
 export default function AppSidebar({ collapsed, onToggleCollapsed }: AppSidebarProps) {
   const pathname = usePathname();
   const { venues, selectedVenueId, setSelectedVenueId } = useVenue();
+  const { openQuickBooking } = useQuickBooking();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   useEffect(() => {
@@ -39,7 +41,8 @@ export default function AppSidebar({ collapsed, onToggleCollapsed }: AppSidebarP
   }, [mobileOpen]);
 
   function onQuickBooking() {
-    window.alert("Quick booking — coming soon (shell placeholder).");
+    setMobileOpen(false);
+    openQuickBooking();
   }
 
   const selectedVenue = venues.find((v) => v.id === selectedVenueId) ?? venues[0];

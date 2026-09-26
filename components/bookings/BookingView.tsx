@@ -2,46 +2,35 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useVenue } from "@/components/operate/VenueContext";
+import { useQuickBooking } from "./QuickBookingContext";
 import BookingHeader from "./BookingHeader";
 import BookingMetrics from "./BookingMetrics";
 import BookingFilters from "./BookingFilters";
 import BookingTable from "./BookingTable";
 import BookingDetailDrawer from "./BookingDetailDrawer";
-import NewBookingDrawer from "./NewBookingDrawer";
 import {
   EMPTY_BOOKING_FILTERS,
   computeTodayMetrics,
   filterBookings,
-  findScheduleConflict,
   formatDateKey,
-  getBookingsData,
-  nextBookingId,
   type Booking,
   type BookingFiltersState,
 } from "./mockData";
 
 export default function BookingView() {
   const { selectedVenueId, selectedVenue } = useVenue();
+  const { bookings, setBookings, facilities, openQuickBooking } = useQuickBooking();
   const todayKey = useMemo(() => formatDateKey(new Date()), []);
 
-  const seed = useMemo(
-    () => getBookingsData(selectedVenueId, new Date()),
-    [selectedVenueId],
-  );
-
-  const [bookings, setBookings] = useState<Booking[]>([]);
   const [filters, setFilters] = useState<BookingFiltersState>(EMPTY_BOOKING_FILTERS);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [newOpen, setNewOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
   useEffect(() => {
-    setBookings(seed.bookings.map((b) => ({ ...b, customer: { ...b.customer } })));
     setFilters(EMPTY_BOOKING_FILTERS);
     setSelectedId(null);
-    setNewOpen(false);
     setToast(null);
-  }, [seed]);
+  }, [selectedVenueId]);
 
   useEffect(() => {
     if (!toast) return;
@@ -49,7 +38,6 @@ export default function BookingView() {
     return () => window.clearTimeout(t);
   }, [toast]);
 
-  const facilities = seed.facilities;
   const activities = useMemo(
     () => Array.from(new Set(facilities.map((f) => f.sport))).sort(),
     [facilities],
@@ -124,32 +112,6 @@ export default function BookingView() {
     }
   }
 
-  function onCreate(draft: Omit<Booking, "id" | "createdAt">) {
-    const conflict = findScheduleConflict(
-      bookings,
-      draft.facilityId,
-      draft.date,
-      draft.startTime,
-      draft.endTime,
-    );
-    if (!conflict.available) {
-      showToast(
-        `Conflict — Facility already booked from ${conflict.conflictStart}–${conflict.conflictEnd}`,
-      );
-      return;
-    }
-    const id = nextBookingId(bookings);
-    const created: Booking = {
-      ...draft,
-      id,
-      createdAt: new Date().toISOString(),
-    };
-    setBookings((prev) => [created, ...prev]);
-    setNewOpen(false);
-    setSelectedId(id);
-    showToast(`${id} created`);
-  }
-
   return (
     <div>
       <BookingHeader
@@ -158,7 +120,7 @@ export default function BookingView() {
         onExport={() => comingSoon("Export")}
         onNewBooking={() => {
           setSelectedId(null);
-          setNewOpen(true);
+          openQuickBooking();
         }}
       />
 
@@ -175,7 +137,6 @@ export default function BookingView() {
         bookings={visible}
         selectedId={selectedId}
         onView={(b) => {
-          setNewOpen(false);
           setSelectedId(b.id);
         }}
         onClearFilters={() => setFilters(EMPTY_BOOKING_FILTERS)}
@@ -186,16 +147,6 @@ export default function BookingView() {
         booking={selected}
         onClose={() => setSelectedId(null)}
         onAction={onDetailAction}
-        onComingSoon={comingSoon}
-      />
-
-      <NewBookingDrawer
-        open={newOpen}
-        venueId={selectedVenueId}
-        facilities={facilities}
-        bookings={bookings}
-        onClose={() => setNewOpen(false)}
-        onCreate={onCreate}
         onComingSoon={comingSoon}
       />
 

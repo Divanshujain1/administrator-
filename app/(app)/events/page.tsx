@@ -1,92 +1,14 @@
 "use client";
-import { useState } from "react";
 
-const EVENTS = [
-  {
-    id: "EV-101",
-    name: "Friday Night Football League",
-    sport: "Football",
-    type: "Open Match Tournament",
-    venue: "Turf A",
-    date: "2026-09-20",
-    time: "7:00 PM",
-    teams: "8 teams · 80 players",
-    capacity: 80,
-    registered: 74,
-    revenue: 28000,
-    status: "Registration open",
-  },
-  {
-    id: "EV-102",
-    name: "Corporate Badminton Challenge",
-    sport: "Badminton",
-    type: "Corporate Day",
-    venue: "Courts 1–3",
-    date: "2026-09-21",
-    time: "9:00 AM",
-    teams: "12 pairs",
-    capacity: 24,
-    registered: 20,
-    revenue: 16800,
-    status: "Confirmed",
-  },
-  {
-    id: "EV-103",
-    name: "Super-Over Weekend Bash",
-    sport: "Box Cricket",
-    type: "Player Tournament",
-    venue: "Cricket Arena",
-    date: "2026-09-28",
-    time: "6:00 PM",
-    teams: "12 teams · 144 players",
-    capacity: 144,
-    registered: 96,
-    revenue: 57600,
-    status: "Registration open",
-  },
-  {
-    id: "EV-104",
-    name: "School Sports Day — St. Xavier's",
-    sport: "Multi-sport",
-    type: "Private Booking",
-    venue: "Full Venue",
-    date: "2026-10-02",
-    time: "8:00 AM",
-    teams: "220 students",
-    capacity: 220,
-    registered: 220,
-    revenue: 44000,
-    status: "Confirmed",
-  },
-  {
-    id: "EV-105",
-    name: "Padel Doubles Open",
-    sport: "Padel",
-    type: "Open Match Tournament",
-    venue: "Padel Court 1",
-    date: "2026-10-12",
-    time: "10:00 AM",
-    teams: "16 pairs",
-    capacity: 32,
-    registered: 8,
-    revenue: 9600,
-    status: "Upcoming",
-  },
-  {
-    id: "EV-103",
-    name: "Monthly Gym Challenge",
-    sport: "Gym",
-    type: "Internal Challenge",
-    venue: "Fitness Centre",
-    date: "2026-09-30",
-    time: "7:00 AM",
-    teams: "Open to members",
-    capacity: 50,
-    registered: 31,
-    revenue: 0,
-    status: "Upcoming",
-  },
-];
+import { useEffect, useMemo, useState } from "react";
+import { useVenue } from "@/components/operate/VenueContext";
+import CreateEventDrawer from "@/components/events/CreateEventDrawer";
+import ManageEventDrawer from "@/components/events/ManageEventDrawer";
+import {
+  getEventsData,
+  nextEventId,
+  type VenueEvent,
+} from "@/components/events/mockData";
 
 const STATUS_STYLES: Record<string, string> = {
   "Registration open": "bg-orange/15 text-orange border border-orange/30",
@@ -105,49 +27,92 @@ const SPORT_ICON: Record<string, string> = {
   Gym: "💪",
 };
 
-const totalRevenue = EVENTS.reduce((s, e) => s + e.revenue, 0);
-const totalRegistered = EVENTS.reduce((s, e) => s + e.registered, 0);
-
-const STATS = [
-  {
-    label: "Events This Month",
-    value: "6",
-    sub: "3 confirmed, 2 open",
-    color: "text-cream",
-  },
-  {
-    label: "Total Registered",
-    value: `${totalRegistered}`,
-    sub: "Players & participants",
-    color: "text-orange",
-  },
-  {
-    label: "Projected Revenue",
-    value: `₹${totalRevenue.toLocaleString("en-IN")}`,
-    sub: "Across all events",
-    color: "text-emerald-400",
-  },
-  {
-    label: "Avg. Fill Rate",
-    value: "81%",
-    sub: "Across open events",
-    color: "text-amber-400",
-  },
-];
+function formatEventTime(time: string) {
+  if (/^\d{2}:\d{2}$/.test(time)) {
+    const [h, m] = time.split(":").map(Number);
+    const d = new Date();
+    d.setHours(h, m, 0, 0);
+    return d.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
+  }
+  return time;
+}
 
 export default function EventsPage() {
+  const { selectedVenueId } = useVenue();
+  const [events, setEvents] = useState<VenueEvent[]>(() => getEventsData());
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("All");
-  const filtered = EVENTS.filter(
-    (e) =>
-      (filter === "All" || e.status === filter || e.type === filter) &&
-      (e.name.toLowerCase().includes(search.toLowerCase()) ||
-        e.sport.toLowerCase().includes(search.toLowerCase())),
+  const [createOpen, setCreateOpen] = useState(false);
+  const [manageId, setManageId] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    setEvents(getEventsData());
+    setSearch("");
+    setFilter("All");
+    setCreateOpen(false);
+    setManageId(null);
+    setToast(null);
+  }, [selectedVenueId]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = window.setTimeout(() => setToast(null), 2800);
+    return () => window.clearTimeout(t);
+  }, [toast]);
+
+  const filtered = useMemo(
+    () =>
+      events.filter(
+        (e) =>
+          (filter === "All" || e.status === filter || e.type === filter) &&
+          (e.name.toLowerCase().includes(search.toLowerCase()) ||
+            e.sport.toLowerCase().includes(search.toLowerCase())),
+      ),
+    [events, filter, search],
   );
+
+  const manageEvent = manageId ? events.find((e) => e.id === manageId) ?? null : null;
+  const totalRevenue = events.reduce((s, e) => s + e.revenue, 0);
+  const totalRegistered = events.reduce((s, e) => s + e.registered, 0);
+  const confirmed = events.filter((e) => e.status === "Confirmed").length;
+  const openReg = events.filter((e) => e.status === "Registration open").length;
+  const fillRates = events.filter((e) => e.capacity > 0);
+  const avgFill = fillRates.length
+    ? Math.round(
+        fillRates.reduce((s, e) => s + e.registered / e.capacity, 0) / fillRates.length * 100,
+      )
+    : 0;
+
+  const stats = [
+    {
+      label: "Events This Month",
+      value: String(events.length),
+      sub: `${confirmed} confirmed, ${openReg} open`,
+      color: "text-cream",
+    },
+    {
+      label: "Total Registered",
+      value: `${totalRegistered}`,
+      sub: "Players & participants",
+      color: "text-orange",
+    },
+    {
+      label: "Projected Revenue",
+      value: `₹${totalRevenue.toLocaleString("en-IN")}`,
+      sub: "Across all events",
+      color: "text-emerald-400",
+    },
+    {
+      label: "Avg. Fill Rate",
+      value: `${avgFill}%`,
+      sub: "Across open events",
+      color: "text-amber-400",
+    },
+  ];
 
   return (
     <div className="flex flex-col gap-7">
-      {/* Header */}
       <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h1
@@ -160,18 +125,18 @@ export default function EventsPage() {
             Tournaments, corporate days, open events and player registrations.
           </p>
         </div>
-        <button className="mt-4 sm:mt-0 self-start rounded-[3px] bg-orange px-5 py-2.5 text-sm font-bold text-ink hover-accent-lift">
+        <button
+          type="button"
+          onClick={() => setCreateOpen(true)}
+          className="mt-4 sm:mt-0 self-start rounded-[3px] bg-orange px-5 py-2.5 text-sm font-bold text-ink hover-accent-lift"
+        >
           + Create Event
         </button>
       </div>
 
-      {/* KPI Cards */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {STATS.map((s) => (
-          <div
-            key={s.label}
-            className="rounded-lg border border-border bg-dark p-5"
-          >
+        {stats.map((s) => (
+          <div key={s.label} className="rounded-lg border border-border bg-dark p-5">
             <p className="text-[11px] font-semibold uppercase tracking-wider text-cream-dim">
               {s.label}
             </p>
@@ -186,7 +151,6 @@ export default function EventsPage() {
         ))}
       </div>
 
-      {/* Event Cards Grid */}
       <div>
         <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
           <p className="text-sm font-bold text-cream">All Events</p>
@@ -204,35 +168,31 @@ export default function EventsPage() {
               </span>
             </div>
             <div className="flex items-center gap-1 rounded-lg border border-border bg-dark p-1">
-              {["All", "Confirmed", "Registration open", "Upcoming"].map(
-                (f) => (
-                  <button
-                    key={f}
-                    onClick={() => setFilter(f)}
-                    className={`rounded px-3 py-1.5 text-[11px] font-bold transition-all whitespace-nowrap ${filter === f ? "bg-orange text-ink" : "text-cream-dim hover:text-cream"}`}
-                  >
-                    {f}
-                  </button>
-                ),
-              )}
+              {["All", "Confirmed", "Registration open", "Upcoming"].map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  onClick={() => setFilter(f)}
+                  className={`rounded px-3 py-1.5 text-[11px] font-bold transition-all whitespace-nowrap ${filter === f ? "bg-orange text-ink" : "text-cream-dim hover:text-cream"}`}
+                >
+                  {f}
+                </button>
+              ))}
             </div>
           </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {filtered.map((e, i) => {
+          {filtered.map((e) => {
             const fillPct = Math.round((e.registered / e.capacity) * 100);
             return (
-              <div
-                key={i}
-                className="group rounded-lg border border-border bg-dark p-5 transition-all hover:border-orange/30 hover:bg-dark2"
+              <article
+                key={e.id}
+                className="flex flex-col rounded-lg border border-border bg-dark p-5"
               >
-                {/* Card top */}
                 <div className="flex items-start justify-between mb-3">
                   <div className="flex items-center gap-2">
-                    <span className="text-2xl">
-                      {SPORT_ICON[e.sport] ?? "🏟️"}
-                    </span>
+                    <span className="text-2xl">{SPORT_ICON[e.sport] ?? "🏟️"}</span>
                     <span className="text-[10px] font-bold uppercase tracking-wider text-cream-dim">
                       {e.type}
                     </span>
@@ -244,21 +204,16 @@ export default function EventsPage() {
                   </span>
                 </div>
 
-                {/* Event name */}
-                <h3 className="text-sm font-bold text-cream leading-snug group-hover:text-orange transition-colors">
-                  {e.name}
-                </h3>
+                <h3 className="text-sm font-bold text-cream leading-snug">{e.name}</h3>
 
-                {/* Meta */}
                 <div className="mt-3 flex flex-col gap-1 text-xs text-cream-dim">
                   <span>
-                    📅 {e.date} · {e.time}
+                    📅 {e.date} · {formatEventTime(e.time)}
                   </span>
                   <span>📍 {e.venue}</span>
                   <span>👥 {e.teams}</span>
                 </div>
 
-                {/* Fill rate bar */}
                 <div className="mt-4">
                   <div className="flex justify-between text-[10px] text-cream-dim mb-1">
                     <span>Registrations</span>
@@ -276,18 +231,19 @@ export default function EventsPage() {
                   </div>
                 </div>
 
-                {/* Bottom */}
                 <div className="mt-4 flex items-center justify-between border-t border-border pt-3">
                   <span className="text-sm font-bold text-emerald-400">
-                    {e.revenue > 0
-                      ? `₹${e.revenue.toLocaleString("en-IN")}`
-                      : "Free event"}
+                    {e.revenue > 0 ? `₹${e.revenue.toLocaleString("en-IN")}` : "Free event"}
                   </span>
-                  <button className="rounded border border-border bg-dark2 px-3 py-1.5 text-[11px] font-semibold text-cream-dim transition-all hover:border-orange/40 hover:text-cream">
+                  <button
+                    type="button"
+                    onClick={() => setManageId(e.id)}
+                    className="rounded border border-border bg-dark2 px-3 py-1.5 text-[11px] font-semibold text-cream-dim transition-all hover:border-orange/40 hover:text-cream"
+                  >
                     Manage
                   </button>
                 </div>
-              </div>
+              </article>
             );
           })}
         </div>
@@ -298,6 +254,36 @@ export default function EventsPage() {
           </div>
         )}
       </div>
+
+      <CreateEventDrawer
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        onCreate={(draft) => {
+          const created: VenueEvent = { ...draft, id: nextEventId(events) };
+          setEvents((prev) => [created, ...prev]);
+          setCreateOpen(false);
+          setToast(`${created.name} created`);
+        }}
+      />
+
+      <ManageEventDrawer
+        event={manageEvent}
+        onClose={() => setManageId(null)}
+        onSave={(id, patch) => {
+          setEvents((prev) => prev.map((event) => (event.id === id ? { ...event, ...patch } : event)));
+          setManageId(null);
+          setToast(`${id} updated`);
+        }}
+      />
+
+      {toast ? (
+        <div
+          role="status"
+          className="fixed bottom-6 left-1/2 z-[100] max-w-md -translate-x-1/2 rounded-lg border border-border bg-dark2 px-4 py-3 text-sm font-medium text-cream shadow-lg"
+        >
+          {toast}
+        </div>
+      ) : null}
     </div>
   );
 }

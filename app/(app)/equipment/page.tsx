@@ -1,92 +1,14 @@
 "use client";
-import { useState } from "react";
 
-const EQUIPMENT = [
-  {
-    id: "EQ-01",
-    name: "Badminton Racquet",
-    category: "Racquet",
-    inventory: 12,
-    available: 7,
-    issued: 5,
-    rental: 100,
-    deposit: 500,
-    condition: "Good",
-    lastService: "2026-09-01",
-  },
-  {
-    id: "EQ-02",
-    name: "Football Bib Set",
-    category: "Team kit",
-    inventory: 8,
-    available: 5,
-    issued: 3,
-    rental: 150,
-    deposit: 300,
-    condition: "Good",
-    lastService: "2026-08-20",
-  },
-  {
-    id: "EQ-03",
-    name: "Cricket Bat",
-    category: "Bat",
-    inventory: 6,
-    available: 2,
-    issued: 4,
-    rental: 180,
-    deposit: 800,
-    condition: "Inspection due",
-    lastService: "2026-07-15",
-  },
-  {
-    id: "EQ-04",
-    name: "Goalkeeper Gloves",
-    category: "Gloves",
-    inventory: 4,
-    available: 4,
-    issued: 0,
-    rental: 80,
-    deposit: 400,
-    condition: "Good",
-    lastService: "2026-09-10",
-  },
-  {
-    id: "EQ-05",
-    name: "Padel Racquet",
-    category: "Racquet",
-    inventory: 6,
-    available: 3,
-    issued: 3,
-    rental: 200,
-    deposit: 1000,
-    condition: "Good",
-    lastService: "2026-09-05",
-  },
-  {
-    id: "EQ-06",
-    name: "Swimming Kickboard",
-    category: "Float",
-    inventory: 20,
-    available: 18,
-    issued: 2,
-    rental: 50,
-    deposit: 200,
-    condition: "Good",
-    lastService: "2026-09-12",
-  },
-  {
-    id: "EQ-07",
-    name: "Basketball",
-    category: "Ball",
-    inventory: 5,
-    available: 2,
-    issued: 3,
-    rental: 60,
-    deposit: 300,
-    condition: "Damaged",
-    lastService: "2026-06-10",
-  },
-];
+import { useEffect, useMemo, useState } from "react";
+import { useVenue } from "@/components/operate/VenueContext";
+import AddEquipmentDrawer from "@/components/equipment/AddEquipmentDrawer";
+import IssueEquipmentDrawer from "@/components/equipment/IssueEquipmentDrawer";
+import {
+  getEquipmentData,
+  nextEquipmentId,
+  type EquipmentItem,
+} from "@/components/equipment/mockData";
 
 const CONDITION_STYLES: Record<string, string> = {
   Good: "text-emerald-400",
@@ -94,44 +16,72 @@ const CONDITION_STYLES: Record<string, string> = {
   Damaged: "text-red-400",
 };
 
-const STATS = [
-  {
-    label: "Total Assets",
-    value: "61 units",
-    sub: "Across 7 categories",
-    color: "text-cream",
-  },
-  {
-    label: "Currently Issued",
-    value: "20 items",
-    sub: "Out with players",
-    color: "text-orange",
-  },
-  {
-    label: "Needs Inspection",
-    value: "2 items",
-    sub: "Cricket Bat, Basketball",
-    color: "text-amber-400",
-  },
-  {
-    label: "Rental Revenue",
-    value: "₹3,840",
-    sub: "Today (est.)",
-    color: "text-emerald-400",
-  },
-];
-
 export default function EquipmentPage() {
+  const { selectedVenueId, selectedVenue } = useVenue();
+  const [items, setItems] = useState<EquipmentItem[]>(() => getEquipmentData());
   const [search, setSearch] = useState("");
-  const filtered = EQUIPMENT.filter(
-    (e) =>
-      e.name.toLowerCase().includes(search.toLowerCase()) ||
-      e.category.toLowerCase().includes(search.toLowerCase()),
+  const [addOpen, setAddOpen] = useState(false);
+  const [issueId, setIssueId] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    setItems(getEquipmentData());
+    setSearch("");
+    setAddOpen(false);
+    setIssueId(null);
+    setToast(null);
+  }, [selectedVenueId]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = window.setTimeout(() => setToast(null), 2800);
+    return () => window.clearTimeout(t);
+  }, [toast]);
+
+  const filtered = useMemo(
+    () =>
+      items.filter(
+        (e) =>
+          e.name.toLowerCase().includes(search.toLowerCase()) ||
+          e.category.toLowerCase().includes(search.toLowerCase()),
+      ),
+    [items, search],
   );
+
+  const issueItem = issueId ? items.find((e) => e.id === issueId) ?? null : null;
+  const totalUnits = items.reduce((sum, e) => sum + e.inventory, 0);
+  const totalIssued = items.reduce((sum, e) => sum + e.issued, 0);
+  const needsInspection = items.filter((e) => e.condition !== "Good");
+
+  const stats = [
+    {
+      label: "Total Assets",
+      value: `${totalUnits} units`,
+      sub: `${items.length} types at ${selectedVenue.name}`,
+      color: "text-cream",
+    },
+    {
+      label: "Currently Issued",
+      value: `${totalIssued} items`,
+      sub: "Out with players",
+      color: "text-orange",
+    },
+    {
+      label: "Needs Inspection",
+      value: `${needsInspection.length} items`,
+      sub: needsInspection.map((e) => e.name).join(", ") || "None",
+      color: "text-amber-400",
+    },
+    {
+      label: "Rental Revenue",
+      value: "₹3,840",
+      sub: "Today (est.)",
+      color: "text-emerald-400",
+    },
+  ];
 
   return (
     <div className="flex flex-col gap-7">
-      {/* Header */}
       <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h1
@@ -144,18 +94,18 @@ export default function EquipmentPage() {
             Reserve, issue, return and reconcile venue equipment.
           </p>
         </div>
-        <button className="mt-4 sm:mt-0 self-start rounded-[3px] bg-orange px-5 py-2.5 text-sm font-bold text-ink hover-accent-lift">
+        <button
+          type="button"
+          onClick={() => setAddOpen(true)}
+          className="mt-4 sm:mt-0 self-start rounded-[3px] bg-orange px-5 py-2.5 text-sm font-bold text-ink hover-accent-lift"
+        >
           + Add Equipment
         </button>
       </div>
 
-      {/* KPI Cards */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {STATS.map((s) => (
-          <div
-            key={s.label}
-            className="rounded-lg border border-border bg-dark p-5"
-          >
+        {stats.map((s) => (
+          <div key={s.label} className="rounded-lg border border-border bg-dark p-5">
             <p className="text-[11px] font-semibold uppercase tracking-wider text-cream-dim">
               {s.label}
             </p>
@@ -170,7 +120,6 @@ export default function EquipmentPage() {
         ))}
       </div>
 
-      {/* Table */}
       <div className="rounded-lg border border-border bg-dark overflow-hidden">
         <div className="flex items-center justify-between border-b border-border px-5 py-4">
           <p className="text-sm font-bold text-cream">Asset Inventory</p>
@@ -229,9 +178,7 @@ export default function EquipmentPage() {
                         {e.category}
                       </span>
                     </td>
-                    <td className="px-5 py-4 font-semibold text-cream">
-                      {e.inventory}
-                    </td>
+                    <td className="px-5 py-4 font-semibold text-cream">{e.inventory}</td>
                     <td className="px-5 py-4">
                       <div className="flex items-center gap-2">
                         <span
@@ -247,21 +194,20 @@ export default function EquipmentPage() {
                         </div>
                       </div>
                     </td>
-                    <td className="px-5 py-4 text-orange font-semibold">
-                      {e.issued}
-                    </td>
+                    <td className="px-5 py-4 text-orange font-semibold">{e.issued}</td>
                     <td className="px-5 py-4 text-cream-dim">₹{e.rental}/hr</td>
                     <td className="px-5 py-4 text-cream-dim">₹{e.deposit}</td>
-                    <td
-                      className={`px-5 py-4 font-semibold ${CONDITION_STYLES[e.condition]}`}
-                    >
+                    <td className={`px-5 py-4 font-semibold ${CONDITION_STYLES[e.condition]}`}>
                       {e.condition}
                     </td>
-                    <td className="px-5 py-4 text-cream-dim text-xs">
-                      {e.lastService}
-                    </td>
+                    <td className="px-5 py-4 text-cream-dim text-xs">{e.lastService}</td>
                     <td className="px-5 py-4">
-                      <button className="rounded bg-orange px-3 py-1.5 text-[11px] font-bold text-ink hover-accent-lift">
+                      <button
+                        type="button"
+                        disabled={e.available < 1}
+                        onClick={() => setIssueId(e.id)}
+                        className="rounded bg-orange px-3 py-1.5 text-[11px] font-bold text-ink hover-accent-lift disabled:cursor-not-allowed disabled:opacity-40"
+                      >
                         Issue
                       </button>
                     </td>
@@ -274,13 +220,53 @@ export default function EquipmentPage() {
 
         <div className="border-t border-border px-5 py-3 flex justify-between items-center">
           <p className="text-xs text-cream-dim">
-            Showing {filtered.length} of {EQUIPMENT.length} assets
+            Showing {filtered.length} of {items.length} assets
           </p>
           <p className="text-xs text-cream-dim">
             Total issued: {filtered.reduce((s, e) => s + e.issued, 0)} items
           </p>
         </div>
       </div>
+
+      <AddEquipmentDrawer
+        open={addOpen}
+        onClose={() => setAddOpen(false)}
+        onCreate={(draft) => {
+          const created: EquipmentItem = { ...draft, id: nextEquipmentId(items) };
+          setItems((prev) => [created, ...prev]);
+          setAddOpen(false);
+          setToast(`${created.name} added`);
+        }}
+      />
+
+      <IssueEquipmentDrawer
+        item={issueItem}
+        onClose={() => setIssueId(null)}
+        onIssue={(id, quantity, issuedTo) => {
+          setItems((prev) =>
+            prev.map((item) =>
+              item.id === id
+                ? {
+                    ...item,
+                    available: item.available - quantity,
+                    issued: item.issued + quantity,
+                  }
+                : item,
+            ),
+          );
+          setIssueId(null);
+          setToast(`Issued ${quantity} to ${issuedTo}`);
+        }}
+      />
+
+      {toast ? (
+        <div
+          role="status"
+          className="fixed bottom-6 left-1/2 z-[100] max-w-md -translate-x-1/2 rounded-lg border border-border bg-dark2 px-4 py-3 text-sm font-medium text-cream shadow-lg"
+        >
+          {toast}
+        </div>
+      ) : null}
     </div>
   );
 }
