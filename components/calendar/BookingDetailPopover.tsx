@@ -4,14 +4,12 @@ import { useEffect } from "react";
 import { useBodyScrollLock } from "@/components/shell/useBodyScrollLock";
 import type { CalendarFacility, CalendarItem } from "./mockData";
 
-const DEFERRED_ACTIONS = [
-  "Open details",
+const BOOKING_ACTIONS = [
   "Edit",
   "Move",
   "Duplicate",
   "Collect / record payment",
   "Check in",
-  "Convert to open match",
   "Cancel",
   "Reschedule",
   "Add note",
@@ -131,7 +129,7 @@ export default function BookingDetailPopover({
               Actions
             </p>
             <div className="flex flex-wrap gap-2">
-              {DEFERRED_ACTIONS.map((label) => (
+              {BOOKING_ACTIONS.map((label) => (
                 <button
                   key={label}
                   type="button"

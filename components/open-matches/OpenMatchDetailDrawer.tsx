@@ -19,20 +19,32 @@ import {
 
 type OpenMatchDetailDrawerProps = {
   match: OpenMatch | null;
+  customers: { id: string; name: string }[];
   onClose: () => void;
   onAddPlayer: (player: Omit<MatchPlayer, "id">) => void;
   onRequestCancel: () => void;
   onEndMatch: () => void;
-  onComingSoon: (label: string) => void;
+  onCloseMatch: () => void;
+  onViewPlayers: () => void;
+  onViewSummary: () => void;
+  onViewDetails: () => void;
+  onCheckPlayers: () => void;
+  onCreateCustomer: () => void;
 };
 
 export default function OpenMatchDetailDrawer({
   match,
+  customers,
   onClose,
   onAddPlayer,
   onRequestCancel,
   onEndMatch,
-  onComingSoon,
+  onCloseMatch,
+  onViewPlayers,
+  onViewSummary,
+  onViewDetails,
+  onCheckPlayers,
+  onCreateCustomer,
 }: OpenMatchDetailDrawerProps) {
   const [addOpen, setAddOpen] = useState(false);
   useBodyScrollLock(Boolean(match));
@@ -63,11 +75,7 @@ export default function OpenMatchDetailDrawer({
   function actions() {
     if (current.status === "Cancelled") {
       return (
-        <button
-          type="button"
-          onClick={() => onComingSoon("View Details")}
-          className={actionBtn}
-        >
+        <button type="button" onClick={onViewDetails} className={actionBtn}>
           View Details
         </button>
       );
@@ -75,10 +83,10 @@ export default function OpenMatchDetailDrawer({
     if (current.status === "Completed") {
       return (
         <>
-          <button type="button" onClick={() => onComingSoon("View Players")} className={actionBtn}>
+          <button type="button" onClick={onViewPlayers} className={actionBtn}>
             View Players
           </button>
-          <button type="button" onClick={() => onComingSoon("View Summary")} className={actionBtn}>
+          <button type="button" onClick={onViewSummary} className={actionBtn}>
             View Summary
           </button>
         </>
@@ -87,7 +95,7 @@ export default function OpenMatchDetailDrawer({
     if (current.status === "Live" || status === "Live") {
       return (
         <>
-          <button type="button" onClick={() => onComingSoon("Check Players")} className={actionBtn}>
+          <button type="button" onClick={onCheckPlayers} className={actionBtn}>
             Check Players
           </button>
           <button type="button" onClick={onEndMatch} className={actionBtn}>
@@ -99,10 +107,10 @@ export default function OpenMatchDetailDrawer({
     if (status === "Full") {
       return (
         <>
-          <button type="button" onClick={() => onComingSoon("View Players")} className={actionBtn}>
+          <button type="button" onClick={onViewPlayers} className={actionBtn}>
             View Players
           </button>
-          <button type="button" onClick={() => onComingSoon("Close Match")} className={actionBtn}>
+          <button type="button" onClick={onCloseMatch} className={actionBtn}>
             Close Match
           </button>
           <button type="button" onClick={onRequestCancel} className={actionBtn}>
@@ -117,10 +125,7 @@ export default function OpenMatchDetailDrawer({
           <button
             type="button"
             onClick={() => {
-              if (remaining <= 0) {
-                onComingSoon("Match is full");
-                return;
-              }
+              if (remaining <= 0) return;
               setAddOpen(true);
             }}
             className={actionBtn}
@@ -128,7 +133,7 @@ export default function OpenMatchDetailDrawer({
             Add Player
           </button>
         ) : null}
-        <button type="button" onClick={() => onComingSoon("Close Match")} className={actionBtn}>
+        <button type="button" onClick={onCloseMatch} className={actionBtn}>
           Close Match
         </button>
         <button type="button" onClick={onRequestCancel} className={actionBtn}>
@@ -287,18 +292,18 @@ export default function OpenMatchDetailDrawer({
 
       <AddPlayerDrawer
         open={addOpen}
+        customers={customers}
         existingNames={current.players.map((p) => p.name)}
         onClose={() => setAddOpen(false)}
         onAdd={(p) => {
           if (remainingSpots(current) <= 0) {
-            onComingSoon("Match is full");
             setAddOpen(false);
             return;
           }
           onAddPlayer(p);
           setAddOpen(false);
         }}
-        onComingSoon={onComingSoon}
+        onCreateCustomer={onCreateCustomer}
       />
     </>
   );

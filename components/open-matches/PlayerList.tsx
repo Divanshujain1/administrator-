@@ -34,16 +34,23 @@ export default function PlayerList({ players }: { players: MatchPlayer[] }) {
               })}
             </p>
           </div>
-          <span
-            className={[
-              "rounded border px-2 py-0.5 text-[10px] font-semibold",
-              p.paymentStatus === "Paid"
-                ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
-                : "border-amber-500/40 bg-amber-500/15 text-amber-200",
-            ].join(" ")}
-          >
-            {p.paymentStatus}
-          </span>
+          <div className="flex flex-col items-end gap-1">
+            {p.checkedIn ? (
+              <span className="rounded border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+                Checked in
+              </span>
+            ) : null}
+            <span
+              className={[
+                "rounded border px-2 py-0.5 text-[10px] font-semibold",
+                p.paymentStatus === "Paid"
+                  ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
+                  : "border-amber-500/40 bg-amber-500/15 text-amber-200",
+              ].join(" ")}
+            >
+              {p.paymentStatus}
+            </span>
+          </div>
         </li>
       ))}
     </ul>

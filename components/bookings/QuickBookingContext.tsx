@@ -12,19 +12,54 @@ import {
   type SetStateAction,
 } from "react";
 import { useVenue } from "@/components/operate/VenueContext";
+import AddCustomerDrawer from "@/components/customers/AddCustomerDrawer";
+import {
+  getCustomersData,
+  nextCustomerId,
+  type Customer,
+} from "@/components/customers/mockData";
 import NewBookingDrawer from "./NewBookingDrawer";
 import {
+  MOCK_CUSTOMERS,
   findScheduleConflict,
   getBookingsData,
   nextBookingId,
   type Booking,
+  type BookingCustomer,
   type BookingFacility,
 } from "./mockData";
+
+function seedDirectory(): Customer[] {
+  const fromCrm = getCustomersData();
+  const extras = MOCK_CUSTOMERS.filter(
+    (c) => !fromCrm.some((d) => d.name.toLowerCase() === c.name.toLowerCase()),
+  ).map((c, i) => ({
+    id: `CUS-BK-${String(i + 1).padStart(3, "0")}`,
+    name: c.name,
+    phone: c.phone,
+    email: c.email,
+    totalSpend: 0,
+    lastVisit: new Date().toISOString().slice(0, 10),
+    status: "Active" as const,
+  }));
+  return [...fromCrm, ...extras];
+}
+
+export function toBookingCustomers(customers: Customer[]): BookingCustomer[] {
+  return customers.map((c) => ({
+    name: c.name,
+    phone: c.phone,
+    email: c.email,
+  }));
+}
 
 type QuickBookingContextValue = {
   bookings: Booking[];
   setBookings: Dispatch<SetStateAction<Booking[]>>;
   facilities: BookingFacility[];
+  customers: Customer[];
+  addCustomer: (draft: Omit<Customer, "id">) => Customer;
+  findCustomer: (name: string, phone?: string) => Customer | null;
   newOpen: boolean;
   openQuickBooking: () => void;
   closeQuickBooking: () => void;
@@ -40,12 +75,16 @@ export function QuickBookingProvider({ children }: { children: ReactNode }) {
   );
 
   const [bookings, setBookings] = useState<Booking[]>([]);
+  const [customers, setCustomers] = useState<Customer[]>([]);
   const [newOpen, setNewOpen] = useState(false);
+  const [createCustomerOpen, setCreateCustomerOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
   useEffect(() => {
     setBookings(seed.bookings.map((b) => ({ ...b, customer: { ...b.customer } })));
+    setCustomers(seedDirectory());
     setNewOpen(false);
+    setCreateCustomerOpen(false);
     setToast(null);
   }, [seed]);
 
@@ -57,6 +96,29 @@ export function QuickBookingProvider({ children }: { children: ReactNode }) {
 
   const openQuickBooking = useCallback(() => setNewOpen(true), []);
   const closeQuickBooking = useCallback(() => setNewOpen(false), []);
+
+  const addCustomer = useCallback((draft: Omit<Customer, "id">): Customer => {
+    const created: Customer = { ...draft, id: nextCustomerId(customers) };
+    setCustomers((prev) => [created, ...prev]);
+    return created;
+  }, [customers]);
+
+  const findCustomer = useCallback(
+    (name: string, phone?: string) => {
+      const byName = customers.find(
+        (c) => c.name.toLowerCase() === name.trim().toLowerCase(),
+      );
+      if (byName) return byName;
+      if (phone) {
+        return (
+          customers.find((c) => c.phone.replace(/\s/g, "") === phone.replace(/\s/g, "")) ??
+          null
+        );
+      }
+      return null;
+    },
+    [customers],
+  );
 
   function onCreate(draft: Omit<Booking, "id" | "createdAt">) {
     const conflict = findScheduleConflict(
@@ -88,11 +150,23 @@ export function QuickBookingProvider({ children }: { children: ReactNode }) {
       bookings,
       setBookings,
       facilities: seed.facilities,
+      customers,
+      addCustomer,
+      findCustomer,
       newOpen,
       openQuickBooking,
       closeQuickBooking,
     }),
-    [bookings, closeQuickBooking, newOpen, openQuickBooking, seed.facilities],
+    [
+      addCustomer,
+      bookings,
+      closeQuickBooking,
+      customers,
+      findCustomer,
+      newOpen,
+      openQuickBooking,
+      seed.facilities,
+    ],
   );
 
   return (
@@ -103,9 +177,19 @@ export function QuickBookingProvider({ children }: { children: ReactNode }) {
         venueId={selectedVenueId}
         facilities={seed.facilities}
         bookings={bookings}
+        customers={toBookingCustomers(customers)}
         onClose={closeQuickBooking}
         onCreate={onCreate}
-        onComingSoon={(label) => setToast(`${label} — coming soon`)}
+        onCreateCustomer={() => setCreateCustomerOpen(true)}
+      />
+      <AddCustomerDrawer
+        open={createCustomerOpen}
+        onClose={() => setCreateCustomerOpen(false)}
+        onCreate={(draft) => {
+          const created = addCustomer(draft);
+          setCreateCustomerOpen(false);
+          setToast(`${created.name} created`);
+        }}
       />
       {toast ? (
         <div

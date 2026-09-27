@@ -10,7 +10,7 @@ type FacilityTableProps = {
   onView: (f: Facility) => void;
   onEdit: (f: Facility) => void;
   onClearFilters: () => void;
-  onComingSoon: (label: string) => void;
+  onMenuAction: (label: string, facility: Facility) => void;
 };
 
 export default function FacilityTable({
@@ -19,7 +19,7 @@ export default function FacilityTable({
   onView,
   onEdit,
   onClearFilters,
-  onComingSoon,
+  onMenuAction,
 }: FacilityTableProps) {
   const [menuId, setMenuId] = useState<string | null>(null);
 
@@ -110,7 +110,7 @@ export default function FacilityTable({
                         className="block w-full rounded px-2 py-1.5 text-left text-xs text-cream hover:bg-dark2"
                         onClick={() => {
                           setMenuId(null);
-                          onComingSoon(label);
+                          onMenuAction(label, f);
                         }}
                       >
                         {label}

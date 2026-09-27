@@ -587,7 +587,17 @@ export function hasSlotConflict(
 ): boolean {
   return items.some((item) => {
     if (excludeId && item.id === excludeId) return false;
+    if (item.status === "Cancelled") return false;
     if (item.facilityId !== facilityId || item.date !== date) return false;
     return startHourFromTime(item.startTime) === startHour;
   });
+}
+
+export function nextCalendarId(items: CalendarItem[]): string {
+  let max = 0;
+  for (const item of items) {
+    const match = item.id.match(/(\d+)$/);
+    if (match) max = Math.max(max, parseInt(match[1], 10));
+  }
+  return `cal-${max + 1}`;
 }

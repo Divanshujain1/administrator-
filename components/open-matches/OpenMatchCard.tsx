@@ -12,14 +12,14 @@ type OpenMatchCardProps = {
   match: OpenMatch;
   selected: boolean;
   onView: () => void;
-  onComingSoon: (label: string) => void;
+  onMenuAction: (label: string, match: OpenMatch) => void;
 };
 
 export default function OpenMatchCard({
   match,
   selected,
   onView,
-  onComingSoon,
+  onMenuAction,
 }: OpenMatchCardProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const joined = match.players.length;
@@ -71,7 +71,7 @@ export default function OpenMatchCard({
                 className="block w-full rounded px-2 py-1.5 text-left text-xs text-cream hover:bg-dark2"
                 onClick={() => {
                   setMenuOpen(false);
-                  onComingSoon(label);
+                  onMenuAction(label, match);
                 }}
               >
                 {label}

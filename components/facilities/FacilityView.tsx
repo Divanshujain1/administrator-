@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useVenue } from "@/components/operate/VenueContext";
+import { downloadCsv } from "@/components/shell/exportCsv";
 import FacilityHeader from "./FacilityHeader";
 import FacilityMetricsStrip from "./FacilityMetrics";
 import FacilityFilters from "./FacilityFilters";
@@ -9,17 +10,24 @@ import FacilityTable from "./FacilityTable";
 import FacilityDetailDrawer from "./FacilityDetailDrawer";
 import AddFacilityDrawer from "./AddFacilityDrawer";
 import EditFacilityDrawer from "./EditFacilityDrawer";
+import DuplicateFacilityDrawer from "./DuplicateFacilityDrawer";
+import CreateClosureDrawer from "./CreateClosureDrawer";
 import StatusChangeConfirm from "./StatusChangeConfirm";
 import {
   EMPTY_FACILITY_FILTERS,
   computeFacilityMetrics,
   filterFacilities,
+  formatDateKey,
   getFacilitiesData,
+  nextClosureId,
   nextFacilityIds,
   type Facility,
+  type FacilityClosure,
   type FacilityFiltersState,
   type FacilityStatus,
 } from "./mockData";
+
+type FacilityPanel = "duplicate" | "closure" | null;
 
 export default function FacilityView() {
   const { selectedVenueId, selectedVenue } = useVenue();
@@ -30,10 +38,12 @@ export default function FacilityView() {
   );
 
   const [facilities, setFacilities] = useState<Facility[]>([]);
+  const [closures, setClosures] = useState<FacilityClosure[]>([]);
   const [filters, setFilters] = useState<FacilityFiltersState>(EMPTY_FACILITY_FILTERS);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [addOpen, setAddOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [panel, setPanel] = useState<FacilityPanel>(null);
   const [pendingStatus, setPendingStatus] = useState<{
     id: string;
     status: FacilityStatus;
@@ -42,10 +52,12 @@ export default function FacilityView() {
 
   useEffect(() => {
     setFacilities(seed.map((f) => ({ ...f, operatingHours: { ...f.operatingHours } })));
+    setClosures([]);
     setFilters(EMPTY_FACILITY_FILTERS);
     setSelectedId(null);
     setAddOpen(false);
     setEditingId(null);
+    setPanel(null);
     setPendingStatus(null);
     setToast(null);
   }, [seed]);
@@ -71,13 +83,13 @@ export default function FacilityView() {
   const confirmFacility = pendingStatus
     ? (facilities.find((f) => f.id === pendingStatus.id) ?? null)
     : null;
+  const selectedClosures = selected
+    ? closures.filter((c) => c.facilityId === selected.id)
+    : [];
+  const detailsOpen = selected != null && panel == null;
 
   function showToast(message: string) {
     setToast(message);
-  }
-
-  function comingSoon(label: string) {
-    showToast(`${label} — coming soon`);
   }
 
   function applyStatus(id: string, status: FacilityStatus) {
@@ -92,7 +104,7 @@ export default function FacilityView() {
           : f,
       ),
     );
-    showToast(`${id} set to ${status}`);
+    showToast(status === "Archived" ? "Facility archived" : `${id} set to ${status}`);
   }
 
   function onRequestStatus(status: FacilityStatus) {
@@ -120,15 +132,63 @@ export default function FacilityView() {
     showToast(`${updated.code} updated`);
   }
 
+  function onDuplicate(name: string) {
+    if (!selected) return;
+    const ids = nextFacilityIds(facilities, selectedVenueId);
+    const copy: Facility = {
+      ...selected,
+      ...ids,
+      name,
+      status: "Open",
+      todayClosure: false,
+      operatingHours: { ...selected.operatingHours },
+    };
+    setFacilities((prev) => [copy, ...prev]);
+    setPanel(null);
+    setSelectedId(copy.id);
+    showToast(`${copy.code} created`);
+  }
+
+  function onCreateClosure(draft: Omit<FacilityClosure, "id">) {
+    const created: FacilityClosure = { ...draft, id: nextClosureId(closures) };
+    setClosures((prev) => [created, ...prev]);
+    if (draft.date === formatDateKey(new Date())) {
+      setFacilities((prev) =>
+        prev.map((f) => (f.id === draft.facilityId ? { ...f, todayClosure: true } : f)),
+      );
+    }
+    setPanel(null);
+    setSelectedId(draft.facilityId);
+    showToast("Closure created");
+  }
+
+  function exportVisible() {
+    downloadCsv(
+      "facilities.csv",
+      ["Code", "Name", "Sport", "Type", "Status", "Capacity", "Environment"],
+      visible.map((f) => [
+        f.code,
+        f.name,
+        f.sport,
+        f.type,
+        f.status,
+        f.capacity,
+        f.environment,
+      ]),
+    );
+    showToast("Facilities exported");
+  }
+
   return (
     <div>
       <FacilityHeader
         venueName={selectedVenue.name}
         venueLocation={selectedVenue.location}
-        onExport={() => comingSoon("Export")}
+        onExport={exportVisible}
         onAdd={() => {
           setSelectedId(null);
           setEditingId(null);
+          setPanel(null);
           setAddOpen(true);
         }}
       />
@@ -148,19 +208,26 @@ export default function FacilityView() {
         onView={(f) => {
           setAddOpen(false);
           setEditingId(null);
+          setPanel(null);
           setSelectedId(f.id);
         }}
         onEdit={(f) => {
           setAddOpen(false);
           setSelectedId(null);
+          setPanel(null);
           setEditingId(f.id);
         }}
         onClearFilters={() => setFilters(EMPTY_FACILITY_FILTERS)}
-        onComingSoon={comingSoon}
+        onMenuAction={(label, f) => {
+          setSelectedId(f.id);
+          if (label === "Duplicate") setPanel("duplicate");
+          if (label === "Archive") applyStatus(f.id, "Archived");
+        }}
       />
 
       <FacilityDetailDrawer
-        facility={selected}
+        facility={detailsOpen ? selected : null}
+        closures={selectedClosures}
         onClose={() => setSelectedId(null)}
         onEdit={() => {
           if (!selected) return;
@@ -168,7 +235,10 @@ export default function FacilityView() {
           setSelectedId(null);
         }}
         onRequestStatus={onRequestStatus}
-        onComingSoon={comingSoon}
+        onCreateClosure={() => setPanel("closure")}
+        onArchive={() => {
+          if (selected) applyStatus(selected.id, "Archived");
+        }}
       />
 
       <AddFacilityDrawer
@@ -182,6 +252,20 @@ export default function FacilityView() {
         facility={editing}
         onClose={() => setEditingId(null)}
         onSave={onSave}
+      />
+
+      <DuplicateFacilityDrawer
+        facility={panel === "duplicate" ? selected : null}
+        onClose={() => setPanel(null)}
+        onDuplicate={onDuplicate}
+      />
+
+      <CreateClosureDrawer
+        open={panel === "closure"}
+        facilities={facilities}
+        defaultFacilityId={selectedId ?? ""}
+        onClose={() => setPanel(null)}
+        onCreate={onCreateClosure}
       />
 
       <StatusChangeConfirm

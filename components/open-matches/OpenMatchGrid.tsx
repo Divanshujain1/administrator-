@@ -7,7 +7,7 @@ type OpenMatchGridProps = {
   onView: (m: OpenMatch) => void;
   onClearFilters: () => void;
   onCreate: () => void;
-  onComingSoon: (label: string) => void;
+  onMenuAction: (label: string, match: OpenMatch) => void;
 };
 
 export default function OpenMatchGrid({
@@ -16,7 +16,7 @@ export default function OpenMatchGrid({
   onView,
   onClearFilters,
   onCreate,
-  onComingSoon,
+  onMenuAction,
 }: OpenMatchGridProps) {
   if (matches.length === 0) {
     return (
@@ -55,7 +55,7 @@ export default function OpenMatchGrid({
           match={m}
           selected={selectedId === m.id}
           onView={() => onView(m)}
-          onComingSoon={onComingSoon}
+          onMenuAction={onMenuAction}
         />
       ))}
     </div>

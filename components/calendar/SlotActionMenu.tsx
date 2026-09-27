@@ -18,20 +18,6 @@ export const SLOT_ACTIONS: SlotAction[] = [
   { id: "holiday", label: "Holiday closure" },
 ];
 
-type SlotActionMenuProps = {
-  open: boolean;
-  title?: string;
-  contextLabel?: string;
-  onClose: () => void;
-  onSelectAction: (action: SlotAction) => void;
-};
-
-const field =
-  "w-full rounded-lg border border-border bg-dark2 px-3 py-2 text-sm outline-none focus:border-orange";
-const inputField =
-  "w-full rounded-lg border border-border bg-dark2 px-3 py-2 text-sm text-cream outline-none placeholder:text-cream-dim accent-orange focus:border-orange";
-const labelCls = "mb-1 block text-[11px] font-semibold tracking-wide text-cream-dim uppercase";
-
 type FormState = {
   customer: string;
   players: string;
@@ -47,6 +33,22 @@ type FormState = {
   coach: string;
   holidayTitle: string;
 };
+
+export type SlotFormState = FormState;
+
+type SlotActionMenuProps = {
+  open: boolean;
+  title?: string;
+  contextLabel?: string;
+  onClose: () => void;
+  onSelectAction: (action: SlotAction, form: FormState) => void;
+};
+
+const field =
+  "w-full rounded-lg border border-border bg-dark2 px-3 py-2 text-sm outline-none focus:border-orange";
+const inputField =
+  "w-full rounded-lg border border-border bg-dark2 px-3 py-2 text-sm text-cream outline-none placeholder:text-cream-dim accent-orange focus:border-orange";
+const labelCls = "mb-1 block text-[11px] font-semibold tracking-wide text-cream-dim uppercase";
 
 const EMPTY_FORM: FormState = {
   customer: "",
@@ -392,6 +394,25 @@ function TypeFields({
   );
 }
 
+function validateSlotForm(typeId: string, form: FormState): string | null {
+  if (typeId === "booking" && !form.customer.trim()) {
+    return "Customer is required.";
+  }
+  if (typeId === "block" && !form.blockReason.trim()) {
+    return "Reason is required.";
+  }
+  if (typeId === "event" && !form.eventName.trim()) {
+    return "Event name is required.";
+  }
+  if (typeId === "class" && !form.className.trim()) {
+    return "Class name is required.";
+  }
+  if (typeId === "holiday" && !form.holidayTitle.trim()) {
+    return "Closure title is required.";
+  }
+  return null;
+}
+
 function primaryLabel(typeId: string): string {
   switch (typeId) {
     case "booking":
@@ -420,12 +441,14 @@ export default function SlotActionMenu({
 }: SlotActionMenuProps) {
   const [typeId, setTypeId] = useState(SLOT_ACTIONS[0].id);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
+  const [error, setError] = useState<string | null>(null);
   useBodyScrollLock(open);
 
   useEffect(() => {
     if (!open) return;
     setTypeId(SLOT_ACTIONS[0].id);
     setForm(EMPTY_FORM);
+    setError(null);
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
@@ -441,7 +464,12 @@ export default function SlotActionMenu({
   if (!open) return null;
 
   function submit() {
-    onSelectAction(selected);
+    const requiredError = validateSlotForm(typeId, form);
+    if (requiredError) {
+      setError(requiredError);
+      return;
+    }
+    onSelectAction(selected, form);
   }
 
   return (
@@ -469,6 +497,11 @@ export default function SlotActionMenu({
         </div>
 
         <div className="flex min-h-[320px] flex-col gap-4 px-5 py-4">
+          {error ? (
+            <p className="rounded-lg border border-red-500/40 bg-red-500/15 px-3 py-2 text-sm text-red-300">
+              {error}
+            </p>
+          ) : null}
           <div>
             <label className={labelCls} htmlFor="slot-activity-type">
               Activity type

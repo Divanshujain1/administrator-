@@ -87,13 +87,13 @@ export default function AddCustomerDrawer({ open, onClose, onCreate }: AddCustom
   }
 
   return (
-    <div className="fixed inset-0 z-[80] flex justify-end">
+    <div className="fixed inset-0 z-[95] flex justify-end">
       <button type="button" className="absolute inset-0 scrim" aria-label="Close" onClick={onClose} />
       <aside
         role="dialog"
         aria-modal="true"
         aria-labelledby="add-customer-title"
-        className="relative z-[81] flex h-full w-full max-w-md flex-col border-l border-border bg-dark"
+        className="relative z-[96] flex h-full w-full max-w-md flex-col border-l border-border bg-dark"
       >
         <div className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
           <div>
