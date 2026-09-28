@@ -1,5 +1,12 @@
 "use client";
-import { useState, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useVenue } from "@/components/operate/VenueContext";
+import { useBodyScrollLock } from "@/components/shell/useBodyScrollLock";
+import { downloadTextFile } from "@/components/shell/exportCsv";
+import { shareOrCopy } from "@/components/shell/shareOrCopy";
+
+const COLLECTION_LINK = "https://pay.pacee.app/collect/pacevenue";
+const COLLECTION_UPI = "pacevenue@upi";
 
 /* ─── Types ─────────────────────────────────────────────── */
 type PaymentMethod = "UPI" | "Cash" | "Card" | "Bank transfer" | "Membership credit" | "Split pay";
@@ -49,36 +56,32 @@ function nextId(payments: Payment[]) {
 
 /* ─── Sub-components ─────────────────────────────────────── */
 function Drawer({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: React.ReactNode }) {
+  useBodyScrollLock(open);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
   if (!open) return null;
   return (
-    <>
-      <button className="fixed inset-0 z-[70] scrim" onClick={onClose} aria-label="Close" />
-      <div className="fixed inset-y-0 right-0 z-[80] flex w-full max-w-[480px] flex-col border-l border-border bg-dark shadow-2xl">
+    <div className="fixed inset-0 z-[80] flex justify-end">
+      <button className="absolute inset-0 scrim" onClick={onClose} aria-label="Close" />
+      <aside
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="payments-drawer-title"
+        className="relative z-[81] flex h-full w-full max-w-[480px] flex-col border-l border-border bg-dark shadow-2xl"
+      >
         <div className="flex items-center justify-between border-b border-border px-6 py-5">
-          <p className="text-base font-bold text-cream" style={{ fontFamily: "var(--font-syne)" }}>{title}</p>
-          <button onClick={onClose} className="grid h-8 w-8 place-items-center rounded-lg text-cream-dim hover:bg-dark2 hover:text-cream text-lg">✕</button>
+          <p id="payments-drawer-title" className="text-base font-bold text-cream" style={{ fontFamily: "var(--font-syne)" }}>{title}</p>
+          <button onClick={onClose} className="grid h-8 w-8 place-items-center rounded-lg text-cream-dim hover:bg-dark2 hover:text-cream text-lg" aria-label="Close">✕</button>
         </div>
         <div className="flex-1 overflow-y-auto px-6 py-6 space-y-5">{children}</div>
-      </div>
-    </>
-  );
-}
-
-function Modal({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: React.ReactNode }) {
-  if (!open) return null;
-  return (
-    <>
-      <button className="fixed inset-0 z-[70] scrim" onClick={onClose} aria-label="Close" />
-      <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
-        <div className="w-full max-w-lg rounded-xl border border-border bg-dark shadow-2xl">
-          <div className="flex items-center justify-between border-b border-border px-6 py-5">
-            <p className="text-base font-bold text-cream" style={{ fontFamily: "var(--font-syne)" }}>{title}</p>
-            <button onClick={onClose} className="grid h-8 w-8 place-items-center rounded-lg text-cream-dim hover:bg-dark2 hover:text-cream text-lg">✕</button>
-          </div>
-          <div className="px-6 py-6">{children}</div>
-        </div>
-      </div>
-    </>
+      </aside>
+    </div>
   );
 }
 
@@ -142,7 +145,38 @@ function RecordPaymentDrawer({ open, onClose, onSave }: { open: boolean; onClose
 }
 
 /* ─── Payment Detail Drawer ─────────────────────────────── */
-function PaymentDetailDrawer({ payment, onClose, onReconcile, onRefund }: { payment: Payment | null; onClose: () => void; onReconcile: (id: string) => void; onRefund: (id: string) => void }) {
+function paymentReceiptText(payment: Payment): string {
+  return [
+    "PACE VenueOS — Payment receipt (local mock)",
+    `Payment ID: ${payment.id}`,
+    `Booking: ${payment.booking}`,
+    `Customer: ${payment.customer}`,
+    `Method: ${payment.method}`,
+    `Reference: ${payment.ref}`,
+    `Date: ${payment.date}`,
+    `Amount: ${fmt(payment.amount)}`,
+    `Status: ${payment.status}`,
+    payment.notes ? `Notes: ${payment.notes}` : "",
+    "This file is generated in the browser. No payment provider was contacted.",
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+function collectionQrSvg(): string {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <rect width="256" height="256" fill="#ffffff"/>
+  <rect x="16" y="16" width="224" height="224" fill="none" stroke="#111" stroke-width="8"/>
+  <rect x="32" y="32" width="48" height="48" fill="#111"/>
+  <rect x="176" y="32" width="48" height="48" fill="#111"/>
+  <rect x="32" y="176" width="48" height="48" fill="#111"/>
+  <rect x="96" y="96" width="64" height="64" fill="#111"/>
+  <rect x="112" y="112" width="32" height="32" fill="#ffffff"/>
+  <text x="128" y="136" text-anchor="middle" font-size="16" font-family="sans-serif" fill="#111">P</text>
+</svg>`;
+}
+
+function PaymentDetailDrawer({ payment, onClose, onReconcile, onRefund, onDownloadReceipt }: { payment: Payment | null; onClose: () => void; onReconcile: (id: string) => void; onRefund: (id: string) => void; onDownloadReceipt: (payment: Payment) => void }) {
   if (!payment) return null;
   return (
     <Drawer open={!!payment} onClose={onClose} title={`Payment ${payment.id}`}>
@@ -175,16 +209,31 @@ function PaymentDetailDrawer({ payment, onClose, onReconcile, onRefund }: { paym
         {payment.status !== "Refund pending" && payment.status !== "Reconciled" && (
           <button onClick={() => { onRefund(payment.id); onClose(); }} className="w-full rounded-lg border border-red-500/40 bg-red-500/10 py-2.5 text-sm font-bold text-red-400 hover:bg-red-500/20">↩ Issue Refund</button>
         )}
-        <button className="w-full rounded-lg border border-border bg-dark2 py-2.5 text-sm font-semibold text-cream-dim hover:text-cream">⬇ Download Receipt</button>
+        <button
+          type="button"
+          onClick={() => onDownloadReceipt(payment)}
+          className="w-full rounded-lg border border-border bg-dark2 py-2.5 text-sm font-semibold text-cream-dim hover:text-cream"
+        >
+          ⬇ Download Receipt
+        </button>
       </div>
     </Drawer>
   );
 }
 
-/* ─── QR Modal ───────────────────────────────────────────── */
-function QRModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+function QRDrawer({
+  open,
+  onClose,
+  onShare,
+  onDownload,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onShare: () => void;
+  onDownload: () => void;
+}) {
   return (
-    <Modal open={open} onClose={onClose} title="Collection QR Code">
+    <Drawer open={open} onClose={onClose} title="Collection QR Code">
       <div className="flex flex-col items-center gap-6">
         <div className="relative">
           <div className="h-48 w-48 rounded-xl bg-white p-3">
@@ -197,21 +246,35 @@ function QRModal({ open, onClose }: { open: boolean; onClose: () => void }) {
           </div>
         </div>
         <div className="w-full rounded-xl border border-border bg-dark2 px-5 py-4 text-center">
-          <p className="text-xs text-cream-dim mb-1">Scan to pay PACE Venue</p>
-          <p className="font-mono text-sm font-bold text-cream">pacevenue@upi</p>
-          <p className="mt-2 text-xs text-cream-dim">Payments auto-reconcile within 30 minutes</p>
+          <p className="text-xs text-cream-dim mb-1">Mock collection link</p>
+          <p className="font-mono text-sm font-bold text-cream">{COLLECTION_UPI}</p>
+          <p className="mt-2 break-all text-xs text-cream-dim">{COLLECTION_LINK}</p>
+          <p className="mt-2 text-xs text-cream-dim">Display-only QR. No payment provider is connected.</p>
         </div>
         <div className="flex w-full gap-2">
-          <button className="flex-1 rounded-lg border border-border bg-dark2 py-2.5 text-sm font-semibold text-cream-dim hover:text-cream">Share Link</button>
-          <button className="flex-1 rounded-lg bg-orange py-2.5 text-sm font-bold text-ink hover-accent-lift">Download QR</button>
+          <button
+            type="button"
+            onClick={onShare}
+            className="flex-1 rounded-lg border border-border bg-dark2 py-2.5 text-sm font-semibold text-cream-dim hover:text-cream"
+          >
+            Share Link
+          </button>
+          <button
+            type="button"
+            onClick={onDownload}
+            className="flex-1 rounded-lg bg-orange py-2.5 text-sm font-bold text-ink hover-accent-lift"
+          >
+            Download QR
+          </button>
         </div>
       </div>
-    </Modal>
+    </Drawer>
   );
 }
 
 /* ─── Main Page ──────────────────────────────────────────── */
 export default function PaymentsPage() {
+  const { selectedVenueId } = useVenue();
   const [payments, setPayments] = useState<Payment[]>(SEED_PAYMENTS);
   const [search, setSearch] = useState("");
   const [methodFilter, setMethodFilter] = useState("All methods");
@@ -220,6 +283,17 @@ export default function PaymentsPage() {
   const [recordOpen, setRecordOpen] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    setPayments(SEED_PAYMENTS.map((p) => ({ ...p })));
+    setSearch("");
+    setMethodFilter("All methods");
+    setDateFilter("All time");
+    setSelectedId(null);
+    setRecordOpen(false);
+    setQrOpen(false);
+    setToast(null);
+  }, [selectedVenueId]);
 
   function showToast(msg: string) {
     setToast(msg);
@@ -391,8 +465,36 @@ export default function PaymentsPage() {
 
       {/* Drawers & Modals */}
       <RecordPaymentDrawer open={recordOpen} onClose={() => setRecordOpen(false)} onSave={p => addPayment(p)} />
-      <PaymentDetailDrawer payment={selected} onClose={() => setSelectedId(null)} onReconcile={reconcile} onRefund={issueRefund} />
-      <QRModal open={qrOpen} onClose={() => setQrOpen(false)} />
+      <PaymentDetailDrawer
+        payment={selected}
+        onClose={() => setSelectedId(null)}
+        onReconcile={reconcile}
+        onRefund={issueRefund}
+        onDownloadReceipt={(payment) => {
+          downloadTextFile(`${payment.id}-receipt.txt`, paymentReceiptText(payment));
+          showToast("Receipt downloaded");
+        }}
+      />
+      <QRDrawer
+        open={qrOpen}
+        onClose={() => setQrOpen(false)}
+        onShare={async () => {
+          try {
+            const result = await shareOrCopy(
+              "PACE collection link",
+              `${COLLECTION_UPI}\n${COLLECTION_LINK}`,
+            );
+            showToast(result === "shared" ? "Link copied" : "Link copied");
+          } catch (err) {
+            if (err instanceof Error && err.name === "AbortError") return;
+            showToast("Unable to share");
+          }
+        }}
+        onDownload={() => {
+          downloadTextFile("collection-qr.svg", collectionQrSvg(), "image/svg+xml;charset=utf-8");
+          showToast("QR downloaded");
+        }}
+      />
 
       {/* Toast */}
       {toast && (

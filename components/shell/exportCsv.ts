@@ -6,6 +6,22 @@ function escapeCell(value: string | number): string {
   return text;
 }
 
+export function downloadTextFile(
+  filename: string,
+  content: string,
+  mime = "text/plain;charset=utf-8",
+): void {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
 export function downloadCsv(
   filename: string,
   headers: string[],
@@ -15,15 +31,9 @@ export function downloadCsv(
     headers.map(escapeCell).join(","),
     ...rows.map((row) => row.map(escapeCell).join(",")),
   ];
-  const blob = new Blob([`${lines.join("\n")}\n`], {
-    type: "text/csv;charset=utf-8;",
-  });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename.endsWith(".csv") ? filename : `${filename}.csv`;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(url);
+  downloadTextFile(
+    filename.endsWith(".csv") ? filename : `${filename}.csv`,
+    `${lines.join("\n")}\n`,
+    "text/csv;charset=utf-8;",
+  );
 }

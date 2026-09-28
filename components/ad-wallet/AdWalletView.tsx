@@ -98,7 +98,7 @@ export default function AdWalletView() {
       };
     });
     setAddOpen(false);
-    setToast(`Added ${formatInr(amount)} to Ad Wallet`);
+    setToast("Funds added");
   }
 
   function onSpend(payload: {
@@ -108,7 +108,7 @@ export default function AdWalletView() {
     note: string;
   }): boolean {
     if (payload.amount > wallet.availableBalance) {
-      setToast("Insufficient wallet balance.");
+      setToast("Insufficient wallet balance");
       return false;
     }
 
