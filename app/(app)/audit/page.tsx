@@ -1,5 +1,7 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useVenue } from "@/components/operate/VenueContext";
+import { downloadCsv } from "@/components/shell/exportCsv";
 
 const LOGS = [
   { id: "LOG-9921", time: "10 mins ago", user: "Hemant Bhatia", action: "Refund Issued", target: "BK-24037", ip: "192.168.1.5", status: "Success" },
@@ -10,8 +12,30 @@ const LOGS = [
 ];
 
 export default function AuditPage() {
+  const { selectedVenueId } = useVenue();
   const [search, setSearch] = useState("");
+  const [toast, setToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    setSearch("");
+    setToast(null);
+  }, [selectedVenueId]);
+
   const filtered = LOGS.filter(l => l.user.toLowerCase().includes(search.toLowerCase()) || l.action.toLowerCase().includes(search.toLowerCase()));
+
+  function showToast(msg: string) {
+    setToast(msg);
+    setTimeout(() => setToast(null), 2800);
+  }
+
+  function exportLogs() {
+    downloadCsv(
+      "audit-logs.csv",
+      ["ID", "Time", "User", "Action", "Target", "IP Address", "Status"],
+      filtered.map((log) => [log.id, log.time, log.user, log.action, log.target, log.ip, log.status]),
+    );
+    showToast("Audit logs exported");
+  }
 
   return (
     <div className="flex flex-col gap-7">
@@ -20,7 +44,7 @@ export default function AuditPage() {
           <h1 className="text-[32px] font-extrabold tracking-tight text-cream" style={{ fontFamily: "var(--font-syne)" }}>Audit Logs</h1>
           <p className="mt-1 text-sm text-cream-dim">Immutable record of sensitive actions, refunds, and permission changes.</p>
         </div>
-        <button onClick={() => window.alert('Exporting logs to CSV...')} className="mt-4 sm:mt-0 rounded-[3px] border border-border bg-dark2 px-5 py-2.5 text-sm font-bold text-cream-dim hover:text-cream self-start">
+        <button type="button" onClick={exportLogs} className="mt-4 sm:mt-0 rounded-[3px] border border-border bg-dark2 px-5 py-2.5 text-sm font-bold text-cream-dim hover:text-cream self-start">
           Export Logs
         </button>
       </div>
@@ -55,10 +79,21 @@ export default function AuditPage() {
                   </td>
                 </tr>
               ))}
+              {filtered.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="px-5 py-10 text-center text-sm text-cream-dim">No audit records match this search.</td>
+                </tr>
+              ) : null}
             </tbody>
           </table>
         </div>
       </div>
+
+      {toast ? (
+        <div role="status" className="fixed bottom-6 left-1/2 z-[90] max-w-md -translate-x-1/2 rounded-lg border border-border bg-dark2 px-4 py-3 text-sm font-medium text-cream shadow-lg">
+          ✓ {toast}
+        </div>
+      ) : null}
     </div>
   );
 }
