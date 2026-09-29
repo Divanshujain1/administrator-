@@ -9,7 +9,7 @@ type BookingTableProps = {
   selectedId: string | null;
   onView: (booking: Booking) => void;
   onClearFilters: () => void;
-  onComingSoon: (label: string) => void;
+  onMenuAction: (label: string, booking: Booking) => void;
 };
 
 export default function BookingTable({
@@ -17,7 +17,7 @@ export default function BookingTable({
   selectedId,
   onView,
   onClearFilters,
-  onComingSoon,
+  onMenuAction,
 }: BookingTableProps) {
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
 
@@ -114,7 +114,7 @@ export default function BookingTable({
                           className="block w-full rounded px-2 py-1.5 text-left text-xs text-cream hover:bg-dark2"
                           onClick={() => {
                             setOpenMenuId(null);
-                            onComingSoon(label);
+                            onMenuAction(label, b);
                           }}
                         >
                           {label}

@@ -71,7 +71,7 @@ function VenueTab({ onSave }: { onSave: () => void }) {
           </select>
         </Field>
         <Field label="Address (Full)" ><textarea className={inputCls + " resize-none"} rows={2} value={address} onChange={e => setAddress(e.target.value)} /></Field>
-        <Field label="Sports Offered"><input className={inputCls} value={sports} onChange={e => setSports(e.target.value)} hint="Comma-separated list" /></Field>
+        <Field label="Sports Offered" hint="Comma-separated list"><input className={inputCls} value={sports} onChange={e => setSports(e.target.value)} /></Field>
         <Field label="Contact Phone"><input className={inputCls} value={phone} onChange={e => setPhone(e.target.value)} /></Field>
         <Field label="Contact Email"><input className={inputCls} value={email} onChange={e => setEmail(e.target.value)} /></Field>
         <Field label="Website"><input className={inputCls} value={website} onChange={e => setWebsite(e.target.value)} /></Field>

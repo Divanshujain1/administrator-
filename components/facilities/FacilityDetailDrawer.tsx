@@ -11,23 +11,28 @@ import {
   todayAvailabilityLabel,
   todayWeekday,
   type Facility,
+  type FacilityClosure,
   type FacilityStatus,
 } from "./mockData";
 
 type FacilityDetailDrawerProps = {
   facility: Facility | null;
+  closures: FacilityClosure[];
   onClose: () => void;
   onEdit: () => void;
   onRequestStatus: (status: FacilityStatus) => void;
-  onComingSoon: (label: string) => void;
+  onCreateClosure: () => void;
+  onArchive: () => void;
 };
 
 export default function FacilityDetailDrawer({
   facility,
+  closures,
   onClose,
   onEdit,
   onRequestStatus,
-  onComingSoon,
+  onCreateClosure,
+  onArchive,
 }: FacilityDetailDrawerProps) {
   useBodyScrollLock(Boolean(facility));
 
@@ -145,6 +150,27 @@ export default function FacilityDetailDrawer({
             <p className="text-cream-dim">Hours: {formatDayHours(facility.operatingHours[day])}</p>
             <p className="text-cream">Availability: {todayAvailabilityLabel(facility)}</p>
           </section>
+
+          {closures.length > 0 ? (
+            <section>
+              <h3 className="mb-2 text-[11px] font-semibold tracking-wide text-cream-dim uppercase">
+                Closures
+              </h3>
+              <ul className="space-y-2">
+                {closures.map((c) => (
+                  <li
+                    key={c.id}
+                    className="rounded-lg border border-border bg-dark2 px-3 py-2 text-cream"
+                  >
+                    <p className="font-medium">{c.reason}</p>
+                    <p className="text-[11px] text-cream-dim">
+                      {c.date} · {c.startTime}–{c.endTime}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
         </div>
 
         <div className="space-y-2 border-t border-border px-5 py-4">
@@ -170,10 +196,18 @@ export default function FacilityDetailDrawer({
             ))}
             <button
               type="button"
-              onClick={() => onComingSoon("Create Closure")}
+              onClick={onCreateClosure}
               className="rounded border border-border bg-dark2 px-2.5 py-1.5 text-xs font-semibold text-cream hover:border-orange/40 hover:text-orange"
             >
               Create Closure
+            </button>
+            <button
+              type="button"
+              disabled={facility.status === "Archived"}
+              onClick={onArchive}
+              className="rounded border border-border bg-dark2 px-2.5 py-1.5 text-xs font-semibold text-cream hover:border-orange/40 hover:text-orange disabled:opacity-40"
+            >
+              Archive
             </button>
           </div>
         </div>

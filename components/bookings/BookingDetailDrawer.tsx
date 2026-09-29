@@ -15,7 +15,6 @@ type BookingDetailDrawerProps = {
   booking: Booking | null;
   onClose: () => void;
   onAction: (action: string) => void;
-  onComingSoon: (label: string) => void;
 };
 
 function actionsFor(booking: Booking): string[] {
@@ -45,7 +44,6 @@ export default function BookingDetailDrawer({
   booking,
   onClose,
   onAction,
-  onComingSoon,
 }: BookingDetailDrawerProps) {
   useBodyScrollLock(Boolean(booking));
 
@@ -123,7 +121,7 @@ export default function BookingDetailDrawer({
             <p className="text-cream-dim">{booking.customer.email}</p>
             <button
               type="button"
-              onClick={() => onComingSoon("View customer")}
+              onClick={() => onAction("View customer")}
               className="mt-2 text-xs font-semibold text-orange hover:underline"
             >
               View customer
@@ -225,24 +223,16 @@ export default function BookingDetailDrawer({
             Actions
           </p>
           <div className="flex flex-wrap gap-2">
-            {actions.map((action) => {
-              const comingSoon =
-                action === "Reschedule" ||
-                action === "Restore / Reschedule" ||
-                action === "View Customer" ||
-                action === "View Payment" ||
-                action === "View Details";
-              return (
-                <button
-                  key={action}
-                  type="button"
-                  onClick={() => (comingSoon ? onComingSoon(action) : onAction(action))}
-                  className="rounded border border-border bg-dark2 px-2.5 py-1.5 text-xs font-semibold text-cream hover:border-orange/40 hover:text-orange"
-                >
-                  {action}
-                </button>
-              );
-            })}
+            {actions.map((action) => (
+              <button
+                key={action}
+                type="button"
+                onClick={() => onAction(action)}
+                className="rounded border border-border bg-dark2 px-2.5 py-1.5 text-xs font-semibold text-cream hover:border-orange/40 hover:text-orange"
+              >
+                {action}
+              </button>
+            ))}
           </div>
         </div>
       </aside>

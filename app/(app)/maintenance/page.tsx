@@ -1,62 +1,14 @@
 "use client";
-import { useState } from "react";
 
-const TASKS = [
-  {
-    id: "MT-81",
-    asset: "Badminton Court 2 flooring",
-    priority: "High",
-    due: "2026-09-19",
-    assignee: "Rakesh More",
-    status: "In progress",
-    notes: "Surface bubbling near baseline, player safety risk.",
-  },
-  {
-    id: "MT-82",
-    asset: "Floodlight bank B",
-    priority: "Medium",
-    due: "2026-09-22",
-    assignee: "Rakesh More",
-    status: "Scheduled",
-    notes: "3 of 8 bulbs at 70% lux output.",
-  },
-  {
-    id: "MT-83",
-    asset: "First-aid inventory",
-    priority: "Low",
-    due: "2026-09-25",
-    assignee: "Neha Patil",
-    status: "Open",
-    notes: "Restock bandages and antiseptic spray.",
-  },
-  {
-    id: "MT-84",
-    asset: "HVAC — Sports Hall",
-    priority: "High",
-    due: "2026-09-20",
-    assignee: "Amit Jadhav",
-    status: "Open",
-    notes: "Cooling capacity dropped by ~30% — service call booked.",
-  },
-  {
-    id: "MT-85",
-    asset: "Swimming pool pump filter",
-    priority: "Medium",
-    due: "2026-09-28",
-    assignee: "Rakesh More",
-    status: "Scheduled",
-    notes: "Monthly filter replacement due.",
-  },
-  {
-    id: "MT-80",
-    asset: "Gym treadmill #3",
-    priority: "Low",
-    due: "2026-09-15",
-    assignee: "Neha Patil",
-    status: "Completed",
-    notes: "Belt replaced and motor lubricated.",
-  },
-];
+import { useEffect, useMemo, useState } from "react";
+import { useVenue } from "@/components/operate/VenueContext";
+import CreateTaskDrawer from "@/components/maintenance/CreateTaskDrawer";
+import UpdateTaskDrawer from "@/components/maintenance/UpdateTaskDrawer";
+import {
+  getMaintenanceData,
+  nextTaskId,
+  type MaintenanceTask,
+} from "@/components/maintenance/mockData";
 
 const PRIORITY_STYLES: Record<string, string> = {
   High: "bg-red-500/20 text-red-400 border border-red-500/40",
@@ -71,47 +23,77 @@ const STATUS_STYLES: Record<string, string> = {
   Completed: "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30",
 };
 
-const STATS = [
-  {
-    label: "Open Tasks",
-    value: "2",
-    sub: "Needs assignment",
-    color: "text-cream-dim",
-  },
-  {
-    label: "In Progress",
-    value: "1",
-    sub: "Rakesh on Court 2",
-    color: "text-blue-400",
-  },
-  {
-    label: "High Priority",
-    value: "2",
-    sub: "Safety critical",
-    color: "text-red-400",
-  },
-  {
-    label: "Completed (Sep)",
-    value: "3",
-    sub: "MT-79, MT-80, MT-78",
-    color: "text-emerald-400",
-  },
-];
-
 export default function MaintenancePage() {
+  const { selectedVenueId } = useVenue();
+  const [tasks, setTasks] = useState<MaintenanceTask[]>(() => getMaintenanceData());
   const [search, setSearch] = useState("");
   const [priorityFilter, setPriorityFilter] = useState("All");
-  const filtered = TASKS.filter(
-    (t) =>
-      (priorityFilter === "All" || t.priority === priorityFilter) &&
-      (t.asset.toLowerCase().includes(search.toLowerCase()) ||
-        t.assignee.toLowerCase().includes(search.toLowerCase()) ||
-        t.id.toLowerCase().includes(search.toLowerCase())),
+  const [createOpen, setCreateOpen] = useState(false);
+  const [updateId, setUpdateId] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    setTasks(getMaintenanceData());
+    setSearch("");
+    setPriorityFilter("All");
+    setCreateOpen(false);
+    setUpdateId(null);
+    setToast(null);
+  }, [selectedVenueId]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = window.setTimeout(() => setToast(null), 2800);
+    return () => window.clearTimeout(t);
+  }, [toast]);
+
+  const filtered = useMemo(
+    () =>
+      tasks.filter(
+        (t) =>
+          (priorityFilter === "All" || t.priority === priorityFilter) &&
+          (t.asset.toLowerCase().includes(search.toLowerCase()) ||
+            t.assignee.toLowerCase().includes(search.toLowerCase()) ||
+            t.id.toLowerCase().includes(search.toLowerCase())),
+      ),
+    [priorityFilter, search, tasks],
   );
+
+  const updateTask = updateId ? tasks.find((t) => t.id === updateId) ?? null : null;
+  const openTasks = tasks.filter((t) => t.status === "Open");
+  const inProgress = tasks.filter((t) => t.status === "In progress");
+  const highPriority = tasks.filter((t) => t.priority === "High" && t.status !== "Completed");
+  const completed = tasks.filter((t) => t.status === "Completed");
+
+  const stats = [
+    {
+      label: "Open Tasks",
+      value: String(openTasks.length),
+      sub: "Needs assignment",
+      color: "text-cream-dim",
+    },
+    {
+      label: "In Progress",
+      value: String(inProgress.length),
+      sub: inProgress[0] ? inProgress[0].assignee : "None active",
+      color: "text-blue-400",
+    },
+    {
+      label: "High Priority",
+      value: String(highPriority.length),
+      sub: "Safety critical",
+      color: "text-red-400",
+    },
+    {
+      label: "Completed",
+      value: String(completed.length),
+      sub: completed.map((t) => t.id).slice(0, 3).join(", ") || "None",
+      color: "text-emerald-400",
+    },
+  ];
 
   return (
     <div className="flex flex-col gap-7">
-      {/* Header */}
       <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h1
@@ -125,18 +107,18 @@ export default function MaintenancePage() {
             evidence.
           </p>
         </div>
-        <button className="mt-4 sm:mt-0 self-start rounded-[3px] bg-orange px-5 py-2.5 text-sm font-bold text-ink hover-accent-lift">
+        <button
+          type="button"
+          onClick={() => setCreateOpen(true)}
+          className="mt-4 sm:mt-0 self-start rounded-[3px] bg-orange px-5 py-2.5 text-sm font-bold text-ink hover-accent-lift"
+        >
           + Create Task
         </button>
       </div>
 
-      {/* KPI Cards */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {STATS.map((s) => (
-          <div
-            key={s.label}
-            className="rounded-lg border border-border bg-dark p-5"
-          >
+        {stats.map((s) => (
+          <div key={s.label} className="rounded-lg border border-border bg-dark p-5">
             <p className="text-[11px] font-semibold uppercase tracking-wider text-cream-dim">
               {s.label}
             </p>
@@ -151,24 +133,21 @@ export default function MaintenancePage() {
         ))}
       </div>
 
-      {/* Alert for high priority items */}
-      {TASKS.filter((t) => t.priority === "High" && t.status !== "Completed")
-        .length > 0 && (
+      {highPriority.length > 0 && (
         <div className="rounded-lg border border-red-500/30 bg-red-500/5 p-4 flex items-start gap-3">
           <span className="text-lg">🚨</span>
           <div>
             <p className="text-sm font-bold text-red-400">
-              2 High-Priority Tasks Pending
+              {highPriority.length} High-Priority Task{highPriority.length === 1 ? "" : "s"} Pending
             </p>
             <p className="text-xs text-cream-dim mt-0.5">
-              MT-81 (Court flooring) and MT-84 (HVAC) require immediate
+              {highPriority.map((t) => `${t.id} (${t.asset})`).join(" and ")} require immediate
               attention. Player safety may be affected.
             </p>
           </div>
         </div>
       )}
 
-      {/* Table */}
       <div className="rounded-lg border border-border bg-dark overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
           <p className="text-sm font-bold text-cream">Maintenance Log</p>
@@ -189,6 +168,7 @@ export default function MaintenancePage() {
               {["All", "High", "Medium", "Low"].map((p) => (
                 <button
                   key={p}
+                  type="button"
                   onClick={() => setPriorityFilter(p)}
                   className={`rounded px-3 py-1.5 text-xs font-bold transition-all ${priorityFilter === p ? "bg-orange text-ink" : "text-cream-dim hover:text-cream"}`}
                 >
@@ -203,37 +183,23 @@ export default function MaintenancePage() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border">
-                {[
-                  "TASK",
-                  "ASSET",
-                  "NOTES",
-                  "PRIORITY",
-                  "DUE DATE",
-                  "ASSIGNEE",
-                  "STATUS",
-                  "",
-                ].map((h) => (
-                  <th
-                    key={h}
-                    className="px-5 py-3 text-left text-[10px] font-bold uppercase tracking-wider text-cream-dim"
-                  >
-                    {h}
-                  </th>
-                ))}
+                {["TASK", "ASSET", "NOTES", "PRIORITY", "DUE DATE", "ASSIGNEE", "STATUS", ""].map(
+                  (h) => (
+                    <th
+                      key={h}
+                      className="px-5 py-3 text-left text-[10px] font-bold uppercase tracking-wider text-cream-dim"
+                    >
+                      {h}
+                    </th>
+                  ),
+                )}
               </tr>
             </thead>
             <tbody>
               {filtered.map((t) => (
-                <tr
-                  key={t.id}
-                  className="border-b border-border transition-colors hover:bg-dark2"
-                >
-                  <td className="px-5 py-4 font-bold font-mono text-orange">
-                    {t.id}
-                  </td>
-                  <td className="px-5 py-4 font-semibold text-cream max-w-[160px]">
-                    {t.asset}
-                  </td>
+                <tr key={t.id} className="border-b border-border transition-colors hover:bg-dark2">
+                  <td className="px-5 py-4 font-bold font-mono text-orange">{t.id}</td>
+                  <td className="px-5 py-4 font-semibold text-cream max-w-[160px]">{t.asset}</td>
                   <td
                     className="px-5 py-4 text-cream-dim text-xs max-w-[200px] truncate"
                     title={t.notes}
@@ -249,8 +215,7 @@ export default function MaintenancePage() {
                   </td>
                   <td
                     className={`px-5 py-4 font-semibold ${
-                      new Date(t.due) <=
-                        new Date(new Date().getTime() + 86400000) &&
+                      new Date(t.due) <= new Date(new Date().getTime() + 86400000) &&
                       t.status !== "Completed"
                         ? "text-red-400"
                         : "text-cream-dim"
@@ -267,7 +232,11 @@ export default function MaintenancePage() {
                     </span>
                   </td>
                   <td className="px-5 py-4">
-                    <button className="rounded border border-border bg-dark2 px-3 py-1.5 text-[11px] font-semibold text-cream-dim transition-all hover:border-orange/40 hover:text-cream">
+                    <button
+                      type="button"
+                      onClick={() => setUpdateId(t.id)}
+                      className="rounded border border-border bg-dark2 px-3 py-1.5 text-[11px] font-semibold text-cream-dim transition-all hover:border-orange/40 hover:text-cream"
+                    >
                       Update
                     </button>
                   </td>
@@ -279,10 +248,40 @@ export default function MaintenancePage() {
 
         <div className="border-t border-border px-5 py-3">
           <p className="text-xs text-cream-dim">
-            Showing {filtered.length} of {TASKS.length} tasks
+            Showing {filtered.length} of {tasks.length} tasks
           </p>
         </div>
       </div>
+
+      <CreateTaskDrawer
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        onCreate={(draft) => {
+          const created: MaintenanceTask = { ...draft, id: nextTaskId(tasks) };
+          setTasks((prev) => [created, ...prev]);
+          setCreateOpen(false);
+          setToast(`${created.id} created`);
+        }}
+      />
+
+      <UpdateTaskDrawer
+        task={updateTask}
+        onClose={() => setUpdateId(null)}
+        onSave={(id, patch) => {
+          setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, ...patch } : t)));
+          setUpdateId(null);
+          setToast(`${id} updated`);
+        }}
+      />
+
+      {toast ? (
+        <div
+          role="status"
+          className="fixed bottom-6 left-1/2 z-[100] max-w-md -translate-x-1/2 rounded-lg border border-border bg-dark2 px-4 py-3 text-sm font-medium text-cream shadow-lg"
+        >
+          {toast}
+        </div>
+      ) : null}
     </div>
   );
 }

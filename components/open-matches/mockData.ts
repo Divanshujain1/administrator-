@@ -21,6 +21,7 @@ export type MatchPlayer = {
   name: string;
   paymentStatus: PlayerPaymentStatus;
   joinedAt: string;
+  checkedIn?: boolean;
 };
 
 export type MatchFacility = {

@@ -4,8 +4,8 @@ import { useEffect, useState } from "react";
 import OperateSelect from "@/components/shell/OperateSelect";
 import { useBodyScrollLock } from "@/components/shell/useBodyScrollLock";
 import {
-  MOCK_CUSTOMERS,
   type MatchPlayer,
+  type MockCustomer,
   type PlayerPaymentStatus,
 } from "./mockData";
 
@@ -15,18 +15,20 @@ const labelCls = "mb-1 block text-[11px] font-semibold tracking-wide text-cream-
 
 type AddPlayerDrawerProps = {
   open: boolean;
+  customers: MockCustomer[];
   existingNames: string[];
   onClose: () => void;
   onAdd: (player: Omit<MatchPlayer, "id">) => void;
-  onComingSoon: (label: string) => void;
+  onCreateCustomer: () => void;
 };
 
 export default function AddPlayerDrawer({
   open,
+  customers,
   existingNames,
   onClose,
   onAdd,
-  onComingSoon,
+  onCreateCustomer,
 }: AddPlayerDrawerProps) {
   const [customerId, setCustomerId] = useState("");
   const [payment, setPayment] = useState<PlayerPaymentStatus>("Pending");
@@ -47,7 +49,7 @@ export default function AddPlayerDrawer({
 
   if (!open) return null;
 
-  const available = MOCK_CUSTOMERS.filter((c) => !existingNames.includes(c.name));
+  const available = customers.filter((c) => !existingNames.includes(c.name));
 
   function submit() {
     const customer = available.find((c) => c.id === customerId);
@@ -107,9 +109,9 @@ export default function AddPlayerDrawer({
             <button
               type="button"
               className="mt-1.5 text-[11px] text-orange hover:underline"
-              onClick={() => onComingSoon("Create customer")}
+              onClick={onCreateCustomer}
             >
-              Create customer — coming soon
+              Create customer
             </button>
           </div>
           <div>

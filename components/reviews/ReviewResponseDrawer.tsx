@@ -77,7 +77,7 @@ export default function ReviewResponseDrawer({
               id="review-response-title"
               className="mt-1 font-[family-name:var(--font-syne)] text-2xl font-extrabold text-cream"
             >
-              Send Response
+              Save response
             </h2>
           </div>
           <button
@@ -124,7 +124,7 @@ export default function ReviewResponseDrawer({
                 required
               />
               <p className="mt-1 text-xs text-cream-dim">
-                Suggested reply is a static template you can edit.
+                Saved locally in this session. Not published externally.
               </p>
             </div>
 
@@ -147,7 +147,7 @@ export default function ReviewResponseDrawer({
               type="submit"
               className="rounded-[3px] bg-orange px-4 py-2 font-[family-name:var(--font-syne)] text-xs font-bold tracking-wide text-ink uppercase hover-accent-lift"
             >
-              Send Response
+              Save response
             </button>
           </div>
         </form>

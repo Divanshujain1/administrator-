@@ -1,7 +1,18 @@
 "use client";
-import { useState, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useVenue } from "@/components/operate/VenueContext";
+import { useBodyScrollLock } from "@/components/shell/useBodyScrollLock";
 
 type PricingStatus = "Active" | "Inactive" | "Draft";
+type PricingMode = "Manual" | "Smart";
+
+type SmartPricingConfig = {
+  enabled: boolean;
+  mode: PricingMode;
+  timeBased: boolean;
+  weekdayPeaks: string;
+  demandAdjustment: number;
+};
 
 interface PricingRule {
   id: string;
@@ -46,19 +57,41 @@ function nextId(rules: PricingRule[]) {
 }
 
 /* ─── Shared UI ──────────────────────────────────────────── */
+const DEFAULT_SMART_PRICING: SmartPricingConfig = {
+  enabled: true,
+  mode: "Smart",
+  timeBased: true,
+  weekdayPeaks: "06:00–09:00 and 17:00–22:00 on weekdays",
+  demandAdjustment: 10,
+};
+
 function Drawer({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: React.ReactNode }) {
+  useBodyScrollLock(open);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
   if (!open) return null;
   return (
-    <>
-      <button className="fixed inset-0 z-[70] scrim" onClick={onClose} aria-label="Close" />
-      <div className="fixed inset-y-0 right-0 z-[80] flex w-full max-w-[500px] flex-col border-l border-border bg-dark shadow-2xl">
+    <div className="fixed inset-0 z-[80] flex justify-end">
+      <button className="absolute inset-0 scrim" onClick={onClose} aria-label="Close" />
+      <aside
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="pricing-drawer-title"
+        className="relative z-[81] flex h-full w-full max-w-[500px] flex-col border-l border-border bg-dark shadow-2xl"
+      >
         <div className="flex items-center justify-between border-b border-border px-6 py-5">
-          <p className="text-base font-bold text-cream" style={{ fontFamily: "var(--font-syne)" }}>{title}</p>
-          <button onClick={onClose} className="grid h-8 w-8 place-items-center rounded-lg text-cream-dim hover:bg-dark2 hover:text-cream text-lg">✕</button>
+          <p id="pricing-drawer-title" className="text-base font-bold text-cream" style={{ fontFamily: "var(--font-syne)" }}>{title}</p>
+          <button onClick={onClose} className="grid h-8 w-8 place-items-center rounded-lg text-cream-dim hover:bg-dark2 hover:text-cream text-lg" aria-label="Close">✕</button>
         </div>
         <div className="flex-1 overflow-y-auto px-6 py-6 space-y-5">{children}</div>
-      </div>
-    </>
+      </aside>
+    </div>
   );
 }
 
@@ -156,8 +189,8 @@ function RuleDrawer({ open, onClose, initial, onSave }: RuleDrawerProps) {
       {peak && offpeak && (
         <div className="rounded-xl border border-border bg-dark2 p-4 text-sm space-y-1.5">
           <p className="text-xs font-bold uppercase tracking-wider text-cream-dim mb-2">GST Breakdown (included)</p>
-          {[["Peak", parseFloat(peak)], ["Off-Peak", parseFloat(offpeak)], ["Weekend", parseFloat(weekend)]]
-            .filter(([, v]) => v > 0)
+          {([["Peak", parseFloat(peak)], ["Off-Peak", parseFloat(offpeak)], ["Weekend", parseFloat(weekend)]] as [string, number][])
+            .filter(([, v]) => Number.isFinite(v) && v > 0)
             .map(([label, rate]) => {
               const gstAmt = Math.round((Number(rate) * parseFloat(gst)) / (100 + parseFloat(gst)));
               return (
@@ -190,13 +223,147 @@ function RuleDrawer({ open, onClose, initial, onSave }: RuleDrawerProps) {
   );
 }
 
+function SmartPricingDrawer({
+  open,
+  config,
+  onClose,
+  onSave,
+}: {
+  open: boolean;
+  config: SmartPricingConfig;
+  onClose: () => void;
+  onSave: (next: SmartPricingConfig) => void;
+}) {
+  const [enabled, setEnabled] = useState(config.enabled);
+  const [mode, setMode] = useState<PricingMode>(config.mode);
+  const [timeBased, setTimeBased] = useState(config.timeBased);
+  const [weekdayPeaks, setWeekdayPeaks] = useState(config.weekdayPeaks);
+  const [demandAdjustment, setDemandAdjustment] = useState(String(config.demandAdjustment));
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    setEnabled(config.enabled);
+    setMode(config.mode);
+    setTimeBased(config.timeBased);
+    setWeekdayPeaks(config.weekdayPeaks);
+    setDemandAdjustment(String(config.demandAdjustment));
+    setError(null);
+  }, [open, config]);
+
+  function submit() {
+    const demand = Number(demandAdjustment);
+    if (!Number.isFinite(demand) || demand < 0 || demand > 50) {
+      setError("Demand adjustment must be between 0 and 50.");
+      return;
+    }
+    if (timeBased && !weekdayPeaks.trim()) {
+      setError("Peak hours are required when time-based pricing is on.");
+      return;
+    }
+    onSave({
+      enabled,
+      mode: enabled ? mode : "Manual",
+      timeBased,
+      weekdayPeaks: weekdayPeaks.trim(),
+      demandAdjustment: demand,
+    });
+  }
+
+  return (
+    <Drawer open={open} onClose={onClose} title="Configure Smart Pricing">
+      <p className="text-sm text-cream-dim">
+        Updates local pricing configuration only. No live demand engine is applied.
+      </p>
+      <Field label="Smart pricing">
+        <div className="flex gap-2">
+          {([true, false] as const).map((value) => (
+            <button
+              key={String(value)}
+              type="button"
+              onClick={() => setEnabled(value)}
+              className={`flex-1 rounded-lg border py-2 text-xs font-bold ${enabled === value ? "border-orange bg-orange/10 text-orange" : "border-border bg-dark2 text-cream-dim hover:text-cream"}`}
+            >
+              {value ? "Active" : "Off"}
+            </button>
+          ))}
+        </div>
+      </Field>
+      <Field label="Pricing mode">
+        <div className="flex gap-2">
+          {(["Smart", "Manual"] as PricingMode[]).map((value) => (
+            <button
+              key={value}
+              type="button"
+              onClick={() => setMode(value)}
+              className={`flex-1 rounded-lg border py-2 text-xs font-bold ${mode === value ? "border-orange bg-orange/10 text-orange" : "border-border bg-dark2 text-cream-dim hover:text-cream"}`}
+            >
+              {value}
+            </button>
+          ))}
+        </div>
+      </Field>
+      <Field label="Time-based pricing">
+        <div className="flex gap-2">
+          {([true, false] as const).map((value) => (
+            <button
+              key={String(value)}
+              type="button"
+              onClick={() => setTimeBased(value)}
+              className={`flex-1 rounded-lg border py-2 text-xs font-bold ${timeBased === value ? "border-orange bg-orange/10 text-orange" : "border-border bg-dark2 text-cream-dim hover:text-cream"}`}
+            >
+              {value ? "On" : "Off"}
+            </button>
+          ))}
+        </div>
+      </Field>
+      <Field label="Peak / off-peak windows">
+        <input
+          className={inputCls}
+          value={weekdayPeaks}
+          onChange={(e) => setWeekdayPeaks(e.target.value)}
+          placeholder="e.g. 06:00–09:00 and 17:00–22:00 on weekdays"
+        />
+      </Field>
+      <Field label="Demand adjustment (%)">
+        <input
+          type="number"
+          min={0}
+          max={50}
+          className={inputCls}
+          value={demandAdjustment}
+          onChange={(e) => setDemandAdjustment(e.target.value)}
+        />
+      </Field>
+      {error ? <p className="text-sm text-red-400" role="alert">{error}</p> : null}
+      <div className="flex gap-2 pt-2">
+        <button type="button" onClick={onClose} className="flex-1 rounded-lg border border-border bg-dark2 py-2.5 text-sm font-semibold text-cream-dim hover:text-cream">Cancel</button>
+        <button type="button" onClick={submit} className="flex-1 rounded-lg bg-orange py-2.5 text-sm font-bold text-ink hover-accent-lift">Save configuration</button>
+      </div>
+    </Drawer>
+  );
+}
+
 /* ─── Main Page ──────────────────────────────────────────── */
 export default function PricingPage() {
+  const { selectedVenueId } = useVenue();
   const [rules, setRules] = useState<PricingRule[]>(SEED_RULES);
+  const [smartPricing, setSmartPricing] = useState<SmartPricingConfig>(DEFAULT_SMART_PRICING);
   const [search, setSearch] = useState("");
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [configureOpen, setConfigureOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<PricingRule | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    setRules(SEED_RULES.map((r) => ({ ...r })));
+    setSmartPricing({ ...DEFAULT_SMART_PRICING });
+    setSearch("");
+    setDrawerOpen(false);
+    setConfigureOpen(false);
+    setEditTarget(null);
+    setToast(null);
+  }, [selectedVenueId]);
 
   function showToast(msg: string) { setToast(msg); setTimeout(() => setToast(null), 2800); }
 
@@ -242,10 +409,22 @@ export default function PricingPage() {
       <div className="rounded-lg border border-orange/20 bg-orange/5 p-4 flex items-start gap-3">
         <span className="text-lg">⚡</span>
         <div>
-          <p className="text-sm font-bold text-orange">Smart Pricing is Active</p>
-          <p className="text-xs text-cream-dim mt-0.5">Dynamic demand multipliers apply automatically during high-traffic periods. Peak hours: 6–9 AM & 5–10 PM on weekdays.</p>
+          <p className="text-sm font-bold text-orange">
+            {smartPricing.enabled ? "Smart Pricing is Active" : "Smart Pricing is Off"}
+          </p>
+          <p className="text-xs text-cream-dim mt-0.5">
+            Mode: {smartPricing.mode}. Time-based: {smartPricing.timeBased ? "on" : "off"}.
+            Demand adjustment: {smartPricing.demandAdjustment}%.
+            {smartPricing.timeBased ? ` Peak windows: ${smartPricing.weekdayPeaks}.` : ""}
+          </p>
         </div>
-        <button className="ml-auto shrink-0 rounded-lg border border-border bg-dark2 px-3 py-1.5 text-xs font-semibold text-cream-dim hover:text-cream">Configure</button>
+        <button
+          type="button"
+          onClick={() => setConfigureOpen(true)}
+          className="ml-auto shrink-0 rounded-lg border border-border bg-dark2 px-3 py-1.5 text-xs font-semibold text-cream-dim hover:text-cream"
+        >
+          Configure
+        </button>
       </div>
 
       {/* Sport summary pills */}
@@ -327,6 +506,16 @@ export default function PricingPage() {
       </div>
 
       <RuleDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} initial={editTarget} onSave={handleSave} />
+      <SmartPricingDrawer
+        open={configureOpen}
+        config={smartPricing}
+        onClose={() => setConfigureOpen(false)}
+        onSave={(next) => {
+          setSmartPricing(next);
+          setConfigureOpen(false);
+          showToast("Pricing updated");
+        }}
+      />
 
       {toast && (
         <div role="status" className="fixed bottom-6 left-1/2 z-[90] max-w-md -translate-x-1/2 rounded-lg border border-border bg-dark2 px-4 py-3 text-sm font-medium text-cream shadow-lg">

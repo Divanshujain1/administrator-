@@ -2,46 +2,62 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useVenue } from "@/components/operate/VenueContext";
+import CustomerProfileDrawer from "@/components/customers/CustomerProfileDrawer";
+import type { Customer } from "@/components/customers/mockData";
+import { downloadCsv } from "@/components/shell/exportCsv";
+import { useQuickBooking } from "./QuickBookingContext";
 import BookingHeader from "./BookingHeader";
 import BookingMetrics from "./BookingMetrics";
 import BookingFilters from "./BookingFilters";
 import BookingTable from "./BookingTable";
 import BookingDetailDrawer from "./BookingDetailDrawer";
-import NewBookingDrawer from "./NewBookingDrawer";
+import BookingRescheduleDrawer from "./BookingRescheduleDrawer";
+import BookingDuplicateDrawer from "./BookingDuplicateDrawer";
+import BookingReceiptDrawer from "./BookingReceiptDrawer";
 import {
   EMPTY_BOOKING_FILTERS,
   computeTodayMetrics,
+  durationMinutes,
   filterBookings,
-  findScheduleConflict,
   formatDateKey,
-  getBookingsData,
   nextBookingId,
   type Booking,
   type BookingFiltersState,
 } from "./mockData";
 
+type BookingPanel = "reschedule" | "duplicate" | "receipt" | "customer" | null;
+
+function bookingToCustomer(booking: Booking, found: Customer | null): Customer {
+  if (found) return found;
+  return {
+    id: `CUS-${booking.id}`,
+    name: booking.customer.name,
+    phone: booking.customer.phone,
+    email: booking.customer.email,
+    totalSpend: booking.totalAmount,
+    lastVisit: booking.date,
+    status: "Active",
+    sport: booking.sport,
+  };
+}
+
 export default function BookingView() {
   const { selectedVenueId, selectedVenue } = useVenue();
+  const { bookings, setBookings, facilities, openQuickBooking, findCustomer } =
+    useQuickBooking();
   const todayKey = useMemo(() => formatDateKey(new Date()), []);
 
-  const seed = useMemo(
-    () => getBookingsData(selectedVenueId, new Date()),
-    [selectedVenueId],
-  );
-
-  const [bookings, setBookings] = useState<Booking[]>([]);
   const [filters, setFilters] = useState<BookingFiltersState>(EMPTY_BOOKING_FILTERS);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [newOpen, setNewOpen] = useState(false);
+  const [panel, setPanel] = useState<BookingPanel>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   useEffect(() => {
-    setBookings(seed.bookings.map((b) => ({ ...b, customer: { ...b.customer } })));
     setFilters(EMPTY_BOOKING_FILTERS);
     setSelectedId(null);
-    setNewOpen(false);
+    setPanel(null);
     setToast(null);
-  }, [seed]);
+  }, [selectedVenueId]);
 
   useEffect(() => {
     if (!toast) return;
@@ -49,7 +65,6 @@ export default function BookingView() {
     return () => window.clearTimeout(t);
   }, [toast]);
 
-  const facilities = seed.facilities;
   const activities = useMemo(
     () => Array.from(new Set(facilities.map((f) => f.sport))).sort(),
     [facilities],
@@ -66,17 +81,77 @@ export default function BookingView() {
   );
 
   const selected = selectedId ? bookings.find((b) => b.id === selectedId) ?? null : null;
+  const detailsOpen = selected != null && panel == null;
 
   function showToast(message: string) {
     setToast(message);
   }
 
-  function comingSoon(label: string) {
-    showToast(`${label} — coming soon`);
-  }
-
   function updateBooking(id: string, patch: Partial<Booking>) {
     setBookings((prev) => prev.map((b) => (b.id === id ? { ...b, ...patch } : b)));
+  }
+
+  function exportVisible() {
+    downloadCsv(
+      "bookings.csv",
+      [
+        "ID",
+        "Customer",
+        "Phone",
+        "Facility",
+        "Date",
+        "Start",
+        "End",
+        "Status",
+        "Payment",
+        "Total",
+        "Paid",
+      ],
+      visible.map((b) => [
+        b.id,
+        b.customer.name,
+        b.customer.phone,
+        b.facilityName,
+        b.date,
+        b.startTime,
+        b.endTime,
+        b.status,
+        b.paymentStatus,
+        b.totalAmount,
+        b.paidAmount,
+      ]),
+    );
+    showToast("Bookings exported");
+  }
+
+  function duplicateBooking(
+    source: Booking,
+    next: { date: string; startTime: string; endTime: string },
+  ) {
+    const id = nextBookingId(bookings);
+    const created: Booking = {
+      ...source,
+      customer: { ...source.customer },
+      id,
+      date: next.date,
+      startTime: next.startTime,
+      endTime: next.endTime,
+      durationMinutes: durationMinutes(next.startTime, next.endTime),
+      status: "Confirmed",
+      createdAt: new Date().toISOString(),
+      createdBy: "Front desk",
+    };
+    setBookings((prev) => [created, ...prev]);
+    setSelectedId(created.id);
+    setPanel(null);
+    showToast("Booking duplicated");
+  }
+
+  function onMenuAction(label: string, booking: Booking) {
+    setSelectedId(booking.id);
+    if (label === "Duplicate") setPanel("duplicate");
+    if (label === "Reschedule") setPanel("reschedule");
+    if (label === "Print receipt") setPanel("receipt");
   }
 
   function onDetailAction(action: string) {
@@ -119,46 +194,46 @@ export default function BookingView() {
         showToast(`Payment recorded for ${id}`);
         break;
       }
+      case "Reschedule":
+      case "Restore / Reschedule":
+        if (action === "Restore / Reschedule") {
+          updateBooking(id, { status: "Confirmed" });
+        }
+        setPanel("reschedule");
+        break;
+      case "View customer":
+      case "View Customer":
+        setPanel("customer");
+        break;
+      case "View Payment":
+      case "Print receipt":
+        setPanel("receipt");
+        break;
+      case "View Details":
+        setPanel(null);
+        break;
       default:
-        comingSoon(action);
+        break;
     }
   }
 
-  function onCreate(draft: Omit<Booking, "id" | "createdAt">) {
-    const conflict = findScheduleConflict(
-      bookings,
-      draft.facilityId,
-      draft.date,
-      draft.startTime,
-      draft.endTime,
-    );
-    if (!conflict.available) {
-      showToast(
-        `Conflict — Facility already booked from ${conflict.conflictStart}–${conflict.conflictEnd}`,
-      );
-      return;
-    }
-    const id = nextBookingId(bookings);
-    const created: Booking = {
-      ...draft,
-      id,
-      createdAt: new Date().toISOString(),
-    };
-    setBookings((prev) => [created, ...prev]);
-    setNewOpen(false);
-    setSelectedId(id);
-    showToast(`${id} created`);
-  }
+  const profileCustomer = selected
+    ? bookingToCustomer(
+        selected,
+        findCustomer(selected.customer.name, selected.customer.phone),
+      )
+    : null;
 
   return (
     <div>
       <BookingHeader
         venueName={selectedVenue.name}
         venueLocation={selectedVenue.location}
-        onExport={() => comingSoon("Export")}
+        onExport={exportVisible}
         onNewBooking={() => {
           setSelectedId(null);
-          setNewOpen(true);
+          setPanel(null);
+          openQuickBooking();
         }}
       />
 
@@ -175,28 +250,50 @@ export default function BookingView() {
         bookings={visible}
         selectedId={selectedId}
         onView={(b) => {
-          setNewOpen(false);
+          setPanel(null);
           setSelectedId(b.id);
         }}
         onClearFilters={() => setFilters(EMPTY_BOOKING_FILTERS)}
-        onComingSoon={comingSoon}
+        onMenuAction={onMenuAction}
       />
 
       <BookingDetailDrawer
-        booking={selected}
+        booking={detailsOpen ? selected : null}
         onClose={() => setSelectedId(null)}
         onAction={onDetailAction}
-        onComingSoon={comingSoon}
       />
 
-      <NewBookingDrawer
-        open={newOpen}
-        venueId={selectedVenueId}
-        facilities={facilities}
-        bookings={bookings}
-        onClose={() => setNewOpen(false)}
-        onCreate={onCreate}
-        onComingSoon={comingSoon}
+      <BookingRescheduleDrawer
+        booking={panel === "reschedule" ? selected : null}
+        onClose={() => setPanel(null)}
+        onSave={(next) => {
+          if (!selected) return;
+          updateBooking(selected.id, {
+            ...next,
+            durationMinutes: durationMinutes(next.startTime, next.endTime),
+          });
+          setPanel(null);
+          showToast("Booking rescheduled");
+        }}
+      />
+
+      <BookingDuplicateDrawer
+        booking={panel === "duplicate" ? selected : null}
+        onClose={() => setPanel(null)}
+        onDuplicate={(next) => {
+          if (selected) duplicateBooking(selected, next);
+        }}
+      />
+
+      <BookingReceiptDrawer
+        booking={panel === "receipt" ? selected : null}
+        venueName={selectedVenue.name}
+        onClose={() => setPanel(null)}
+      />
+
+      <CustomerProfileDrawer
+        customer={panel === "customer" ? profileCustomer : null}
+        onClose={() => setPanel(null)}
       />
 
       {toast ? (

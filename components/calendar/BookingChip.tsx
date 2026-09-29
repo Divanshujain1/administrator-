@@ -8,6 +8,9 @@ type BookingChipProps = {
 };
 
 function chipTone(item: CalendarItem): string {
+  if (item.status === "Cancelled") {
+    return "border-red-500/40 bg-red-500/10 opacity-70";
+  }
   if (item.status === "Checked in" || item.payment === "Paid") {
     return "border-emerald-500/40 bg-emerald-500/15";
   }

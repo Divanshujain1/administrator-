@@ -1,5 +1,7 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useVenue } from "@/components/operate/VenueContext";
+import { useBodyScrollLock } from "@/components/shell/useBodyScrollLock";
 
 type Tab = "business" | "facilities" | "hours" | "policies" | "bank";
 
@@ -46,6 +48,46 @@ function Field({ label, children, hint }: { label: string; children: React.React
       <label className="text-[11px] font-bold uppercase tracking-wider text-cream-dim">{label}</label>
       {children}
       {hint && <p className="text-[11px] text-cream-dim">{hint}</p>}
+    </div>
+  );
+}
+
+function Drawer({
+  open,
+  onClose,
+  title,
+  children,
+}: {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  children: React.ReactNode;
+}) {
+  useBodyScrollLock(open);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-[80] flex justify-end">
+      <button className="absolute inset-0 scrim" onClick={onClose} aria-label="Close" />
+      <aside
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="venue-setup-drawer-title"
+        className="relative z-[81] flex h-full w-full max-w-[480px] flex-col border-l border-border bg-dark shadow-2xl"
+      >
+        <div className="flex items-center justify-between border-b border-border px-6 py-5">
+          <p id="venue-setup-drawer-title" className="text-base font-bold text-cream" style={{ fontFamily: "var(--font-syne)" }}>{title}</p>
+          <button type="button" onClick={onClose} className="grid h-8 w-8 place-items-center rounded-lg text-cream-dim hover:bg-dark2 hover:text-cream text-lg" aria-label="Close">✕</button>
+        </div>
+        <div className="flex-1 overflow-y-auto px-6 py-6 space-y-5">{children}</div>
+      </aside>
     </div>
   );
 }
@@ -97,10 +139,35 @@ function BusinessTab({ onSave }: { onSave: () => void }) {
 
 function FacilitiesTab({ onSave }: { onSave: () => void }) {
   const [facilities, setFacilities] = useState<Facility[]>(SEED_FACILITIES);
-  const [editId, setEditId] = useState<string | null>(null);
+  const [editing, setEditing] = useState<Facility | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editSport, setEditSport] = useState("Badminton");
+  const [editCap, setEditCap] = useState("4");
+  const [editStatus, setEditStatus] = useState<Facility["status"]>("Active");
   const [newName, setNewName] = useState("");
   const [newSport, setNewSport] = useState("Badminton");
   const [newCap, setNewCap] = useState("4");
+
+  function openEdit(f: Facility) {
+    setEditing(f);
+    setEditName(f.name);
+    setEditSport(f.sport);
+    setEditCap(String(f.capacity));
+    setEditStatus(f.status);
+  }
+
+  function saveEdit() {
+    if (!editing || !editName.trim()) return;
+    setFacilities((prev) =>
+      prev.map((f) =>
+        f.id === editing.id
+          ? { ...f, name: editName.trim(), sport: editSport, capacity: parseInt(editCap, 10) || f.capacity, status: editStatus }
+          : f,
+      ),
+    );
+    setEditing(null);
+    onSave();
+  }
 
   function cycleStatus(id: string) {
     setFacilities(prev => prev.map(f => {
@@ -152,10 +219,37 @@ function FacilitiesTab({ onSave }: { onSave: () => void }) {
               className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold cursor-pointer hover:opacity-80 transition-opacity ${STATUS_STYLES[f.status]}`}>
               {f.status}
             </button>
-            <button onClick={() => setEditId(editId === f.id ? null : f.id)} className="text-xs text-cream-dim hover:text-orange transition-colors">Edit</button>
+            <button type="button" onClick={() => openEdit(f)} className="text-xs text-cream-dim hover:text-orange transition-colors">Edit</button>
           </div>
         ))}
       </div>
+
+      <Drawer open={Boolean(editing)} onClose={() => setEditing(null)} title="Edit facility">
+        <Field label="Facility name">
+          <input className={inputCls} value={editName} onChange={(e) => setEditName(e.target.value)} />
+        </Field>
+        <Field label="Sport">
+          <select className={selectCls} value={editSport} onChange={(e) => setEditSport(e.target.value)}>
+            {["Badminton", "Football", "Box Cricket", "Padel", "Swimming", "Gym", "Basketball", "Tennis"].map((s) => (
+              <option key={s}>{s}</option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Capacity">
+          <input type="number" min={1} className={inputCls} value={editCap} onChange={(e) => setEditCap(e.target.value)} />
+        </Field>
+        <Field label="Status">
+          <select className={selectCls} value={editStatus} onChange={(e) => setEditStatus(e.target.value as Facility["status"])}>
+            {(["Active", "Inactive", "Maintenance"] as Facility["status"][]).map((s) => (
+              <option key={s}>{s}</option>
+            ))}
+          </select>
+        </Field>
+        <div className="flex gap-2 pt-2">
+          <button type="button" onClick={() => setEditing(null)} className="flex-1 rounded-lg border border-border bg-dark2 py-2.5 text-sm font-semibold text-cream-dim hover:text-cream">Cancel</button>
+          <button type="button" onClick={saveEdit} disabled={!editName.trim()} className="flex-1 rounded-lg bg-orange py-2.5 text-sm font-bold text-ink hover-accent-lift disabled:opacity-40 disabled:cursor-not-allowed">Save facility</button>
+        </div>
+      </Drawer>
     </div>
   );
 }
@@ -276,7 +370,7 @@ function PoliciesTab({ onSave }: { onSave: () => void }) {
   );
 }
 
-function BankTab({ onSave }: { onSave: () => void }) {
+function BankTab({ onSave, onVerified }: { onSave: () => void; onVerified: () => void }) {
   const [bank, setBank] = useState("HDFC Bank");
   const [accHolder, setAccHolder] = useState("PACE Sports Pvt Ltd");
   const [accNo, setAccNo] = useState("5020 0001 2345 4321");
@@ -284,6 +378,17 @@ function BankTab({ onSave }: { onSave: () => void }) {
   const [branch, setBranch] = useState("Pune Industrial Area");
   const [accType, setAccType] = useState("Current");
   const [verified, setVerified] = useState(true);
+  const [verifyOpen, setVerifyOpen] = useState(false);
+
+  function markUnverified() {
+    setVerified(false);
+  }
+
+  function confirmVerification() {
+    setVerified(true);
+    setVerifyOpen(false);
+    onVerified();
+  }
 
   return (
     <div className="space-y-5">
@@ -292,7 +397,7 @@ function BankTab({ onSave }: { onSave: () => void }) {
           <span className="text-emerald-400 text-xl">✓</span>
           <div>
             <p className="text-sm font-bold text-emerald-400">Bank Account Verified</p>
-            <p className="text-xs text-cream-dim mt-0.5">Penny drop verification completed successfully on Aug 15, 2026.</p>
+            <p className="text-xs text-cream-dim mt-0.5">Marked as verified in local mock state. No bank was contacted.</p>
           </div>
         </div>
       ) : (
@@ -300,37 +405,60 @@ function BankTab({ onSave }: { onSave: () => void }) {
           <span className="text-amber-400 text-xl">⚠</span>
           <div>
             <p className="text-sm font-bold text-amber-400">Verification Pending</p>
-            <p className="text-xs text-cream-dim mt-0.5">Save your bank details to trigger penny-drop verification.</p>
+            <p className="text-xs text-cream-dim mt-0.5">Use Verify Account to mark these details as verified. No bank is contacted.</p>
           </div>
         </div>
       )}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
         <Field label="Bank Name">
-          <select className={selectCls} value={bank} onChange={e => setBank(e.target.value)}>
+          <select className={selectCls} value={bank} onChange={e => { setBank(e.target.value); markUnverified(); }}>
             {["HDFC Bank","ICICI Bank","SBI","Axis Bank","Kotak Mahindra","Yes Bank","Federal Bank","IndusInd Bank"].map(b => <option key={b}>{b}</option>)}
           </select>
         </Field>
         <Field label="Account Type">
-          <select className={selectCls} value={accType} onChange={e => setAccType(e.target.value)}>
+          <select className={selectCls} value={accType} onChange={e => { setAccType(e.target.value); markUnverified(); }}>
             {["Current", "Savings", "Overdraft"].map(t => <option key={t}>{t}</option>)}
           </select>
         </Field>
-        <Field label="Account Holder Name"><input className={inputCls} value={accHolder} onChange={e => setAccHolder(e.target.value)} /></Field>
-        <Field label="Account Number"><input className={inputCls} value={accNo} onChange={e => setAccNo(e.target.value)} /></Field>
-        <Field label="IFSC Code"><input className={inputCls} value={ifsc} onChange={e => setIfsc(e.target.value)} /></Field>
-        <Field label="Branch Name"><input className={inputCls} value={branch} onChange={e => setBranch(e.target.value)} /></Field>
+        <Field label="Account Holder Name"><input className={inputCls} value={accHolder} onChange={e => { setAccHolder(e.target.value); markUnverified(); }} /></Field>
+        <Field label="Account Number"><input className={inputCls} value={accNo} onChange={e => { setAccNo(e.target.value); markUnverified(); }} /></Field>
+        <Field label="IFSC Code"><input className={inputCls} value={ifsc} onChange={e => { setIfsc(e.target.value); markUnverified(); }} /></Field>
+        <Field label="Branch Name"><input className={inputCls} value={branch} onChange={e => { setBranch(e.target.value); markUnverified(); }} /></Field>
       </div>
       <div className="flex gap-2">
-        <button className="flex-1 rounded-lg border border-border bg-dark2 py-2.5 text-sm font-semibold text-cream-dim hover:text-cream">Verify Account</button>
-        <button onClick={onSave} className="flex-1 rounded-lg bg-orange py-2.5 text-sm font-bold text-ink hover-accent-lift">Save Bank Details</button>
+        <button type="button" onClick={() => setVerifyOpen(true)} className="flex-1 rounded-lg border border-border bg-dark2 py-2.5 text-sm font-semibold text-cream-dim hover:text-cream">Verify Account</button>
+        <button type="button" onClick={onSave} className="flex-1 rounded-lg bg-orange py-2.5 text-sm font-bold text-ink hover-accent-lift">Save Bank Details</button>
       </div>
+
+      <Drawer open={verifyOpen} onClose={() => setVerifyOpen(false)} title="Verify account">
+        <p className="text-sm text-cream-dim">
+          Marks this account as verified in local mock state. No bank or payment provider is contacted.
+        </p>
+        <div className="rounded-xl border border-border bg-dark2 p-4 text-sm space-y-1.5">
+          <p className="font-bold text-cream">{bank} · {accType}</p>
+          <p className="text-cream">{accHolder}</p>
+          <p className="font-mono text-cream-dim">{accNo}</p>
+          <p className="text-cream-dim">IFSC {ifsc}</p>
+          <p className="text-cream-dim">{branch}</p>
+        </div>
+        <div className="flex gap-2">
+          <button type="button" onClick={() => setVerifyOpen(false)} className="flex-1 rounded-lg border border-border bg-dark2 py-2.5 text-sm font-semibold text-cream-dim hover:text-cream">Cancel</button>
+          <button type="button" onClick={confirmVerification} className="flex-1 rounded-lg bg-orange py-2.5 text-sm font-bold text-ink hover-accent-lift">Mark as verified</button>
+        </div>
+      </Drawer>
     </div>
   );
 }
 
 export default function VenueSetupPage() {
+  const { selectedVenueId } = useVenue();
   const [tab, setTab] = useState<Tab>("business");
   const [toast, setToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    setTab("business");
+    setToast(null);
+  }, [selectedVenueId]);
 
   function showToast(msg = "Changes saved successfully") { setToast(msg); setTimeout(() => setToast(null), 2800); }
 
@@ -450,11 +578,17 @@ export default function VenueSetupPage() {
       </div>
 
       <div className="rounded-xl border border-border bg-dark p-6">
-        {tab === "business" && <BusinessTab onSave={() => showToast()} />}
-        {tab === "facilities" && <FacilitiesTab onSave={() => showToast("Facility saved")} />}
-        {tab === "hours" && <HoursTab onSave={() => showToast()} />}
-        {tab === "policies" && <PoliciesTab onSave={() => showToast()} />}
-        {tab === "bank" && <BankTab onSave={() => showToast("Bank details saved")} />}
+        {tab === "business" && <BusinessTab key={selectedVenueId} onSave={() => showToast()} />}
+        {tab === "facilities" && <FacilitiesTab key={selectedVenueId} onSave={() => showToast("Facility saved")} />}
+        {tab === "hours" && <HoursTab key={selectedVenueId} onSave={() => showToast()} />}
+        {tab === "policies" && <PoliciesTab key={selectedVenueId} onSave={() => showToast()} />}
+        {tab === "bank" && (
+          <BankTab
+            key={selectedVenueId}
+            onSave={() => showToast("Bank details saved")}
+            onVerified={() => showToast("Account verified")}
+          />
+        )}
       </div>
 
       {toast && (

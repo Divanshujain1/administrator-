@@ -2,7 +2,16 @@ import type { VenueId } from "@/components/operate/VenueContext";
 
 export type FacilityType = "Court" | "Field" | "Pitch" | "Other";
 export type FacilityEnvironment = "Indoor" | "Outdoor";
-export type FacilityStatus = "Open" | "Closed" | "Maintenance";
+export type FacilityStatus = "Open" | "Closed" | "Maintenance" | "Archived";
+
+export type FacilityClosure = {
+  id: string;
+  facilityId: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  reason: string;
+};
 
 export type Weekday =
   | "monday"
@@ -50,7 +59,23 @@ export const EMPTY_FACILITY_FILTERS: FacilityFiltersState = {
 };
 
 export const FACILITY_TYPES: FacilityType[] = ["Court", "Field", "Pitch", "Other"];
-export const FACILITY_STATUSES: FacilityStatus[] = ["Open", "Closed", "Maintenance"];
+export const FACILITY_STATUSES: FacilityStatus[] = [
+  "Open",
+  "Closed",
+  "Maintenance",
+  "Archived",
+];
+
+export function formatDateKey(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+export function nextClosureId(existing: FacilityClosure[]): string {
+  return `CL-${existing.length + 1}`;
+}
 export const WEEKDAYS: Weekday[] = [
   "monday",
   "tuesday",
@@ -98,6 +123,7 @@ export function isAvailableToday(f: Facility): boolean {
 }
 
 export function todayAvailabilityLabel(f: Facility): string {
+  if (f.status === "Archived") return "Archived";
   if (f.status === "Maintenance") return "Maintenance";
   if (f.status === "Closed" || f.todayClosure) return "Closed today";
   return "Available";

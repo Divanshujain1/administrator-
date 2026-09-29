@@ -1,5 +1,10 @@
 "use client";
-import { useState, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { getCustomersData } from "@/components/customers/mockData";
+import { useVenue } from "@/components/operate/VenueContext";
+import { useBodyScrollLock } from "@/components/shell/useBodyScrollLock";
+import { printHtml } from "@/components/shell/printHtml";
+import { shareOrCopy } from "@/components/shell/shareOrCopy";
 
 /* ─── Types ─────────────────────────────────────────────── */
 type InvoiceType = "B2C Invoice" | "B2B Tax Invoice" | "Credit Note" | "Quotation";
@@ -56,37 +61,75 @@ function nextInvId(invoices: Invoice[], type: InvoiceType) {
 }
 
 /* ─── Shared UI ──────────────────────────────────────────── */
-function Drawer({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: React.ReactNode }) {
-  if (!open) return null;
-  return (
-    <>
-      <button className="fixed inset-0 z-[70] scrim" onClick={onClose} aria-label="Close" />
-      <div className="fixed inset-y-0 right-0 z-[80] flex w-full max-w-[520px] flex-col border-l border-border bg-dark shadow-2xl">
-        <div className="flex items-center justify-between border-b border-border px-6 py-5">
-          <p className="text-base font-bold text-cream" style={{ fontFamily: "var(--font-syne)" }}>{title}</p>
-          <button onClick={onClose} className="grid h-8 w-8 place-items-center rounded-lg text-cream-dim hover:bg-dark2 hover:text-cream text-lg">✕</button>
-        </div>
-        <div className="flex-1 overflow-y-auto px-6 py-6 space-y-5">{children}</div>
-      </div>
-    </>
+function lookupCustomerEmail(customerName: string): string {
+  const directory = getCustomersData();
+  const exact = directory.find((c) => c.name.toLowerCase() === customerName.toLowerCase());
+  if (exact?.email) return exact.email;
+  const loose = directory.find((c) =>
+    c.name.toLowerCase().includes(customerName.toLowerCase().split(" ")[0] ?? "") ||
+    customerName.toLowerCase().includes(c.name.toLowerCase().split(" ")[0] ?? ""),
   );
+  return loose?.email ?? "";
 }
 
-function Modal({ open, onClose, title, children, wide }: { open: boolean; onClose: () => void; title: string; children: React.ReactNode; wide?: boolean }) {
+function invoiceShareText(invoice: Invoice): string {
+  return [
+    `${invoice.type} ${invoice.id}`,
+    `Customer: ${invoice.customer}`,
+    `Date: ${invoice.date}`,
+    `Total: ${fmt(invoice.total)}`,
+    `Status: ${invoice.status}`,
+    "Shared from VenueOS (local mock — no message was sent).",
+  ].join("\n");
+}
+
+function invoicePrintHtml(invoice: Invoice): string {
+  const items = invoice.items ?? [{ desc: "Facility booking services", qty: 1, rate: invoice.total }];
+  const rows = items
+    .map((item) => `<tr><td>${item.desc}</td><td>${item.qty}</td><td>${fmt(item.rate)}</td><td>${fmt(item.qty * item.rate)}</td></tr>`)
+    .join("");
+  return `
+    <h1>${invoice.type} ${invoice.id}</h1>
+    <p class="muted">Date: ${invoice.date} · Status: ${invoice.status}</p>
+    <p><strong>Bill to:</strong> ${invoice.customer}${invoice.gstin ? ` · GSTIN ${invoice.gstin}` : ""}${invoice.phone ? ` · ${invoice.phone}` : ""}</p>
+    <table>
+      <thead><tr><th>Description</th><th>Qty</th><th>Rate</th><th>Amount</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+    <p>Taxable: ${fmt(invoice.taxable)} · GST: ${fmt(invoice.gst)}</p>
+    <p class="total">Total: ${fmt(invoice.total)}</p>
+    <p class="muted">Printed locally from VenueOS. No PDF service was used.</p>
+  `;
+}
+
+function Drawer({ open, onClose, title, children, layer = 80 }: { open: boolean; onClose: () => void; title: string; children: React.ReactNode; layer?: number }) {
+  useBodyScrollLock(open);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
   if (!open) return null;
   return (
-    <>
-      <button className="fixed inset-0 z-[70] scrim" onClick={onClose} aria-label="Close" />
-      <div className="fixed inset-0 z-[80] flex items-center justify-center p-4 overflow-y-auto">
-        <div className={`w-full ${wide ? "max-w-2xl" : "max-w-lg"} rounded-xl border border-border bg-dark shadow-2xl my-4`}>
-          <div className="flex items-center justify-between border-b border-border px-6 py-5">
-            <p className="text-base font-bold text-cream" style={{ fontFamily: "var(--font-syne)" }}>{title}</p>
-            <button onClick={onClose} className="grid h-8 w-8 place-items-center rounded-lg text-cream-dim hover:bg-dark2 hover:text-cream text-lg">✕</button>
-          </div>
-          <div className="px-6 py-6">{children}</div>
+    <div className="fixed inset-0 flex justify-end" style={{ zIndex: layer }}>
+      <button className="absolute inset-0 scrim" onClick={onClose} aria-label="Close" />
+      <aside
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="invoices-drawer-title"
+        className="relative flex h-full w-full max-w-[520px] flex-col border-l border-border bg-dark shadow-2xl"
+        style={{ zIndex: layer + 1 }}
+      >
+        <div className="flex items-center justify-between border-b border-border px-6 py-5">
+          <p id="invoices-drawer-title" className="text-base font-bold text-cream" style={{ fontFamily: "var(--font-syne)" }}>{title}</p>
+          <button onClick={onClose} className="grid h-8 w-8 place-items-center rounded-lg text-cream-dim hover:bg-dark2 hover:text-cream text-lg" aria-label="Close">✕</button>
         </div>
-      </div>
-    </>
+        <div className="flex-1 overflow-y-auto px-6 py-6 space-y-5">{children}</div>
+      </aside>
+    </div>
   );
 }
 
@@ -184,11 +227,86 @@ function CreateInvoiceDrawer({ open, onClose, onSave }: { open: boolean; onClose
   );
 }
 
-/* ─── PDF Preview Modal ──────────────────────────────────── */
-function PDFPreviewModal({ invoice, onClose }: { invoice: Invoice | null; onClose: () => void }) {
+function SendEmailDrawer({
+  invoice,
+  onClose,
+  onConfirm,
+}: {
+  invoice: Invoice | null;
+  onClose: () => void;
+  onConfirm: (invoiceId: string, email: string) => void;
+}) {
+  const [email, setEmail] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!invoice) return;
+    setEmail(lookupCustomerEmail(invoice.customer));
+    setError(null);
+  }, [invoice]);
+
+  if (!invoice) return null;
+  const current = invoice;
+
+  function submit() {
+    if (!email.trim() || !email.includes("@")) {
+      setError("Enter an email address.");
+      return;
+    }
+    onConfirm(current.id, email.trim());
+  }
+
+  return (
+    <Drawer open={!!invoice} onClose={onClose} title="Send invoice" layer={90}>
+      <p className="text-sm text-cream-dim">
+        Marks this invoice as sent in local mock state. No email is delivered.
+      </p>
+      <div className="rounded-xl border border-border bg-dark2 p-4 text-sm space-y-1.5">
+        <p className="font-bold text-cream">{invoice.id}</p>
+        <p className="text-cream">{invoice.customer}</p>
+        <p className="text-cream-dim">{invoice.type} · {fmt(invoice.total)}</p>
+        {invoice.phone ? <p className="text-cream-dim">Phone: {invoice.phone}</p> : null}
+      </div>
+      <Field label="Email address">
+        <input
+          type="email"
+          className={inputCls}
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="customer@email.com"
+        />
+      </Field>
+      <div className="rounded-xl border border-border bg-dark2 p-4 text-sm text-cream-dim">
+        <p className="text-[11px] font-bold uppercase tracking-wider mb-1">Message preview</p>
+        <p>Please find {invoice.id} for {fmt(invoice.total)}. This is a local confirmation only.</p>
+      </div>
+      {error ? (
+        <p className="text-sm text-red-400" role="alert">{error}</p>
+      ) : null}
+      <div className="flex gap-2">
+        <button type="button" onClick={onClose} className="flex-1 rounded-lg border border-border bg-dark2 py-2.5 text-sm font-semibold text-cream-dim hover:text-cream">Cancel</button>
+        <button type="button" onClick={submit} className="flex-1 rounded-lg bg-orange py-2.5 text-sm font-bold text-ink hover-accent-lift">Mark as sent</button>
+      </div>
+    </Drawer>
+  );
+}
+
+/* ─── Invoice Preview Drawer ─────────────────────────────── */
+function InvoicePreviewDrawer({
+  invoice,
+  onClose,
+  onSendEmail,
+  onShareWhatsApp,
+  onDownload,
+}: {
+  invoice: Invoice | null;
+  onClose: () => void;
+  onSendEmail: () => void;
+  onShareWhatsApp: () => void;
+  onDownload: () => void;
+}) {
   if (!invoice) return null;
   return (
-    <Modal open={!!invoice} onClose={onClose} title="Invoice Preview" wide>
+    <Drawer open={!!invoice} onClose={onClose} title="Invoice Preview">
       <div className="space-y-6">
         {/* Invoice header */}
         <div className="rounded-xl border border-border bg-dark2 p-6">
@@ -244,25 +362,38 @@ function PDFPreviewModal({ invoice, onClose }: { invoice: Invoice | null; onClos
           </div>
         </div>
 
-        <div className="flex gap-2">
-          <button className="flex-1 rounded-lg border border-border bg-dark2 py-2.5 text-sm font-semibold text-cream-dim hover:text-cream">📧 Send by Email</button>
-          <button className="flex-1 rounded-lg border border-border bg-dark2 py-2.5 text-sm font-semibold text-cream-dim hover:text-cream">📱 Share WhatsApp</button>
-          <button className="flex-1 rounded-lg bg-orange py-2.5 text-sm font-bold text-ink hover-accent-lift">⬇ Download PDF</button>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <button type="button" onClick={onSendEmail} className="flex-1 rounded-lg border border-border bg-dark2 py-2.5 text-sm font-semibold text-cream-dim hover:text-cream">📧 Send by Email</button>
+          <button type="button" onClick={onShareWhatsApp} className="flex-1 rounded-lg border border-border bg-dark2 py-2.5 text-sm font-semibold text-cream-dim hover:text-cream">📱 Share WhatsApp</button>
+          <button type="button" onClick={onDownload} className="flex-1 rounded-lg bg-orange py-2.5 text-sm font-bold text-ink hover-accent-lift">⬇ Download PDF</button>
         </div>
       </div>
-    </Modal>
+    </Drawer>
   );
 }
 
 /* ─── Main Page ──────────────────────────────────────────── */
 export default function InvoicesPage() {
+  const { selectedVenueId } = useVenue();
   const [invoices, setInvoices] = useState<Invoice[]>(SEED_INVOICES);
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("All types");
   const [statusFilter, setStatusFilter] = useState("All statuses");
   const [createOpen, setCreateOpen] = useState(false);
   const [previewInvoice, setPreviewInvoice] = useState<Invoice | null>(null);
+  const [emailInvoice, setEmailInvoice] = useState<Invoice | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    setInvoices(SEED_INVOICES.map((i) => ({ ...i, items: i.items?.map((x) => ({ ...x })) })));
+    setSearch("");
+    setTypeFilter("All types");
+    setStatusFilter("All statuses");
+    setCreateOpen(false);
+    setPreviewInvoice(null);
+    setEmailInvoice(null);
+    setToast(null);
+  }, [selectedVenueId]);
 
   function showToast(msg: string) { setToast(msg); setTimeout(() => setToast(null), 2800); }
 
@@ -398,7 +529,48 @@ export default function InvoicesPage() {
       </div>
 
       <CreateInvoiceDrawer open={createOpen} onClose={() => setCreateOpen(false)} onSave={addInvoice} />
-      <PDFPreviewModal invoice={previewInvoice} onClose={() => setPreviewInvoice(null)} />
+      <InvoicePreviewDrawer
+        invoice={previewInvoice}
+        onClose={() => setPreviewInvoice(null)}
+        onSendEmail={() => {
+          if (previewInvoice) setEmailInvoice(previewInvoice);
+        }}
+        onShareWhatsApp={async () => {
+          if (!previewInvoice) return;
+          try {
+            const result = await shareOrCopy(previewInvoice.id, invoiceShareText(previewInvoice));
+            showToast(result === "shared" ? "Link copied" : "Link copied");
+          } catch (err) {
+            if (err instanceof Error && err.name === "AbortError") return;
+            showToast("Unable to share");
+          }
+        }}
+        onDownload={() => {
+          if (!previewInvoice) return;
+          printHtml(previewInvoice.id, invoicePrintHtml(previewInvoice));
+          showToast("Invoice ready to print");
+        }}
+      />
+      <SendEmailDrawer
+        invoice={emailInvoice}
+        onClose={() => setEmailInvoice(null)}
+        onConfirm={(invoiceId) => {
+          setInvoices((prev) =>
+            prev.map((inv) =>
+              inv.id === invoiceId && (inv.status === "Draft" || inv.status === "Issued")
+                ? { ...inv, status: "Sent" }
+                : inv,
+            ),
+          );
+          setEmailInvoice(null);
+          setPreviewInvoice((current) =>
+            current && current.id === invoiceId && (current.status === "Draft" || current.status === "Issued")
+              ? { ...current, status: "Sent" }
+              : current,
+          );
+          showToast("Invoice marked as sent");
+        }}
+      />
 
       {toast && (
         <div role="status" className="fixed bottom-6 left-1/2 z-[90] max-w-md -translate-x-1/2 rounded-lg border border-border bg-dark2 px-4 py-3 text-sm font-medium text-cream shadow-lg">

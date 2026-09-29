@@ -26,13 +26,6 @@ export type Review = {
   issueCategory?: IssueCategory;
 };
 
-export type ReviewInsight = {
-  id: string;
-  text: string;
-  facilityId?: string;
-  linkFacilities?: boolean;
-};
-
 export type ReviewFiltersState = {
   search: string;
   rating: "" | "5" | "4" | "3" | "2" | "1";
@@ -42,6 +35,15 @@ export type ReviewFiltersState = {
   customFrom: string;
   customTo: string;
   sentiment: "" | ReviewSentiment;
+  maxRating: "" | "2" | "3";
+};
+
+export type ReviewInsight = {
+  id: string;
+  text: string;
+  facilityId?: string;
+  linkFacilities?: boolean;
+  applyFilters?: Partial<ReviewFiltersState>;
 };
 
 export const EMPTY_REVIEW_FILTERS: ReviewFiltersState = {
@@ -53,6 +55,7 @@ export const EMPTY_REVIEW_FILTERS: ReviewFiltersState = {
   customFrom: "",
   customTo: "",
   sentiment: "",
+  maxRating: "",
 };
 
 export const DEFAULT_RESPONSE_SUGGESTION =
@@ -132,6 +135,7 @@ export function filtersAreActive(f: ReviewFiltersState): boolean {
       f.facilityId ||
       f.datePreset ||
       f.sentiment ||
+      f.maxRating ||
       f.customFrom ||
       f.customTo,
   );
@@ -161,6 +165,7 @@ export function filterReviews(
     if (filters.response && r.responseStatus !== filters.response) return false;
     if (filters.facilityId && r.facilityId !== filters.facilityId) return false;
     if (filters.sentiment && r.sentiment !== filters.sentiment) return false;
+    if (filters.maxRating && r.rating > Number(filters.maxRating)) return false;
     if (filters.datePreset === "week" && r.date < weekStart) return false;
     if (filters.datePreset === "month" && r.date < monthStart) return false;
     if (filters.datePreset === "custom") {
@@ -208,17 +213,20 @@ const REVIEWS_BY_VENUE: Record<VenueId, SeedBundle> = {
         text: "3 recent reviews mention court lighting.",
         facilityId: "a45-f4",
         linkFacilities: true,
+        applyFilters: { facilityId: "a45-f4", datePreset: "month" },
       },
       {
         id: "a45-i2",
         text: "2 reviews mention delayed check-in.",
         linkFacilities: false,
+        applyFilters: { search: "check-in", response: "Needs Response" },
       },
       {
         id: "a45-i3",
         text: "Badminton Court 2 has the highest review volume.",
         facilityId: "a45-f4",
         linkFacilities: true,
+        applyFilters: { facilityId: "a45-f4" },
       },
     ],
     reviews: [
@@ -494,17 +502,20 @@ const REVIEWS_BY_VENUE: Record<VenueId, SeedBundle> = {
         text: "2 reviews mention squash court humidity.",
         facilityId: "pune-f2",
         linkFacilities: true,
+        applyFilters: { facilityId: "pune-f2", sentiment: "Negative" },
       },
       {
         id: "pune-i2",
         text: "Box Cricket Cage leads review volume this month.",
         facilityId: "pune-f1",
         linkFacilities: true,
+        applyFilters: { facilityId: "pune-f1", datePreset: "month" },
       },
       {
         id: "pune-i3",
         text: "1 review flags parking confusion at peak hours.",
         linkFacilities: false,
+        applyFilters: { search: "parking" },
       },
     ],
     reviews: [
@@ -749,17 +760,20 @@ const REVIEWS_BY_VENUE: Record<VenueId, SeedBundle> = {
         text: "3 reviews praise rooftop padél views; 1 mentions wind.",
         facilityId: "mum-f1",
         linkFacilities: true,
+        applyFilters: { facilityId: "mum-f1" },
       },
       {
         id: "mum-i2",
         text: "Futsal court has the most unanswered reviews.",
         facilityId: "mum-f3",
         linkFacilities: true,
+        applyFilters: { facilityId: "mum-f3", response: "Needs Response" },
       },
       {
         id: "mum-i3",
         text: "2 reviews mention elevator wait times at peak.",
         linkFacilities: false,
+        applyFilters: { search: "elevator" },
       },
     ],
     reviews: [

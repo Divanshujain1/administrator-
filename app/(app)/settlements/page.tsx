@@ -1,5 +1,9 @@
 "use client";
-import { useState, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useVenue } from "@/components/operate/VenueContext";
+import { useBodyScrollLock } from "@/components/shell/useBodyScrollLock";
+import { downloadCsv } from "@/components/shell/exportCsv";
+import { printHtml } from "@/components/shell/printHtml";
 
 type SettlementStatus = "Paid" | "Processing" | "Scheduled" | "On hold";
 
@@ -37,18 +41,32 @@ function fmt(n: number) { return `₹${n.toLocaleString("en-IN")}`; }
 
 /* ─── Shared UI ──────────────────────────────────────────── */
 function Drawer({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: React.ReactNode }) {
+  useBodyScrollLock(open);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
   if (!open) return null;
   return (
-    <>
-      <button className="fixed inset-0 z-[70] scrim" onClick={onClose} aria-label="Close" />
-      <div className="fixed inset-y-0 right-0 z-[80] flex w-full max-w-[480px] flex-col border-l border-border bg-dark shadow-2xl">
+    <div className="fixed inset-0 z-[80] flex justify-end">
+      <button className="absolute inset-0 scrim" onClick={onClose} aria-label="Close" />
+      <aside
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="settlement-drawer-title"
+        className="relative z-[81] flex h-full w-full max-w-[480px] flex-col border-l border-border bg-dark shadow-2xl"
+      >
         <div className="flex items-center justify-between border-b border-border px-6 py-5">
-          <p className="text-base font-bold text-cream" style={{ fontFamily: "var(--font-syne)" }}>{title}</p>
-          <button onClick={onClose} className="grid h-8 w-8 place-items-center rounded-lg text-cream-dim hover:bg-dark2 hover:text-cream text-lg">✕</button>
+          <p id="settlement-drawer-title" className="text-base font-bold text-cream" style={{ fontFamily: "var(--font-syne)" }}>{title}</p>
+          <button onClick={onClose} className="grid h-8 w-8 place-items-center rounded-lg text-cream-dim hover:bg-dark2 hover:text-cream text-lg" aria-label="Close">✕</button>
         </div>
         <div className="flex-1 overflow-y-auto px-6 py-6 space-y-5">{children}</div>
-      </div>
-    </>
+      </aside>
+    </div>
   );
 }
 
@@ -134,7 +152,15 @@ function RunSettlementModal({ open, onClose, onConfirm, nextId }: { open: boolea
 }
 
 /* ─── Settlement Detail Drawer ───────────────────────────── */
-function SettlementDetailDrawer({ settlement, onClose }: { settlement: Settlement | null; onClose: () => void }) {
+function SettlementDetailDrawer({
+  settlement,
+  onClose,
+  onDownload,
+}: {
+  settlement: Settlement | null;
+  onClose: () => void;
+  onDownload: (settlement: Settlement) => void;
+}) {
   if (!settlement) return null;
   const commissionPct = Math.round((settlement.commission / settlement.gross) * 100);
   return (
@@ -200,7 +226,11 @@ function SettlementDetailDrawer({ settlement, onClose }: { settlement: Settlemen
         </div>
       </div>
 
-      <button className="w-full rounded-lg border border-border bg-dark2 py-2.5 text-sm font-semibold text-cream-dim hover:text-cream">
+      <button
+        type="button"
+        onClick={() => onDownload(settlement)}
+        className="w-full rounded-lg border border-border bg-dark2 py-2.5 text-sm font-semibold text-cream-dim hover:text-cream"
+      >
         ⬇ Download Statement PDF
       </button>
     </Drawer>
@@ -209,12 +239,22 @@ function SettlementDetailDrawer({ settlement, onClose }: { settlement: Settlemen
 
 /* ─── Main Page ──────────────────────────────────────────── */
 export default function SettlementsPage() {
+  const { selectedVenueId } = useVenue();
   const [settlements, setSettlements] = useState<Settlement[]>(SEED_SETTLEMENTS);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All statuses");
   const [runOpen, setRunOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    setSettlements(SEED_SETTLEMENTS.map((s) => ({ ...s })));
+    setSearch("");
+    setStatusFilter("All statuses");
+    setRunOpen(false);
+    setSelectedId(null);
+    setToast(null);
+  }, [selectedVenueId]);
 
   function showToast(msg: string) { setToast(msg); setTimeout(() => setToast(null), 2800); }
 
@@ -355,7 +395,31 @@ export default function SettlementsPage() {
       </div>
 
       <RunSettlementModal open={runOpen} onClose={() => setRunOpen(false)} onConfirm={addSettlement} nextId={nextStId} />
-      <SettlementDetailDrawer settlement={selected} onClose={() => setSelectedId(null)} />
+      <SettlementDetailDrawer
+        settlement={selected}
+        onClose={() => setSelectedId(null)}
+        onDownload={(s) => {
+          downloadCsv(
+            `${s.id}-statement.csv`,
+            ["ID", "Period", "Date", "Gross", "Commission", "Gateway", "Net", "Status", "Bank", "UTR"],
+            [[s.id, s.period, s.date, s.gross, s.commission, s.gateway, s.net, s.status, s.bank ?? "", s.utr ?? ""]],
+          );
+          printHtml(
+            `${s.id} statement`,
+            `<h1>Settlement ${s.id}</h1>
+             <p class="muted">${s.period} · ${s.date} · ${s.status}</p>
+             <table>
+               <tr><th>Gross</th><td>${fmt(s.gross)}</td></tr>
+               <tr><th>Commission</th><td>${fmt(s.commission)}</td></tr>
+               <tr><th>Gateway</th><td>${fmt(s.gateway)}</td></tr>
+               <tr><th>Net payout</th><td class="total">${fmt(s.net)}</td></tr>
+             </table>
+             <p class="muted">${s.bank ?? ""} ${s.utr ?? ""}</p>
+             <p class="muted">Exported locally from VenueOS. No payment provider was contacted.</p>`,
+          );
+          showToast("Statement exported");
+        }}
+      />
 
       {toast && (
         <div role="status" className="fixed bottom-6 left-1/2 z-[90] max-w-md -translate-x-1/2 rounded-lg border border-border bg-dark2 px-4 py-3 text-sm font-medium text-cream shadow-lg">

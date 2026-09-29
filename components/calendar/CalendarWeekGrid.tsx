@@ -16,18 +16,28 @@ type CalendarWeekGridProps = {
   anchorDate: string;
   items: CalendarItem[];
   selectedId: string | null;
+  dragOverKey: string | null;
+  draggingId: string | null;
   onSelectItem: (item: CalendarItem) => void;
   onOpenSlot: (dateKey: string, hour: number) => void;
   onDragStart: (item: CalendarItem) => void;
+  onDragOverSlot: (dateKey: string, hour: number) => void;
+  onDropSlot: (dateKey: string, hour: number) => void;
+  onDragLeave: () => void;
 };
 
 export default function CalendarWeekGrid({
   anchorDate,
   items,
   selectedId,
+  dragOverKey,
+  draggingId,
   onSelectItem,
   onOpenSlot,
   onDragStart,
+  onDragOverSlot,
+  onDropSlot,
+  onDragLeave,
 }: CalendarWeekGridProps) {
   const weekStart = startOfWeekMonday(anchorDate);
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
@@ -64,17 +74,30 @@ export default function CalendarWeekGrid({
               {formatHourLabel(hour)}
             </div>
             {days.map((dayKey) => {
+              const slotKey = `${dayKey}:${hour}`;
               const slotItems = items.filter(
                 (i) => i.date === dayKey && startHourFromTime(i.startTime) === hour,
               );
+              const over = dragOverKey === slotKey;
               return (
                 <div
-                  key={`${dayKey}:${hour}`}
+                  key={slotKey}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect = draggingId ? "move" : "none";
+                    onDragOverSlot(dayKey, hour);
+                  }}
+                  onDragLeave={onDragLeave}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    onDropSlot(dayKey, hour);
+                  }}
                   onClick={() => {
                     if (slotItems.length === 0) onOpenSlot(dayKey, hour);
                   }}
                   className={[
                     "group relative min-h-[68px] border-b border-r border-border bg-black p-1.5 last:border-r-0",
+                    over ? "bg-orange-dim" : "",
                     slotItems.length === 0 ? "cursor-pointer hover:bg-dark2" : "",
                   ].join(" ")}
                 >

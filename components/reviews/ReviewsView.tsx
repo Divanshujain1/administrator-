@@ -11,6 +11,7 @@ import ReviewList from "./ReviewList";
 import ReviewInsights from "./ReviewInsights";
 import ReviewDetailDrawer from "./ReviewDetailDrawer";
 import ReviewResponseDrawer from "./ReviewResponseDrawer";
+import { downloadCsv } from "@/components/shell/exportCsv";
 import {
   computeReviewMetrics,
   EMPTY_REVIEW_FILTERS,
@@ -66,12 +67,34 @@ export default function ReviewsView() {
   const selected = reviews.find((r) => r.id === selectedId) ?? null;
   const respondReview = reviews.find((r) => r.id === respondId) ?? null;
 
-  function comingSoon(label: string) {
-    setToast(`${label} — coming soon`);
-  }
-
   function openRespond(id: string) {
     setRespondId(id);
+  }
+
+  function exportVisible() {
+    downloadCsv(
+      "reviews.csv",
+      ["Reviewer", "Rating", "Date", "Facility", "Sentiment", "Response status", "Text", "Response"],
+      visible.map((r) => [
+        r.reviewerName,
+        r.rating,
+        r.date,
+        r.facilityName,
+        r.sentiment,
+        r.responseStatus,
+        r.text,
+        r.response ?? "",
+      ]),
+    );
+    setToast("Reviews exported");
+  }
+
+  function applyInsightFilters(next: Partial<ReviewFiltersState>) {
+    setFilters({
+      ...EMPTY_REVIEW_FILTERS,
+      ...next,
+    });
+    setToast("Showing matching reviews");
   }
 
   function onSendResponse(reviewId: string, response: string) {
@@ -89,7 +112,7 @@ export default function ReviewsView() {
       ),
     );
     setRespondId(null);
-    setToast("Response sent");
+    setToast("Review response saved");
   }
 
   return (
@@ -97,7 +120,7 @@ export default function ReviewsView() {
       <ReviewsHeader
         venueName={selectedVenue.name}
         venueLocation={selectedVenue.location}
-        onExport={() => comingSoon("Export")}
+        onExport={exportVisible}
       />
 
       <ReviewMetricsStrip metrics={metrics} />
@@ -105,7 +128,7 @@ export default function ReviewsView() {
       <ReviewInsights
         insights={insights}
         onFacilityLink={() => router.push("/facilities")}
-        onComingSoon={comingSoon}
+        onApplyFilters={applyInsightFilters}
       />
 
       <ReviewFilters

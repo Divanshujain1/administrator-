@@ -5,11 +5,11 @@ import OperateSelect from "@/components/shell/OperateSelect";
 import { useBodyScrollLock } from "@/components/shell/useBodyScrollLock";
 import {
   BOOKING_SOURCES,
-  MOCK_CUSTOMERS,
   durationMinutes,
   findScheduleConflict,
   formatDateKey,
   type Booking,
+  type BookingCustomer,
   type BookingFacility,
   type BookingSource,
   type PaymentStatus,
@@ -21,9 +21,10 @@ type NewBookingDrawerProps = {
   venueId: VenueId;
   facilities: BookingFacility[];
   bookings: Booking[];
+  customers: BookingCustomer[];
   onClose: () => void;
   onCreate: (booking: Omit<Booking, "id" | "createdAt">) => void;
-  onComingSoon: (label: string) => void;
+  onCreateCustomer: () => void;
 };
 
 type FormState = {
@@ -67,9 +68,10 @@ export default function NewBookingDrawer({
   venueId,
   facilities,
   bookings,
+  customers,
   onClose,
   onCreate,
-  onComingSoon,
+  onCreateCustomer,
 }: NewBookingDrawerProps) {
   const [form, setForm] = useState<FormState>(emptyForm);
   useBodyScrollLock(open);
@@ -132,7 +134,8 @@ export default function NewBookingDrawer({
 
   function submit() {
     if (!canCreate || !facility) return;
-    const customer = MOCK_CUSTOMERS[Number(form.customerIndex)] ?? MOCK_CUSTOMERS[0];
+    const customer = customers[Number(form.customerIndex)] ?? customers[0];
+    if (!customer) return;
     const total = Number(form.totalAmount) || 0;
     let paymentStatus: PaymentStatus = "Pending";
     let paidAmount = 0;
@@ -270,7 +273,7 @@ export default function NewBookingDrawer({
               </label>
               <button
                 type="button"
-                onClick={() => onComingSoon("Create customer")}
+                onClick={onCreateCustomer}
                 className="text-[11px] font-semibold text-orange hover:underline"
               >
                 Create customer
@@ -281,7 +284,7 @@ export default function NewBookingDrawer({
               className={field}
               value={form.customerIndex}
               onChange={(customerIndex) => set("customerIndex", customerIndex)}
-              options={MOCK_CUSTOMERS.map((c, i) => ({
+              options={customers.map((c, i) => ({
                 value: String(i),
                 label: `${c.name} · ${c.phone}`,
               }))}
