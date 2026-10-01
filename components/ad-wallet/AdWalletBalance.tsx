@@ -22,7 +22,7 @@ export default function AdWalletBalance({
       accent: false,
     },
     { label: "Total Added", value: formatInr(totalAdded), accent: false },
-  ];
+  ]; 
 
   return (
     <section className="mb-6">
