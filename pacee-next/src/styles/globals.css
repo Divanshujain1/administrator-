@@ -299,3 +299,32 @@ a.match-card,a.event-large,a.activity-card{color:inherit;text-decoration:none;di
   .event-book-card,.event-detail-card{padding:16px}
   .event-book-card h1{font-size:30px}
 }
+
+.legal-page{padding:56px 0 88px;background:var(--paper);color:var(--ink)}
+.legal-page h1{font-size:clamp(36px,5vw,56px);line-height:.95;letter-spacing:-.045em;font-weight:850;margin:0 0 36px;white-space:nowrap}
+.legal-layout{display:grid;grid-template-columns:minmax(0,1fr) 240px;gap:64px;align-items:start}
+.legal-meta{font-size:14px;color:var(--ink);margin:0 0 8px}
+.legal-h2{font-size:22px;font-weight:800;letter-spacing:-.03em;line-height:1.15;margin:48px 0 14px;scroll-margin-top:110px;color:var(--ink)}
+.legal-p{font-size:16px;line-height:1.75;color:var(--muted);margin:0 0 14px}
+.legal-list{padding-left:20px;margin:0 0 14px;color:var(--muted);font-size:16px;line-height:1.75}
+.legal-list strong{color:var(--ink);font-weight:800}
+.legal-link{color:var(--orange);font-weight:800}
+.legal-toc{position:sticky;top:110px}
+.legal-toc-heading{font-size:16px;font-weight:800;margin:0 0 16px;color:var(--ink)}
+.legal-toc-toggle{display:none}
+.legal-toc-nav{display:block}
+.legal-toc-link{display:block;font-size:16px;line-height:1.45;color:var(--muted);text-decoration:none;padding:7px 0 7px 12px;border-left:1px solid var(--line)}
+.legal-toc-link:hover,.legal-toc-link:focus-visible{color:var(--ink);border-left-color:var(--orange);outline:none}
+@media(max-width:860px){
+  .legal-layout{grid-template-columns:1fr;gap:28px}
+  .legal-toc{position:static;order:-1}
+  .legal-toc-heading{display:none}
+  .legal-toc-toggle{display:flex;align-items:center;justify-content:space-between;width:100%;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);font-family:inherit;font-size:16px;font-weight:700;text-align:left}
+  .legal-toc-toggle:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
+  .legal-toc-chevron{width:8px;height:8px;margin-left:12px;border-right:2px solid var(--ink);border-bottom:2px solid var(--ink);transform:rotate(45deg);transition:transform .2s ease;flex-shrink:0}
+  .legal-toc-chevron.open{transform:rotate(225deg);margin-top:4px}
+  .legal-toc-nav{display:none;margin-top:8px;padding:8px;border:1px solid var(--line);border-radius:12px;background:#fff}
+  .legal-toc-nav.open{display:block}
+  .legal-toc-link{border-left:0;border-radius:8px;padding:12px 14px}
+  .legal-toc-link:hover,.legal-toc-link:focus-visible{background:rgba(17,17,15,.05);border-left-color:transparent}
+}

@@ -33,8 +33,9 @@ export default function Footer() {
           </div>
           <div>
             <h4>Legal</h4>
-            <a href="#">Privacy</a>
-            <a href="#">Terms</a>
+            <Link href="/privacy">Privacy</Link>
+            <Link href="/terms">Terms</Link>
+            <Link href="/delete-account">Delete Account</Link>
             <a href="#">Community Guidelines</a>
           </div>
         </div>
