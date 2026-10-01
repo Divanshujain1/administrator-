@@ -5,10 +5,12 @@ import {
   useContext,
   useMemo,
   useState,
+  useEffect,
   type ReactNode,
 } from "react";
 
-export type VenueId = "arena-45" | "apex-sports-pune" | "urban-play-mumbai";
+
+export type VenueId = string;
 
 export type OperateVenue = {
   id: VenueId;
@@ -41,27 +43,71 @@ type VenueContextValue = {
   selectedVenueId: VenueId;
   selectedVenue: OperateVenue;
   setSelectedVenueId: (id: VenueId) => void;
+  setPrimaryVenue: (venue: { id: string | number; name: string; city?: string; location?: string }) => void;
 };
 
 const VenueContext = createContext<VenueContextValue | null>(null);
 
 export function VenueProvider({ children }: { children: ReactNode }) {
+  const [venuesList, setVenuesList] = useState<OperateVenue[]>(OPERATE_VENUES);
   const [selectedVenueId, setSelectedVenueId] = useState<VenueId>(DEFAULT_VENUE_ID);
+
+  // Initialize from saved primary venue if available
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem("venueos_primary_venue");
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (parsed?.name) {
+          const customVenue: OperateVenue = {
+            id: String(parsed.id || "primary-venue"),
+            name: parsed.name,
+            location: parsed.city || parsed.location || "Main Campus",
+          };
+          setVenuesList((prev) => {
+            const exists = prev.some((v) => v.id === customVenue.id || v.name === customVenue.name);
+            return exists ? prev : [customVenue, ...prev];
+          });
+          setSelectedVenueId(customVenue.id);
+        }
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
+  const setPrimaryVenue = (v: { id: string | number; name: string; city?: string; location?: string }) => {
+    const venueObj: OperateVenue = {
+      id: String(v.id || "primary-venue"),
+      name: v.name,
+      location: v.city || v.location || "Main Campus",
+    };
+    try {
+      localStorage.setItem("venueos_primary_venue", JSON.stringify(venueObj));
+    } catch {}
+    setVenuesList((prev) => {
+      const filtered = prev.filter((item) => item.id !== venueObj.id && item.name !== venueObj.name);
+      return [venueObj, ...filtered];
+    });
+    setSelectedVenueId(venueObj.id);
+  };
 
   const value = useMemo<VenueContextValue>(() => {
     const selectedVenue =
-      OPERATE_VENUES.find((v) => v.id === selectedVenueId) ?? OPERATE_VENUES[0];
+      venuesList.find((v) => v.id === selectedVenueId) ?? venuesList[0] ?? OPERATE_VENUES[0];
 
     return {
-      venues: OPERATE_VENUES,
+      venues: venuesList,
       selectedVenueId: selectedVenue.id,
       selectedVenue,
       setSelectedVenueId,
+      setPrimaryVenue,
     };
-  }, [selectedVenueId]);
+  }, [selectedVenueId, venuesList]);
 
   return <VenueContext.Provider value={value}>{children}</VenueContext.Provider>;
 }
+
 
 export function useVenue() {
   const ctx = useContext(VenueContext);
