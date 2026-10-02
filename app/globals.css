@@ -211,23 +211,57 @@ html:not(.light) .operate-select-menu {
 .operate-select-option {
   background-color: transparent;
   color: var(--cream);
+  border: 1px solid transparent;
+  border-radius: 8px;
   transition:
     background-color 100ms ease,
+    border-color 100ms ease,
     color 100ms ease;
 }
 
 .operate-select-option:hover,
 .operate-select-option.is-active {
-  background-color: var(--orange-dim);
-  color: var(--cream);
+  background-color: transparent;
+  border-color: var(--orange);
+  color: var(--orange);
 }
 
 .operate-select-option[aria-selected="true"],
 .operate-select-option[aria-selected="true"]:hover,
 .operate-select-option[aria-selected="true"].is-active {
   background-color: var(--orange);
+  border-color: var(--orange);
   color: var(--ink);
   font-weight: 600;
+}
+
+.operate-select-footer {
+  border: 1px solid transparent;
+  color: var(--cream-dim);
+  transition:
+    border-color 100ms ease,
+    color 100ms ease;
+}
+
+.operate-select-footer:hover {
+  background-color: transparent;
+  border-color: var(--orange);
+  color: var(--orange);
+}
+
+html.light .operate-select-option:hover,
+html.light .operate-select-option.is-active,
+html.light .operate-select-footer:hover {
+  border-color: #2f5200;
+  color: #2f5200;
+}
+
+html.light .operate-select-option[aria-selected="true"],
+html.light .operate-select-option[aria-selected="true"]:hover,
+html.light .operate-select-option[aria-selected="true"].is-active {
+  background-color: var(--orange);
+  border-color: #2f5200;
+  color: var(--ink);
 }
 
 input[type="time"]::-webkit-calendar-picker-indicator,

@@ -95,7 +95,6 @@ export default function LoginPage() {
         email = result.email;
       }
 
-      // Sign in via Firebase
       const cred = await signInWithEmailAndPassword(auth, email, password);
       const idToken = await cred.user.getIdToken();
 

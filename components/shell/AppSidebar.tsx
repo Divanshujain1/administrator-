@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { NAV_GROUPS } from "@/components/navigation/nav";
 import { useQuickBooking } from "@/components/bookings/QuickBookingContext";
 import { useVenue, type VenueId } from "@/components/operate/VenueContext";
+import AddVenueDrawer from "@/components/shell/AddVenueDrawer";
 import OperateSelect from "@/components/shell/OperateSelect";
 import ThemeToggle from "@/components/shell/ThemeToggle";
 
@@ -23,9 +24,11 @@ type AppSidebarProps = {
 
 export default function AppSidebar({ collapsed, onToggleCollapsed }: AppSidebarProps) {
   const pathname = usePathname();
-  const { venues, selectedVenueId, setSelectedVenueId } = useVenue();
+  const { venues, selectedVenueId, setSelectedVenueId, addVenue } = useVenue();
   const { openQuickBooking } = useQuickBooking();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [addVenueOpen, setAddVenueOpen] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
 
   useEffect(() => {
     setMobileOpen(false);
@@ -43,6 +46,17 @@ export default function AppSidebar({ collapsed, onToggleCollapsed }: AppSidebarP
   function onQuickBooking() {
     setMobileOpen(false);
     openQuickBooking();
+  }
+
+  function openAddVenue(event?: { preventDefault: () => void; stopPropagation: () => void }) {
+    event?.preventDefault();
+    event?.stopPropagation();
+    setAddVenueOpen(true);
+  }
+
+  function showToast(message: string) {
+    setToast(message);
+    window.setTimeout(() => setToast(null), 2800);
   }
 
   const selectedVenue = venues.find((v) => v.id === selectedVenueId) ?? venues[0];
@@ -107,16 +121,31 @@ export default function AppSidebar({ collapsed, onToggleCollapsed }: AppSidebarP
                 value: venue.id,
                 label: venue.name,
               }))}
+              footerAction={{
+                label: "+ Add another venue",
+                onClick: () => openAddVenue(),
+              }}
             />
           </div>
         </div>
         {collapsed ? (
-          <div
-            className="mx-auto hidden h-9 w-9 items-center justify-center rounded-lg border border-border bg-dark2 text-[11px] font-bold text-cream-dim min-[901px]:flex"
-            title={selectedVenue?.name}
-            aria-label={`Workspace: ${selectedVenue?.name ?? ""}`}
-          >
-            {(selectedVenue?.name ?? "?").slice(0, 1)}
+          <div className="relative mx-auto hidden h-9 w-9 min-[901px]:block">
+            <div
+              className="mx-auto hidden h-9 w-9 items-center justify-center rounded-lg border border-border bg-dark2 text-[11px] font-bold text-cream-dim min-[901px]:flex"
+              title={selectedVenue?.name}
+              aria-label={`Workspace: ${selectedVenue?.name ?? ""}`}
+            >
+              {(selectedVenue?.name ?? "?").slice(0, 1)}
+            </div>
+            <button
+              type="button"
+              aria-label="Add another venue"
+              title="Add another venue"
+              onClick={openAddVenue}
+              className="absolute -right-1.5 -bottom-1.5 z-10 grid h-4 w-4 place-items-center rounded-full border border-border bg-dark text-[11px] leading-none font-bold text-cream-dim hover:border-orange hover:text-cream focus:outline-none focus:shadow-[0_0_0_3px_var(--orange-dim)]"
+            >
+              +
+            </button>
           </div>
         ) : null}
       </div>
@@ -253,6 +282,25 @@ export default function AppSidebar({ collapsed, onToggleCollapsed }: AppSidebarP
       ) : null}
 
       {sidebar}
+
+      <AddVenueDrawer
+        open={addVenueOpen}
+        onClose={() => setAddVenueOpen(false)}
+        onCreate={(draft) => {
+          addVenue(draft);
+          setAddVenueOpen(false);
+          showToast("Venue created");
+        }}
+      />
+
+      {toast ? (
+        <div
+          role="status"
+          className="fixed bottom-6 left-1/2 z-[90] max-w-md -translate-x-1/2 rounded-lg border border-border bg-dark2 px-4 py-3 text-sm font-medium text-cream shadow-lg"
+        >
+          ✓ {toast}
+        </div>
+      ) : null}
     </>
   );
 }
