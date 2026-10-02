@@ -24,6 +24,7 @@ import {
   fetchMySportSkills,
   profileDisplayName,
   type AvailabilityWindow,
+  type Profile,
   type Group,
   type MatchPreview,
   type PlayingArea,
@@ -80,6 +81,35 @@ async function loadOne<T>(work: () => Promise<T>): Promise<{ value: T | null; er
 
 function joinMeta(values: Array<string | number | null | undefined>) {
   return values.filter((value) => value !== null && value !== undefined && value !== "").join(" · ");
+}
+
+function hasText(value: string | null | undefined) {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
+function profileCompletion(profile: Profile | null) {
+  const fields = [
+    { label: "photo", complete: hasText(profile?.profilePhotoUrl) },
+    {
+      label: "name",
+      complete: hasText(profile?.firstName) || hasText(profile?.lastName) || hasText(profile?.displayName),
+    },
+    { label: "age", complete: Number(profile?.age) > 0 },
+    { label: "gender", complete: hasText(profile?.gender) },
+    { label: "city", complete: hasText(profile?.city) },
+    { label: "bio", complete: hasText(profile?.bio) },
+    { label: "skill level", complete: hasText(profile?.skillLevel) },
+    { label: "sports", complete: Array.isArray(profile?.sports) && profile.sports.length > 0 },
+  ];
+  const missing = fields.filter((field) => !field.complete).map((field) => field.label);
+  const percent = Math.round(((fields.length - missing.length) / fields.length) * 100);
+  let hint = "Your profile is complete!";
+  if (missing.length === 1) hint = `Add your ${missing[0]} to complete your profile.`;
+  else if (missing.length > 1) {
+    const list = `${missing.slice(0, -1).join(", ")} and ${missing[missing.length - 1]}`;
+    hint = `Complete your profile by adding your ${list}.`;
+  }
+  return { percent, hint };
 }
 
 function MatchRows({ matches }: { matches: MatchPreview[] }) {
@@ -175,6 +205,8 @@ export default function ProfilePage() {
   const meta = profile ? joinMeta([profile.gender, profile.age, profile.city]) : "";
   const photo = profile?.profilePhotoUrl || profile?.photoURL || "";
   const stats = companion.stats;
+  const completion = profileCompletion(profile);
+  const showAchievements = Boolean(stats && (stats.mvpCount > 0 || stats.competitiveRatings.length > 0));
 
   return (
     <div className="product-page">
@@ -190,7 +222,20 @@ export default function ProfilePage() {
                   <div className="profile-avatar-lg">{photo ? <img src={photo} alt="" /> : null}</div>
                   <div className="profile-id-copy">
                     <h1 id="profileName">{name}</h1>
-                    <span>{meta}</span>
+                    {meta ? <span>{meta}</span> : null}
+                    {hasText(profile?.bio) ? <p className="profile-bio">{profile?.bio}</p> : null}
+                    {profile && completion.percent < 100 ? (
+                      <div className="profile-complete">
+                        <div>
+                          <b>{completion.percent}%</b>
+                          <em>complete</em>
+                        </div>
+                        <div className="profile-complete-track" aria-hidden="true">
+                          <span style={{ width: `${completion.percent}%` }} />
+                        </div>
+                        <small>{completion.hint}</small>
+                      </div>
+                    ) : null}
                     {profileError ? <span>{profileError}</span> : null}
                   </div>
                 </div>
@@ -213,23 +258,20 @@ export default function ProfilePage() {
               </section>
             ) : null}
 
-            <section className="product-card">
+            <section className="product-card overview-card">
               <div className="eyebrow">Quick overview</div>
               {companion.statsError ? <p className="small">{companion.statsError}</p> : null}
               {stats ? (
                 <div className="profile-kpis" style={{ marginTop: 18 }}>
-                  <div className="profile-kpi green">
-                    <div className="kpi-icon">✓</div>
+                  <div className="profile-kpi">
                     <b>{stats.reliabilityScore}</b>
                     <span>Reliability</span>
                   </div>
-                  <div className="profile-kpi orange">
-                    <div className="kpi-icon">⚡</div>
+                  <div className="profile-kpi">
                     <b>{stats.matchesPlayed}</b>
                     <span>Matches</span>
                   </div>
-                  <div className="profile-kpi pink">
-                    <div className="kpi-icon">▥</div>
+                  <div className="profile-kpi">
                     <b>{stats.groupsCount}</b>
                     <span>Groups</span>
                   </div>
@@ -240,21 +282,9 @@ export default function ProfilePage() {
             <section className="product-card" id="sports">
               <h2>My sports</h2>
               {companion.skillsError ? <p className="small">{companion.skillsError}</p> : null}
-              <div className="sports-list">
-                {(profile?.sports ?? []).map((sport) => {
-                  const skill = companion.skills.find((row) => row.sportName === sport);
-                  return (
-                    <div className="sport-row" key={sport}>
-                      <div className="sport-icon">{sport.slice(0, 1)}</div>
-                      <div>
-                        <strong>{sport}</strong>
-                        <span></span>
-                      </div>
-                      {skill ? <span className="sport-level">{skill.skillLevel}</span> : null}
-                    </div>
-                  );
-                })}
-              </div>
+              {companionReady && (profile?.sports ?? []).length === 0 && !companion.skillsError ? (
+                <p className="profile-empty">Pick the sports you play.</p>
+              ) : null}
               {profile ? (
                 <SportsEditor
                   token={token}
@@ -268,6 +298,9 @@ export default function ProfilePage() {
             <section className="product-card">
               <h2>My groups</h2>
               {companion.groupsError ? <p className="small">{companion.groupsError}</p> : null}
+              {companionReady && companion.groups.length === 0 && !companion.groupsError ? (
+                <p className="profile-empty">No groups yet.</p>
+              ) : null}
               <div className="profile-groups">
                 {companion.groups.map((group) => (
                   <div className="group-card" key={group.id}>
@@ -282,6 +315,9 @@ export default function ProfilePage() {
             <section className="product-card">
               <h2>My gallery</h2>
               {companion.photosError ? <p className="small">{companion.photosError}</p> : null}
+              {companionReady && companion.photos.length === 0 && !companion.photosError ? (
+                <p className="profile-empty">No photos yet.</p>
+              ) : null}
               <div className="gallery-grid">
                 {companion.photos.map((item) => (
                   <div className="gallery-item" key={item.id}>
@@ -295,13 +331,21 @@ export default function ProfilePage() {
             <section className="product-card">
               <h2>Upcoming matches</h2>
               {companion.matchesError ? <p className="small">{companion.matchesError}</p> : null}
-              <MatchRows matches={companion.upcoming} />
+              {companionReady && companion.upcoming.length === 0 && !companion.matchesError ? (
+                <p className="profile-empty">No upcoming matches.</p>
+              ) : (
+                <MatchRows matches={companion.upcoming} />
+              )}
             </section>
 
             <section className="product-card">
               <h2>Recent matches</h2>
               {companion.matchesError ? <p className="small">{companion.matchesError}</p> : null}
-              <MatchRows matches={companion.recent} />
+              {companionReady && companion.recent.length === 0 && !companion.matchesError ? (
+                <p className="profile-empty">No recent matches.</p>
+              ) : (
+                <MatchRows matches={companion.recent} />
+              )}
             </section>
           </div>
 
@@ -310,6 +354,13 @@ export default function ProfilePage() {
               <h3>Availability & preferred areas</h3>
               <div className="availability-box">
                 {companion.windowsError ? <p className="small">{companion.windowsError}</p> : null}
+                {companionReady &&
+                companion.windows.length === 0 &&
+                companion.areas.length === 0 &&
+                !companion.windowsError &&
+                !companion.areasError ? (
+                  <p className="profile-empty">Add when you usually play.</p>
+                ) : null}
                 {companion.windows.map((window) => (
                   <div className="availability-row" key={window.id}>
                     <div className="icon">◷</div>
@@ -345,36 +396,27 @@ export default function ProfilePage() {
               <AccountSecurity token={token} user={user} />
             </section>
 
-            <section className="product-card">
-              <h3>Achievements</h3>
-              {companion.statsError ? <p className="small">{companion.statsError}</p> : null}
-              <div className="profile-groups">
-                {stats ? (
-                  <>
+            {showAchievements && stats ? (
+              <section className="product-card">
+                <h3>Achievements</h3>
+                <div className="profile-groups">
+                  {stats.mvpCount > 0 ? (
                     <div className="group-card">
                       <strong>{stats.mvpCount}</strong>
                       <span>MVP</span>
                     </div>
-                    <div className="group-card">
-                      <strong>{stats.groupsCount}</strong>
-                      <span>Groups</span>
+                  ) : null}
+                  {stats.competitiveRatings.map((row) => (
+                    <div className="group-card" key={`${row.sport}-${row.format}`}>
+                      <strong>
+                        {row.sport} {row.rating}
+                      </strong>
+                      <span>{row.format}</span>
                     </div>
-                    <div className="group-card">
-                      <strong>{stats.matchesPlayed}</strong>
-                      <span>Matches</span>
-                    </div>
-                  </>
-                ) : null}
-                {(stats?.competitiveRatings ?? []).map((row) => (
-                  <div className="group-card" key={`${row.sport}-${row.format}`}>
-                    <strong>
-                      {row.sport} {row.rating}
-                    </strong>
-                    <span>{row.format}</span>
-                  </div>
-                ))}
-              </div>
-            </section>
+                  ))}
+                </div>
+              </section>
+            ) : null}
           </aside>
         </div>
         {!companionReady ? (

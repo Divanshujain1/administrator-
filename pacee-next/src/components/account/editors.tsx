@@ -1,7 +1,7 @@
 "use client";
 
 import type { User } from "firebase/auth";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { authMessage, isGoogleOnlyUser, logout, setPasswordForGoogleUser } from "@/lib/auth";
 import {
@@ -196,6 +196,78 @@ export function PhotoEditor({
   );
 }
 
+function ThemeSelect({
+  value,
+  placeholder,
+  options,
+  disabled,
+  ariaLabel,
+  onChange,
+}: {
+  value: string;
+  placeholder: string;
+  options: { value: string; label: string }[];
+  disabled?: boolean;
+  ariaLabel: string;
+  onChange: (value: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const current = options.find((option) => option.value === value);
+
+  useEffect(() => {
+    if (!open) return;
+    function onPointer(event: MouseEvent) {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    }
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") setOpen(false);
+    }
+    document.addEventListener("mousedown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  return (
+    <div className={`theme-select${open ? " open" : ""}`} ref={rootRef}>
+      <button
+        type="button"
+        className="theme-select-trigger"
+        aria-label={ariaLabel}
+        aria-expanded={open}
+        disabled={disabled}
+        onClick={() => setOpen((currentOpen) => !currentOpen)}
+      >
+        <span className={current ? "" : "placeholder"}>{current?.label || placeholder}</span>
+      </button>
+      {open ? (
+        <ul className="theme-select-menu" role="listbox">
+          {options.map((option) => (
+            <li key={option.value || "empty"}>
+              <button
+                type="button"
+                role="option"
+                aria-selected={option.value === value}
+                className={option.value === value ? "on" : ""}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => {
+                  onChange(option.value);
+                  setOpen(false);
+                }}
+              >
+                {option.label}
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
 export function SportsEditor({
   token,
   sports,
@@ -222,21 +294,29 @@ export function SportsEditor({
       .catch((err) => setMessage(authMessage(err)));
   }, [token]);
 
-  function toggle(name: string) {
-    setPicked((current) => {
-      if (current.includes(name)) return current.filter((item) => item !== name);
-      if (current.length >= MAX_SPORTS) return current;
-      return [...current, name];
-    });
-  }
-
-  async function save() {
+  async function persist(next: string[]) {
+    const previous = picked;
+    setPicked(next);
     setBusy(true);
     setMessage("");
     try {
-      await saveSports(token, picked);
+      await saveSports(token, next);
       await onChanged();
-      setMessage("Sports saved.");
+    } catch (err) {
+      setPicked(previous);
+      setMessage(authMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function changeSkill(sportId: string | number, skillLevel: string) {
+    setBusy(true);
+    setMessage("");
+    try {
+      if (skillLevel) await setSportSkill(token, sportId, skillLevel);
+      else await removeSportSkill(token, sportId);
+      await onChanged();
     } catch (err) {
       setMessage(authMessage(err));
     } finally {
@@ -244,70 +324,61 @@ export function SportsEditor({
     }
   }
 
+  const available = catalog.filter((sport) => !picked.includes(sport.name));
+
   return (
-    <div className="account-form">
-      <div className="choice-grid">
-        {catalog.map((sport) => (
-          <button
-            type="button"
-            key={sport.id}
-            className={`choice${picked.includes(sport.name) ? " on" : ""}`}
-            onClick={() => toggle(sport.name)}
-          >
-            {sport.name}
-          </button>
-        ))}
-      </div>
-      <div className="account-actions">
-        <button type="button" className="btn btn-dark" disabled={busy} onClick={() => void save()}>
-          Save sports
-        </button>
-      </div>
-      {picked.map((name) => {
-        const option = catalog.find((sport) => sport.name === name);
-        const current = skills.find((skill) => skill.sportName === name)?.skillLevel || "";
-        if (!option) return null;
-        return (
-          <div className="row" key={option.id}>
-            <label>
-              {name} skill
-              <select
+    <div className="sport-editor">
+      <ThemeSelect
+        ariaLabel="Add a sport"
+        value=""
+        placeholder={picked.length >= MAX_SPORTS ? "Five sports selected" : "Choose a sport"}
+        disabled={busy || picked.length >= MAX_SPORTS}
+        options={available.map((sport) => ({ value: sport.name, label: sport.name }))}
+        onChange={(name) => {
+          if (!name || picked.includes(name) || picked.length >= MAX_SPORTS) return;
+          void persist([...picked, name]);
+        }}
+      />
+      <div className="sport-editor-list">
+        {picked.map((name) => {
+          const option = catalog.find((sport) => sport.name === name);
+          const current = skills.find((skill) => skill.sportName === name)?.skillLevel || "";
+          return (
+            <div className="sport-editor-row" key={name}>
+              <strong>{name}</strong>
+              <ThemeSelect
+                ariaLabel={`${name} skill`}
                 value={current}
-                onChange={(event) => {
-                  const skillLevel = event.target.value;
-                  if (!skillLevel) return;
-                  setBusy(true);
-                  void setSportSkill(token, option.id, skillLevel)
-                    .then(() => onChanged())
-                    .catch((err) => setMessage(authMessage(err)))
-                    .finally(() => setBusy(false));
+                placeholder="No skill yet"
+                disabled={busy || !option}
+                options={[
+                  { value: "", label: "No skill yet" },
+                  ...LEVELS.map((level) => ({
+                    value: level,
+                    label: level.charAt(0).toUpperCase() + level.slice(1),
+                  })),
+                ]}
+                onChange={(skillLevel) => {
+                  if (!option) return;
+                  void changeSkill(option.id, skillLevel);
                 }}
-              >
-                <option value="">Set skill</option>
-                {LEVELS.map((level) => (
-                  <option key={level} value={level}>
-                    {level}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <div className="account-actions">
+              />
               <button
                 type="button"
-                className="text-btn"
-                onClick={() => {
-                  void removeSportSkill(token, option.id)
-                    .then(() => onChanged())
-                    .catch((err) => setMessage(authMessage(err)));
-                }}
+                className="sport-delete"
+                aria-label={`Delete ${name}`}
+                disabled={busy}
+                onClick={() => void persist(picked.filter((item) => item !== name))}
               >
-                Clear skill
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M4 7h16M9 7V5h6v2M8 7l1 13h6l1-13" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
               </button>
             </div>
-          </div>
-        );
-      })}
-      <Notice text={message} kind={message === "Sports saved." ? "ok" : "error"} />
+          );
+        })}
+      </div>
+      <Notice text={message} kind="error" />
     </div>
   );
 }

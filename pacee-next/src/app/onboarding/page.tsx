@@ -3,7 +3,6 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
-import { WELCOME_KEY } from "@/components/WelcomeReveal";
 import { api } from "@/lib/api";
 import { authMessage, needsOnboarding } from "@/lib/auth";
 import {
@@ -414,8 +413,7 @@ export default function OnboardingPage() {
       await new Promise((resolve) => window.setTimeout(resolve, wait));
       setLeaving(true);
       window.setTimeout(() => {
-        window.sessionStorage.setItem(WELCOME_KEY, "1");
-        router.replace("/");
+        router.replace("/profile");
       }, 420);
     } catch (err) {
       finishingRef.current = false;
