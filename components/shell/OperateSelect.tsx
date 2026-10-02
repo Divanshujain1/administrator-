@@ -16,6 +16,10 @@ type OperateSelectProps = {
   className?: string;
   "aria-label"?: string;
   disabled?: boolean;
+  footerAction?: {
+    label: string;
+    onClick: () => void;
+  };
 };
 
 export default function OperateSelect({
@@ -26,6 +30,7 @@ export default function OperateSelect({
   className = "",
   "aria-label": ariaLabel,
   disabled = false,
+  footerAction,
 }: OperateSelectProps) {
   const autoId = useId();
   const selectId = id ?? autoId;
@@ -133,13 +138,15 @@ export default function OperateSelect({
       </button>
 
       {open ? (
-        <ul
-          id={listId}
-          role="listbox"
-          aria-labelledby={selectId}
-          tabIndex={-1}
-          onKeyDown={onListKeyDown}
-          className="operate-select-menu absolute top-[calc(100%+4px)] right-0 left-0 z-[120] max-h-60 overflow-y-auto rounded-lg border border-border bg-dark2 py-1 shadow-xl"
+        <div className="operate-select-menu absolute top-[calc(100%+4px)] right-0 left-0 z-[120] flex max-h-60 flex-col overflow-hidden rounded-lg border border-border bg-dark2 shadow-xl">
+          <ul
+            id={listId}
+            role="listbox"
+            aria-labelledby={selectId}
+            tabIndex={-1}
+            onKeyDown={onListKeyDown}
+          className="min-h-0 flex-1 overflow-y-auto py-1"
+          onMouseLeave={() => setActiveIndex(-1)}
         >
           {options.map((opt, index) => {
             const isSelected = opt.value === value;
@@ -167,7 +174,25 @@ export default function OperateSelect({
               </li>
             );
           })}
-        </ul>
+          </ul>
+          {footerAction ? (
+            <div className="shrink-0 border-t border-border p-1">
+              <button
+                type="button"
+                className="operate-select-footer w-full rounded-lg bg-transparent px-3 py-2 text-left text-[12px] font-semibold"
+                onMouseEnter={() => setActiveIndex(-1)}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setOpen(false);
+                  footerAction.onClick();
+                }}
+              >
+                {footerAction.label}
+              </button>
+            </div>
+          ) : null}
+        </div>
       ) : null}
     </div>
   );

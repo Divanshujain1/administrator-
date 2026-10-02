@@ -139,7 +139,6 @@ export default function RegisterPage() {
     setErrors({});
 
     try {
-      // Create Firebase account
       const cred = await createUserWithEmailAndPassword(auth, form.email.trim(), form.password);
       const idToken = await cred.user.getIdToken();
 
