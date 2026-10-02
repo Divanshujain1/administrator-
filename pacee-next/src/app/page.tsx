@@ -5,6 +5,7 @@ import HomeMapClient from "@/components/HomeMapClient";
 import Reveal from "@/components/Reveal";
 import RevealLink from "@/components/RevealLink";
 import Ticker from "@/components/Ticker";
+import WelcomeReveal from "@/components/WelcomeReveal";
 
 export const metadata: Metadata = {
   title: "PACEE — Never Play Alone Again",
@@ -14,6 +15,7 @@ export const metadata: Metadata = {
 export default function HomePage() {
   return (
     <main>
+      <WelcomeReveal />
       <section className="hero">
         <div className="container">
           <div className="hero-grid">

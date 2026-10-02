@@ -1,13 +1,17 @@
-// STATUS: Read-only fetch. No mutations.
-// Loads the authenticated user's profile from existing GET endpoints
-// and renders fields as returned. Edit, avatar upload, and other
-// writes are a separate follow-up ticket.
-
 "use client";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import {
+  AccountSecurity,
+  GalleryEditor,
+  GroupsEditor,
+  IdentityEditor,
+  PhotoEditor,
+  ScheduleEditor,
+  SportsEditor,
+} from "@/components/account/editors";
 import { useAuth } from "@/components/AuthProvider";
 import { authMessage } from "@/lib/auth";
 import {
@@ -96,9 +100,16 @@ function MatchRows({ matches }: { matches: MatchPreview[] }) {
 
 export default function ProfilePage() {
   const router = useRouter();
-  const { ready, user, token, profile, profileError } = useAuth();
+  const { ready, user, token, profile, profileError, refreshProfile } = useAuth();
   const [companion, setCompanion] = useState<Companion>(emptyCompanion);
   const [companionReady, setCompanionReady] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [revision, setRevision] = useState(0);
+
+  async function onChanged() {
+    await refreshProfile();
+    setRevision((value) => value + 1);
+  }
 
   useEffect(() => {
     if (!ready) return;
@@ -146,7 +157,7 @@ export default function ProfilePage() {
     return () => {
       cancelled = true;
     };
-  }, [ready, user, token, router]);
+  }, [ready, user, token, router, revision]);
 
   if (!ready || !user || !token) {
     return (
@@ -184,15 +195,23 @@ export default function ProfilePage() {
                   </div>
                 </div>
                 <div className="profile-hero-actions">
-                  <a className="btn btn-white" href="#sports">
-                    Edit profile
-                  </a>
+                  <button type="button" className="btn btn-white" onClick={() => setEditing((open) => !open)}>
+                    {editing ? "Close editor" : "Edit profile"}
+                  </button>
                   <Link className="btn btn-primary" href="/my-activity">
                     My activity →
                   </Link>
                 </div>
               </div>
             </section>
+
+            {editing && profile ? (
+              <section className="product-card" id="edit-profile">
+                <h2>Edit profile</h2>
+                <PhotoEditor token={token} onChanged={onChanged} />
+                <IdentityEditor token={token} profile={profile} onChanged={onChanged} />
+              </section>
+            ) : null}
 
             <section className="product-card">
               <div className="eyebrow">Quick overview</div>
@@ -236,6 +255,14 @@ export default function ProfilePage() {
                   );
                 })}
               </div>
+              {profile ? (
+                <SportsEditor
+                  token={token}
+                  sports={profile.sports}
+                  skills={companion.skills}
+                  onChanged={onChanged}
+                />
+              ) : null}
             </section>
 
             <section className="product-card">
@@ -249,6 +276,7 @@ export default function ProfilePage() {
                   </div>
                 ))}
               </div>
+              <GroupsEditor token={token} groups={companion.groups} sports={profile?.sports ?? []} onChanged={onChanged} />
             </section>
 
             <section className="product-card">
@@ -261,6 +289,7 @@ export default function ProfilePage() {
                   </div>
                 ))}
               </div>
+              <GalleryEditor token={token} photos={companion.photos} onChanged={onChanged} />
             </section>
 
             <section className="product-card">
@@ -303,6 +332,17 @@ export default function ProfilePage() {
                   </div>
                 ) : null}
               </div>
+              <ScheduleEditor
+                token={token}
+                windows={companion.windows}
+                areas={companion.areas}
+                onChanged={onChanged}
+              />
+            </section>
+
+            <section className="product-card">
+              <h3>Account</h3>
+              <AccountSecurity token={token} user={user} />
             </section>
 
             <section className="product-card">

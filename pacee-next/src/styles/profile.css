@@ -97,3 +97,33 @@
   .gallery-grid{grid-template-columns:repeat(2,1fr)}
   .account-chip span:last-child{display:none}
 }
+
+.account-form{display:grid;gap:12px;margin-top:16px}
+.account-form .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.account-form .row.three{grid-template-columns:1.2fr .8fr .8fr}
+.account-form label{display:grid;gap:6px;font-size:11px;text-transform:uppercase;letter-spacing:.09em;font-weight:900;color:#6e6e68}
+.account-form input,.account-form select,.account-form textarea{width:100%;border-radius:16px;border:1px solid var(--line);background:#fff;padding:12px 14px;font:inherit;color:var(--ink);outline:none}
+.account-form textarea{min-height:96px;resize:vertical}
+.account-form input:focus,.account-form select:focus,.account-form textarea:focus{border-color:#111;box-shadow:0 0 0 4px rgba(17,17,15,.06)}
+.account-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.account-actions .btn{height:44px}
+.text-btn{border:0;background:#f6f4ef;border-radius:999px;padding:8px 12px;font-weight:800;font-size:12px;cursor:pointer}
+.text-btn:disabled{opacity:.45;cursor:default}
+.danger-btn{background:#fff0e9;color:#d64208}
+.choice-grid{display:flex;flex-wrap:wrap;gap:8px}
+.choice{border:1px solid var(--line);background:#fff;border-radius:999px;padding:8px 14px;font-weight:800;cursor:pointer}
+.choice.on{background:#111;color:#fff;border-color:#111}
+.step-pills{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0}
+.step-pills span{padding:6px 10px;border-radius:999px;background:#f6f4ef;font-size:11px;font-weight:800;color:#6e6e68}
+.step-pills span.on{background:#111;color:#fff}
+.notice{font-size:13px;color:var(--muted);margin:0}
+.notice.ok{color:#22863a}
+.notice.error{color:#d64208}
+.consent{display:flex!important;flex-direction:row;align-items:center;gap:10px;text-transform:none!important;letter-spacing:0!important;font-size:14px!important;font-weight:700!important;color:var(--ink)!important}
+.consent input{width:auto}
+.onboard-wrap{max-width:760px}
+.gallery-item{position:relative}
+
+@media(max-width:680px){
+  .account-form .row,.account-form .row.three{grid-template-columns:1fr}
+}

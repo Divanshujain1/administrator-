@@ -1,7 +1,7 @@
 "use client";
 
 import { onAuthStateChanged, type User } from "firebase/auth";
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { ApiError } from "@/lib/api";
 import { authMessage } from "@/lib/auth";
 import { getFirebaseClient } from "@/lib/firebase";
@@ -13,6 +13,7 @@ type AuthContextValue = {
   token: string | null;
   profile: Profile | null;
   profileError: string | null;
+  refreshProfile: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -23,6 +24,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState<string | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [profileError, setProfileError] = useState<string | null>(null);
+
+  const refreshProfile = useCallback(async () => {
+    const { auth } = await getFirebaseClient();
+    const current = auth.currentUser;
+    if (!current) return;
+    const idToken = await current.getIdToken();
+    setToken(idToken);
+    const data = await fetchMyProfile(idToken);
+    setProfile(data.profile);
+    setProfileError(null);
+  }, []);
 
   useEffect(() => {
     let unsub = () => {};
@@ -81,7 +93,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ ready, user, token, profile, profileError }}>{children}</AuthContext.Provider>
+    <AuthContext.Provider value={{ ready, user, token, profile, profileError, refreshProfile }}>
+      {children}
+    </AuthContext.Provider>
   );
 }
 

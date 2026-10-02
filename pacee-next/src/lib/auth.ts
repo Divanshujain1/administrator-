@@ -1,5 +1,7 @@
 import {
   createUserWithEmailAndPassword,
+  EmailAuthProvider,
+  linkWithCredential,
   onAuthStateChanged,
   sendPasswordResetEmail,
   signInWithCustomToken,
@@ -74,13 +76,7 @@ export async function resetPassword(email: string) {
   }
 }
 
-export async function finishSignupProfile(input: {
-  firstName: string;
-  city: string;
-  phone: string;
-  skillLevel: "beginner" | "intermediate" | "advanced";
-  sport: string;
-}) {
+export async function finishSignupProfile(input: { firstName: string; phone: string }) {
   const { auth } = await getFirebaseClient();
   const user = auth.currentUser;
   if (!user) throw new Error("Not signed in.");
@@ -97,9 +93,6 @@ export async function finishSignupProfile(input: {
     token,
     body: {
       firstName: input.firstName,
-      city: input.city,
-      skillLevel: input.skillLevel,
-      sports: [input.sport],
     },
   });
 }
@@ -119,6 +112,30 @@ export async function getAuthToken(): Promise<string | null> {
   const user = await waitForAuthUser();
   if (!user) return null;
   return user.getIdToken();
+}
+
+export function isGoogleOnlyUser(user: User | null) {
+  const providers = user?.providerData?.map((item) => item.providerId) || [];
+  return providers.includes("google.com") && !providers.includes("password");
+}
+
+export async function setPasswordForGoogleUser(password: string) {
+  const { auth } = await getFirebaseClient();
+  const user = auth.currentUser;
+  if (!user) throw new Error("No authenticated user.");
+  if (!user.email) throw new Error("This Google account has no email to attach a password to.");
+  const credential = EmailAuthProvider.credential(user.email, password);
+  try {
+    await linkWithCredential(user, credential);
+  } catch (err) {
+    const code = typeof err === "object" && err && "code" in err ? String((err as { code: string }).code) : "";
+    if (code !== "auth/provider-already-linked") throw err;
+  }
+  await user.reload();
+}
+
+export function needsOnboarding(step?: number | null) {
+  return (step ?? 0) < 9;
 }
 
 export async function logout() {

@@ -12,7 +12,11 @@ export default function SiteChrome({ children }: { children: ReactNode }) {
     return children;
   }
 
-  if (pathname === "/profile") {
+  if (pathname === "/onboarding") {
+    return <AuthProvider>{children}</AuthProvider>;
+  }
+
+  if (pathname === "/profile" || pathname === "/my-activity") {
     return (
       <AuthProvider>
         <div className="product-page">

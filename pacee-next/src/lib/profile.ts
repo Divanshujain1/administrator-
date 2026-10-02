@@ -1,4 +1,4 @@
-import { api } from "@/lib/api";
+import { api, apiForm } from "@/lib/api";
 
 export type Profile = {
   id: string;
@@ -120,6 +120,159 @@ export function fetchMySportSkills(token: string) {
 
 export function fetchMyGroups(token: string) {
   return api<{ groups: Group[] }>("/api/v1/groups/mine", { token });
+}
+
+export type SportOption = { id: number; name: string };
+export type Connection = {
+  connectionId: string;
+  partner: { id: string; displayName: string; city: string | null; sports: string[] };
+};
+export type Booking = {
+  id: string;
+  bookingDate: string;
+  startTime: string;
+  endTime: string;
+  status: string;
+  venueName: string;
+  sportName: string;
+};
+
+export function updateMyProfile(
+  token: string,
+  body: Partial<Pick<Profile, "firstName" | "lastName" | "age" | "gender" | "city" | "bio" | "skillLevel" | "sports">>,
+) {
+  return api<{ profile: Profile }>("/api/v1/profile/me", { method: "PUT", token, body });
+}
+
+export function saveBasicInfo(
+  token: string,
+  body: { firstName: string; lastName: string; age: number; gender: string; consentGiven: true },
+) {
+  return api("/api/v1/profile/basic", { method: "POST", token, body });
+}
+
+export function saveSports(token: string, sports: string[]) {
+  return api("/api/v1/profile/sports", { method: "POST", token, body: { sports } });
+}
+
+export function saveSkill(token: string, skillLevel: string) {
+  return api("/api/v1/profile/skill", { method: "POST", token, body: { skillLevel } });
+}
+
+export function saveCity(token: string, city: string) {
+  return api("/api/v1/profile/location", { method: "POST", token, body: { city } });
+}
+
+export function saveBio(token: string, bio: string) {
+  return api("/api/v1/profile/bio", { method: "POST", token, body: { bio } });
+}
+
+export function completeOnboarding(token: string) {
+  return api("/api/v1/auth/complete-onboarding", { method: "POST", token, body: {} });
+}
+
+export function updateOnboardingStep(token: string, step: number) {
+  return api("/api/v1/auth/update-step", { method: "POST", token, body: { step } });
+}
+
+export function fetchSports(token: string) {
+  return api<{ sports: SportOption[] }>("/api/v1/sports", { token });
+}
+
+export function uploadProfilePhoto(token: string, file: File) {
+  const form = new FormData();
+  form.append("photo", file);
+  return apiForm<{ photoUrl: string }>("/api/v1/profile/photo", form, token, "PUT");
+}
+
+export function deleteProfilePhoto(token: string) {
+  return api("/api/v1/profile/photo", { method: "DELETE", token });
+}
+
+export function uploadGalleryPhotos(token: string, files: File[]) {
+  const form = new FormData();
+  files.forEach((file) => form.append("photos", file));
+  return apiForm<{ photos: ProfilePhoto[] }>("/api/v1/profile/me/photos", form, token);
+}
+
+export function deleteGalleryPhoto(token: string, photoId: string) {
+  return api(`/api/v1/profile/me/photos/${photoId}`, { method: "DELETE", token });
+}
+
+export function reorderGallery(token: string, order: string[]) {
+  return api<{ photos: ProfilePhoto[] }>("/api/v1/profile/me/photos/order", { method: "PUT", token, body: { order } });
+}
+
+export function addPlayingArea(token: string, body: { name: string; latitude: number; longitude: number }) {
+  return api<{ area: PlayingArea }>("/api/v1/profile/me/playing-areas", { method: "POST", token, body });
+}
+
+export function updatePlayingArea(
+  token: string,
+  areaId: string,
+  body: { name?: string; latitude?: number; longitude?: number },
+) {
+  return api<{ area: PlayingArea }>(`/api/v1/profile/me/playing-areas/${areaId}`, { method: "PUT", token, body });
+}
+
+export function deletePlayingArea(token: string, areaId: string) {
+  return api(`/api/v1/profile/me/playing-areas/${areaId}`, { method: "DELETE", token });
+}
+
+export function reorderPlayingAreas(token: string, order: string[]) {
+  return api<{ areas: PlayingArea[] }>("/api/v1/profile/me/playing-areas/order", {
+    method: "PUT",
+    token,
+    body: { order },
+  });
+}
+
+export function addAvailability(token: string, body: { dayOfWeek: number; startTime: string; endTime: string }) {
+  return api<{ window: AvailabilityWindow }>("/api/v1/profile/me/availability", { method: "POST", token, body });
+}
+
+export function updateAvailability(
+  token: string,
+  windowId: string,
+  body: { dayOfWeek?: number; startTime?: string; endTime?: string },
+) {
+  return api<{ window: AvailabilityWindow }>(`/api/v1/profile/me/availability/${windowId}`, {
+    method: "PUT",
+    token,
+    body,
+  });
+}
+
+export function deleteAvailability(token: string, windowId: string) {
+  return api(`/api/v1/profile/me/availability/${windowId}`, { method: "DELETE", token });
+}
+
+export function setSportSkill(token: string, sportId: string | number, skillLevel: string) {
+  return api(`/api/v1/profile/me/sport-skills/${sportId}`, { method: "PUT", token, body: { skillLevel } });
+}
+
+export function removeSportSkill(token: string, sportId: string | number) {
+  return api(`/api/v1/profile/me/sport-skills/${sportId}`, { method: "DELETE", token });
+}
+
+export function createGroup(token: string, body: { name: string; sportName?: string }) {
+  return api<{ group: Group }>("/api/v1/groups", { method: "POST", token, body });
+}
+
+export function addGroupMember(token: string, groupId: string, userId: string) {
+  return api(`/api/v1/groups/${groupId}/members`, { method: "POST", token, body: { userId } });
+}
+
+export function fetchConnections(token: string) {
+  return api<{ connections: Connection[] }>("/api/v1/discover/connections", { token });
+}
+
+export function fetchMyBookings(token: string) {
+  return api<{ bookings: Booking[] }>("/api/v1/bookings/me", { token });
+}
+
+export function deleteMyAccount(token: string) {
+  return api("/api/v1/profile/me", { method: "DELETE", token });
 }
 
 export function profileDisplayName(profile: Profile) {

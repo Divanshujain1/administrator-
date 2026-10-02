@@ -34,3 +34,18 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
 
   return payload as T;
 }
+
+export async function apiForm<T>(path: string, form: FormData, token: string, method = "POST"): Promise<T> {
+  const res = await fetch(`${API_BASE}${path}`, {
+    method,
+    headers: { Authorization: `Bearer ${token}` },
+    body: form,
+  });
+
+  const payload = (await res.json().catch(() => ({}))) as { error?: string };
+  if (!res.ok) {
+    throw new ApiError(payload.error || `Request failed (${res.status})`, res.status);
+  }
+
+  return payload as T;
+}

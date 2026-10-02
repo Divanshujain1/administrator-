@@ -9,7 +9,7 @@ import {
   loginWithEmail,
   loginWithGoogle,
   loginWithPhone,
-  mapSkillLevel,
+  looksLikeEmail,
   registerWithEmail,
   resetPassword,
 } from "@/lib/auth";
@@ -40,20 +40,22 @@ function GoogleMark() {
 export default function SigninPage() {
   const router = useRouter();
   const [tab, setTab] = useState<"signin" | "signup">("signin");
-  const [method, setMethod] = useState<"email" | "phone">("email");
   const [resetOpen, setResetOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [signinMessage, setSigninMessage] = useState({ text: "", kind: "" });
   const [signupMessage, setSignupMessage] = useState({ text: "", kind: "" });
 
-  async function run(kind: "signin" | "signup", work: () => Promise<string>, goToProfile = false) {
+  async function run(
+    kind: "signin" | "signup",
+    work: () => Promise<{ text: string; destination?: "/profile" | "/onboarding" }>,
+  ) {
     setBusy(true);
     const setMessage = kind === "signin" ? setSigninMessage : setSignupMessage;
     setMessage({ text: "Working…", kind: "" });
     try {
-      const text = await work();
-      setMessage({ text, kind: "ok" });
-      if (goToProfile) router.push("/profile");
+      const result = await work();
+      setMessage({ text: result.text, kind: "ok" });
+      if (result.destination) router.push(result.destination);
     } catch (err) {
       setMessage({ text: authMessage(err), kind: "error" });
     } finally {
@@ -65,17 +67,19 @@ export default function SigninPage() {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const password = String(form.get("password") || "");
+    const identity = String(form.get("identity") || "").trim();
 
     void run(
       "signin",
       async () => {
-        const result =
-          method === "email"
-            ? await loginWithEmail(String(form.get("email") || "").trim(), password)
-            : await loginWithPhone(String(form.get("phone") || "").trim(), password);
-        return result.isNewUser ? "Account created. Signed in to PACEE." : "Signed in to PACEE.";
+        const result = looksLikeEmail(identity)
+          ? await loginWithEmail(identity, password)
+          : await loginWithPhone(identity, password);
+        return {
+          text: result.isNewUser ? "Account created. Signed in to PACEE." : "Signed in to PACEE.",
+          destination: "/profile",
+        };
       },
-      true,
     );
   }
 
@@ -84,7 +88,7 @@ export default function SigninPage() {
     const form = new FormData(event.currentTarget);
     void run("signin", async () => {
       await resetPassword(String(form.get("resetEmail") || "").trim());
-      return "If an account exists for that email, a reset link is on its way.";
+      return { text: "If an account exists for that email, a reset link is on its way." };
     });
   }
 
@@ -105,26 +109,25 @@ export default function SigninPage() {
         await registerWithEmail(String(form.get("email") || "").trim(), password);
         await finishSignupProfile({
           firstName: String(form.get("firstName") || "").trim(),
-          city: String(form.get("city") || "").trim(),
           phone: String(form.get("phone") || "").trim(),
-          skillLevel: mapSkillLevel(String(form.get("level") || "")),
-          sport: String(form.get("sport") || ""),
         });
-        return "PACEE profile created. You can use the same account in the app.";
+        return {
+          text: "PACEE profile created. Finish setting up your account.",
+          destination: "/onboarding",
+        };
       },
-      true,
     );
   }
 
   function onGoogle(kind: "signin" | "signup") {
-    void run(
-      kind,
-      async () => {
-        const result = await loginWithGoogle();
-        return result.isNewUser ? "Google account connected. Signed in to PACEE." : "Signed in with Google.";
-      },
-      true,
-    );
+    void run(kind, async () => {
+      const result = await loginWithGoogle();
+      const signingUp = kind === "signup" && result.isNewUser;
+      return {
+        text: result.isNewUser ? "Google account connected. Signed in to PACEE." : "Signed in with Google.",
+        destination: signingUp ? "/onboarding" : "/profile",
+      };
+    });
   }
 
   return (
@@ -209,42 +212,17 @@ export default function SigninPage() {
               </form>
             ) : (
               <form className="auth-form" id="signinForm" onSubmit={onSignin}>
-                <div className="auth-method">
-                  <button
-                    type="button"
-                    className={`auth-method-btn${method === "email" ? " active" : ""}`}
-                    onClick={() => setMethod("email")}
-                  >
-                    Email
-                  </button>
-                  <button
-                    type="button"
-                    className={`auth-method-btn${method === "phone" ? " active" : ""}`}
-                    onClick={() => setMethod("phone")}
-                  >
-                    Phone
-                  </button>
+                <div className="input-wrap">
+                  <label>Phone or email</label>
+                  <input name="identity" type="text" placeholder="you@example.com" autoComplete="username" required />
                 </div>
-                {method === "email" ? (
-                  <div className="input-wrap">
-                    <label>Email</label>
-                    <input name="email" type="email" placeholder="you@example.com" required />
-                  </div>
-                ) : (
-                  <div className="input-wrap">
-                    <label>Phone</label>
-                    <input name="phone" type="tel" placeholder="+91 98xxxxxx" required />
-                  </div>
-                )}
                 <div className="input-wrap">
                   <label>Password</label>
                   <input name="password" type="password" placeholder="••••••••" required />
                 </div>
-                {method === "email" ? (
-                  <button type="button" className="auth-forgot" onClick={() => setResetOpen(true)}>
-                    Forgot password?
-                  </button>
-                ) : null}
+                <button type="button" className="auth-forgot" onClick={() => setResetOpen(true)}>
+                  Forgot password?
+                </button>
                 <button className="btn btn-primary" type="submit" disabled={busy}>
                   Sign in to PACEE →
                 </button>
@@ -277,13 +255,9 @@ export default function SigninPage() {
                   <input id="signupName" name="firstName" type="text" placeholder="Rahul" required />
                 </div>
                 <div className="input-wrap">
-                  <label>City</label>
-                  <input name="city" type="text" placeholder="Pune" required />
+                  <label>Phone</label>
+                  <input name="phone" type="tel" placeholder="+91 98xxxxxx" required />
                 </div>
-              </div>
-              <div className="input-wrap">
-                <label>Phone</label>
-                <input name="phone" type="tel" placeholder="+91 98xxxxxx" required />
               </div>
               <div className="input-wrap">
                 <label>Email</label>
@@ -296,28 +270,6 @@ export default function SigninPage() {
               <div className="input-wrap">
                 <label>Confirm password</label>
                 <input name="confirmPassword" type="password" placeholder="••••••••" required />
-              </div>
-              <div className="auth-inline">
-                <div className="input-wrap">
-                  <label>Primary sport</label>
-                  <select name="sport">
-                    <option>Badminton</option>
-                    <option>Football</option>
-                    <option>Cricket</option>
-                    <option>Padel</option>
-                    <option>Pickleball</option>
-                    <option>Tennis</option>
-                  </select>
-                </div>
-                <div className="input-wrap">
-                  <label>Level</label>
-                  <select name="level">
-                    <option>Beginner</option>
-                    <option>Intermediate</option>
-                    <option>Advanced</option>
-                    <option>Professional</option>
-                  </select>
-                </div>
               </div>
               <button className="btn btn-primary" type="submit" disabled={busy}>
                 Create PACEE profile →
