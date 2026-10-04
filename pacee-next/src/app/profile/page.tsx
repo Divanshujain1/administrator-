@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   AccountSecurity,
   GalleryEditor,
@@ -134,12 +135,27 @@ export default function ProfilePage() {
   const [companion, setCompanion] = useState<Companion>(emptyCompanion);
   const [companionReady, setCompanionReady] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [photoOverride, setPhotoOverride] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
 
   async function onChanged() {
     await refreshProfile();
     setRevision((value) => value + 1);
   }
+
+  useEffect(() => {
+    if (!editing) return;
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") setEditing(false);
+    }
+    document.addEventListener("keydown", onKey);
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = previous;
+    };
+  }, [editing]);
 
   useEffect(() => {
     if (!ready) return;
@@ -203,7 +219,7 @@ export default function ProfilePage() {
 
   const name = profile ? profileDisplayName(profile) : "";
   const meta = profile ? joinMeta([profile.gender, profile.age, profile.city]) : "";
-  const photo = profile?.profilePhotoUrl || profile?.photoURL || "";
+  const photo = photoOverride !== null ? photoOverride : profile?.profilePhotoUrl || profile?.photoURL || "";
   const stats = companion.stats;
   const completion = profileCompletion(profile);
   const showAchievements = Boolean(stats && (stats.mvpCount > 0 || stats.competitiveRatings.length > 0));
@@ -240,8 +256,8 @@ export default function ProfilePage() {
                   </div>
                 </div>
                 <div className="profile-hero-actions">
-                  <button type="button" className="btn btn-white" onClick={() => setEditing((open) => !open)}>
-                    {editing ? "Close editor" : "Edit profile"}
+                  <button type="button" className="btn btn-white" onClick={() => setEditing(true)}>
+                    Edit profile
                   </button>
                   <Link className="btn btn-primary" href="/my-activity">
                     My activity →
@@ -250,13 +266,36 @@ export default function ProfilePage() {
               </div>
             </section>
 
-            {editing && profile ? (
-              <section className="product-card" id="edit-profile">
-                <h2>Edit profile</h2>
-                <PhotoEditor token={token} onChanged={onChanged} />
-                <IdentityEditor token={token} profile={profile} onChanged={onChanged} />
-              </section>
-            ) : null}
+            {editing && profile
+              ? createPortal(
+                  <div className="gallery-modal" onClick={() => setEditing(false)}>
+                    <div
+                      className="gallery-modal-card editor"
+                      role="dialog"
+                      aria-modal="true"
+                      aria-label="Edit profile"
+                      onClick={(event) => event.stopPropagation()}
+                    >
+                      <div className="gallery-modal-head">
+                        <h3>Edit profile</h3>
+                        <button type="button" className="gallery-x" aria-label="Close" onClick={() => setEditing(false)}>
+                          <svg viewBox="0 0 12 12" aria-hidden="true">
+                            <path d="M2 2l8 8M10 2L2 10" />
+                          </svg>
+                        </button>
+                      </div>
+                      <PhotoEditor
+                        token={token}
+                        photoUrl={photo}
+                        onChanged={onChanged}
+                        onPhotoChange={setPhotoOverride}
+                      />
+                      <IdentityEditor token={token} profile={profile} onChanged={onChanged} />
+                    </div>
+                  </div>,
+                  document.body,
+                )
+              : null}
 
             <section className="product-card overview-card">
               <div className="eyebrow">Quick overview</div>
@@ -298,17 +337,6 @@ export default function ProfilePage() {
             <section className="product-card">
               <h2>My groups</h2>
               {companion.groupsError ? <p className="small">{companion.groupsError}</p> : null}
-              {companionReady && companion.groups.length === 0 && !companion.groupsError ? (
-                <p className="profile-empty">No groups yet.</p>
-              ) : null}
-              <div className="profile-groups">
-                {companion.groups.map((group) => (
-                  <div className="group-card" key={group.id}>
-                    <strong>{group.name}</strong>
-                    <span>{group.memberCount}</span>
-                  </div>
-                ))}
-              </div>
               <GroupsEditor token={token} groups={companion.groups} sports={profile?.sports ?? []} onChanged={onChanged} />
             </section>
 
@@ -318,13 +346,6 @@ export default function ProfilePage() {
               {companionReady && companion.photos.length === 0 && !companion.photosError ? (
                 <p className="profile-empty">No photos yet.</p>
               ) : null}
-              <div className="gallery-grid">
-                {companion.photos.map((item) => (
-                  <div className="gallery-item" key={item.id}>
-                    <img src={item.photoUrl} alt="" />
-                  </div>
-                ))}
-              </div>
               <GalleryEditor token={token} photos={companion.photos} onChanged={onChanged} />
             </section>
 
@@ -350,7 +371,7 @@ export default function ProfilePage() {
           </div>
 
           <aside className="product-side">
-            <section className="product-card">
+            <section className="product-card side-card">
               <h3>Availability & preferred areas</h3>
               <div className="availability-box">
                 {companion.windowsError ? <p className="small">{companion.windowsError}</p> : null}
@@ -373,20 +394,15 @@ export default function ProfilePage() {
                   </div>
                 ))}
                 {companion.areasError ? <p className="small">{companion.areasError}</p> : null}
-                {companion.areas.length || profile?.travelRadiusKm != null ? (
-                  <div className="availability-row">
-                    <div className="icon">⌖</div>
-                    <div>
-                      <b>{companion.areas.map((area) => area.name).filter(Boolean).join(" · ")}</b>
-                      {profile?.travelRadiusKm != null ? <small>{profile.travelRadiusKm}</small> : null}
-                    </div>
-                  </div>
-                ) : null}
               </div>
               <ScheduleEditor
                 token={token}
                 windows={companion.windows}
                 areas={companion.areas}
+                city={profile?.city ?? ""}
+                homeLatitude={profile?.latitude ?? null}
+                homeLongitude={profile?.longitude ?? null}
+                travelRadiusKm={profile?.travelRadiusKm ?? null}
                 onChanged={onChanged}
               />
             </section>

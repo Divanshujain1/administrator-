@@ -33,6 +33,7 @@ export default function Header() {
   const menuLinks = isProfile ? profileMobileLinks : mobileNavLinks;
   const chipName = auth?.profile ? profileFirstName(auth.profile) : "";
   const chipInitials = auth?.profile ? profileInitials(auth.profile) : "";
+  const chipPhoto = auth?.profile?.profilePhotoUrl || auth?.profile?.photoURL || "";
 
   async function onLogout() {
     setSigningOut(true);
@@ -65,7 +66,7 @@ export default function Header() {
                 My Activity
               </Link>
               <Link className="account-chip" href="/profile">
-                <span className="account-avatar">{chipInitials}</span>
+                <span className="account-avatar">{chipPhoto ? <img src={chipPhoto} alt="" /> : chipInitials}</span>
                 <span>{chipName}</span>
               </Link>
               <button type="button" className="account-logout" onClick={() => void onLogout()} disabled={signingOut}>

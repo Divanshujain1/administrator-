@@ -86,6 +86,7 @@ export type Group = {
   id: string;
   name: string;
   memberCount: number;
+  sportName?: string | null;
 };
 
 export function fetchMyProfile(token: string) {
