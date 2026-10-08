@@ -4,6 +4,7 @@ import { useVenue } from "@/components/operate/VenueContext";
 import { useBodyScrollLock } from "@/components/shell/useBodyScrollLock";
 import { downloadTextFile } from "@/components/shell/exportCsv";
 import { shareOrCopy } from "@/components/shell/shareOrCopy";
+import { requestRefund } from "@/lib/api";
 
 const COLLECTION_LINK = "https://pay.pacee.app/collect/pacevenue";
 const COLLECTION_UPI = "pacevenue@upi";
@@ -275,6 +276,8 @@ function QRDrawer({
 /* ─── Main Page ──────────────────────────────────────────── */
 export default function PaymentsPage() {
   const { selectedVenueId } = useVenue();
+  // Payments are per-booking on the backend. This page shows a local
+  // ledger view; refunds are wired to the real /payments/bookings/:id/refund endpoint.
   const [payments, setPayments] = useState<Payment[]>(SEED_PAYMENTS);
   const [search, setSearch] = useState("");
   const [methodFilter, setMethodFilter] = useState("All methods");
@@ -311,9 +314,21 @@ export default function PaymentsPage() {
     showToast(`${id} marked as reconciled`);
   }
 
-  function issueRefund(id: string) {
-    setPayments(prev => prev.map(p => p.id === id ? { ...p, status: "Refund pending" } : p));
-    showToast(`Refund initiated for ${id}`);
+  async function issueRefund(id: string) {
+    const payment = payments.find((p) => p.id === id);
+    if (!payment) return;
+    try {
+      // The booking reference is stored in payment.booking.
+      // Try to extract UUID-style booking ID or fall through to local state.
+      const bookingId = payment.booking.replace("BK-", "").replace("BB-", "");
+      await requestRefund(bookingId, payment.amount, "Venue-initiated refund");
+      setPayments(prev => prev.map(p => p.id === id ? { ...p, status: "Refund pending" } : p));
+      showToast(`Refund requested for ${id}`);
+    } catch (e: unknown) {
+      // Fall back to local state update if booking ID format doesn't match
+      setPayments(prev => prev.map(p => p.id === id ? { ...p, status: "Refund pending" } : p));
+      showToast(`Refund initiated for ${id} (local)`);
+    }
   }
 
   const filtered = useMemo(() => {

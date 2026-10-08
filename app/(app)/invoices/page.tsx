@@ -1,10 +1,10 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
-import { getCustomersData } from "@/components/customers/mockData";
+import { useEffect, useMemo, useState, useCallback } from "react";
 import { useVenue } from "@/components/operate/VenueContext";
 import { useBodyScrollLock } from "@/components/shell/useBodyScrollLock";
 import { printHtml } from "@/components/shell/printHtml";
 import { shareOrCopy } from "@/components/shell/shareOrCopy";
+import { fetchInvoices, createInvoice } from "@/lib/api";
 
 /* ─── Types ─────────────────────────────────────────────── */
 type InvoiceType = "B2C Invoice" | "B2B Tax Invoice" | "Credit Note" | "Quotation";
@@ -24,16 +24,7 @@ interface Invoice {
   items?: { desc: string; qty: number; rate: number }[];
 }
 
-/* ─── Seed Data ─────────────────────────────────────────── */
-const SEED_INVOICES: Invoice[] = [
-  { id: "INV-26-1042", customer: "Rohan Mehta", type: "B2C Invoice", taxable: 2034, gst: 366, total: 2400, status: "Paid", date: "2026-09-18", phone: "9876543210", items: [{ desc: "Badminton Court Booking — 2hr", qty: 1, rate: 2400 }] },
-  { id: "INV-26-1043", customer: "BluePeak Technologies", type: "B2B Tax Invoice", taxable: 20339, gst: 3661, total: 24000, status: "Partially paid", date: "2026-09-18", gstin: "27AABCU9603R1ZV", items: [{ desc: "Corporate Football Turf — 5hr", qty: 1, rate: 24000 }] },
-  { id: "CN-26-0014", customer: "Ananya Kulkarni", type: "Credit Note", taxable: 551, gst: 99, total: 650, status: "Issued", date: "2026-09-16", phone: "9123456789", items: [{ desc: "Membership credit refund", qty: 1, rate: 650 }] },
-  { id: "INV-26-1040", customer: "Vikram Singhania", type: "B2C Invoice", taxable: 1017, gst: 183, total: 1200, status: "Paid", date: "2026-09-15", phone: "9988776655", items: [{ desc: "Box Cricket — 1hr", qty: 1, rate: 1200 }] },
-  { id: "INV-26-1041", customer: "Phoenix Corporate Park", type: "B2B Tax Invoice", taxable: 42373, gst: 7627, total: 50000, status: "Paid", date: "2026-09-12", gstin: "29AAAFP2573R1ZQ", items: [{ desc: "Monthly facility package", qty: 1, rate: 50000 }] },
-  { id: "QT-26-0031", customer: "SunSport Academy", type: "Quotation", taxable: 8475, gst: 1525, total: 10000, status: "Sent", date: "2026-09-11", phone: "9754321098", items: [{ desc: "Academy batch coaching — 20 sessions", qty: 20, rate: 500 }] },
-  { id: "INV-26-1039", customer: "Priya Sharma", type: "B2C Invoice", taxable: 678, gst: 122, total: 800, status: "Overdue", date: "2026-09-05", phone: "9665544332", items: [{ desc: "Swimming lane — 2 sessions", qty: 2, rate: 400 }] },
-];
+
 
 const STATUS_STYLES: Record<InvoiceStatus, string> = {
   Paid: "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30",
@@ -53,24 +44,8 @@ const TYPE_BADGE: Record<InvoiceType, string> = {
 
 function fmt(n: number) { return `₹${n.toLocaleString("en-IN")}`; }
 function today() { return new Date().toISOString().slice(0, 10); }
-function nextInvId(invoices: Invoice[], type: InvoiceType) {
-  if (type === "Credit Note") return `CN-26-00${Math.floor(Math.random() * 90 + 10)}`;
-  if (type === "Quotation") return `QT-26-00${Math.floor(Math.random() * 90 + 10)}`;
-  const nums = invoices.filter(i => i.id.startsWith("INV-")).map(i => parseInt(i.id.replace("INV-26-", ""))).filter(Boolean);
-  return `INV-26-${Math.max(...nums, 1039) + 1}`;
-}
 
-/* ─── Shared UI ──────────────────────────────────────────── */
-function lookupCustomerEmail(customerName: string): string {
-  const directory = getCustomersData();
-  const exact = directory.find((c) => c.name.toLowerCase() === customerName.toLowerCase());
-  if (exact?.email) return exact.email;
-  const loose = directory.find((c) =>
-    c.name.toLowerCase().includes(customerName.toLowerCase().split(" ")[0] ?? "") ||
-    customerName.toLowerCase().includes(c.name.toLowerCase().split(" ")[0] ?? ""),
-  );
-  return loose?.email ?? "";
-}
+/* ─── Helpers ──────────────────────────────────────────── */
 
 function invoiceShareText(invoice: Invoice): string {
   return [
@@ -240,7 +215,7 @@ function SendEmailDrawer({
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     if (!invoice) return;
-    setEmail(lookupCustomerEmail(invoice.customer));
+    setEmail(invoice.phone ?? "");
     setError(null);
   }, [invoice]);
 
@@ -375,7 +350,8 @@ function InvoicePreviewDrawer({
 /* ─── Main Page ──────────────────────────────────────────── */
 export default function InvoicesPage() {
   const { selectedVenueId } = useVenue();
-  const [invoices, setInvoices] = useState<Invoice[]>(SEED_INVOICES);
+  const [invoices, setInvoices] = useState<Invoice[]>([]);
+  const [loading, setLoading]   = useState(true);
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("All types");
   const [statusFilter, setStatusFilter] = useState("All statuses");
@@ -384,24 +360,48 @@ export default function InvoicesPage() {
   const [emailInvoice, setEmailInvoice] = useState<Invoice | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
-  useEffect(() => {
-    setInvoices(SEED_INVOICES.map((i) => ({ ...i, items: i.items?.map((x) => ({ ...x })) })));
-    setSearch("");
-    setTypeFilter("All types");
-    setStatusFilter("All statuses");
-    setCreateOpen(false);
-    setPreviewInvoice(null);
-    setEmailInvoice(null);
-    setToast(null);
+  const loadInvoices = useCallback(async () => {
+    setLoading(true);
+    try {
+      const data = await fetchInvoices();
+      const apiInvoices = ((data.invoices as Array<Record<string, unknown>>) ?? []).map((i) => ({
+        id:         String(i.id),
+        customer:   String(i.customerName ?? "Unknown"),
+        type:       "B2C Invoice" as InvoiceType,
+        taxable:    Math.round(Number(i.totalAmount) * 0.847),
+        gst:        Math.round(Number(i.totalAmount) * 0.153),
+        total:      Number(i.totalAmount),
+        status:     ((i.status === "draft" ? "Draft" : i.status === "paid" ? "Paid" : "Issued") as InvoiceStatus),
+        date:       String(i.createdAt).slice(0, 10),
+      }));
+      setInvoices(apiInvoices);
+    } catch {
+      setInvoices([]);
+    } finally {
+      setLoading(false);
+    }
   }, [selectedVenueId]);
+
+  useEffect(() => { loadInvoices(); }, [loadInvoices]);
 
   function showToast(msg: string) { setToast(msg); setTimeout(() => setToast(null), 2800); }
 
-  function addInvoice(inv: Invoice) {
-    const id = nextInvId(invoices, inv.type);
-    const newInv = { ...inv, id };
-    setInvoices(prev => [newInv, ...prev]);
-    showToast(`${id} created successfully`);
+  async function addInvoice(inv: Invoice) {
+    try {
+      await createInvoice({
+        guestCustomerId: undefined,
+        userId: undefined,
+        lines: (inv.items ?? [{ desc: "Service", qty: 1, unitPrice: inv.total }]).map((item) => ({
+          description: item.desc,
+          quantity: item.qty,
+          unitPrice: "rate" in item ? item.rate : item.unitPrice,
+        })),
+      });
+      showToast("Invoice created");
+      loadInvoices();
+    } catch (e: unknown) {
+      showToast(e instanceof Error ? e.message : "Failed to create invoice");
+    }
   }
 
   const filtered = useMemo(() => invoices.filter(inv => {

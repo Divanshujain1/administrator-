@@ -1,7 +1,8 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useCallback } from "react";
 import { useVenue } from "@/components/operate/VenueContext";
 import { useBodyScrollLock } from "@/components/shell/useBodyScrollLock";
+import { fetchPricingRules, createPricingRule, updatePricingRule } from "@/lib/api";
 
 type PricingStatus = "Active" | "Inactive" | "Draft";
 type PricingMode = "Manual" | "Smart";
@@ -27,16 +28,6 @@ interface PricingRule {
   status: PricingStatus;
 }
 
-const SEED_RULES: PricingRule[] = [
-  { id: "PR-01", name: "Badminton — Standard", facility: "Badminton Court 1 & 2", sport: "Badminton", peak: 1200, offpeak: 700, weekend: 1400, unit: "per hour", gst: 18, status: "Active" },
-  { id: "PR-02", name: "Football Turf — 7v7", facility: "Football Turf A", sport: "Football", peak: 4800, offpeak: 3200, weekend: 5500, unit: "per hour", gst: 18, status: "Active" },
-  { id: "PR-03", name: "Box Cricket — Day Rate", facility: "Box Cricket Arena", sport: "Box Cricket", peak: 2400, offpeak: 1800, weekend: 2800, unit: "per hour", gst: 18, status: "Active" },
-  { id: "PR-04", name: "Padel Court — Premium", facility: "Padel Court 1", sport: "Padel", peak: 1800, offpeak: 1200, weekend: 2200, unit: "per hour", gst: 18, status: "Active" },
-  { id: "PR-05", name: "Swimming Lane — Lap Swim", facility: "50m Swimming Pool", sport: "Swimming", peak: 400, offpeak: 250, weekend: 500, unit: "per session", gst: 18, status: "Active" },
-  { id: "PR-06", name: "Gym Access — Monthly", facility: "Fitness Centre", sport: "Gym", peak: 2500, offpeak: 2500, weekend: 2500, unit: "per month", gst: 18, status: "Active" },
-  { id: "PR-07", name: "Basketball — Half Court", facility: "Basketball Court", sport: "Basketball", peak: 900, offpeak: 600, weekend: 1000, unit: "per hour", gst: 18, status: "Inactive" },
-];
-
 const STATUS_STYLES: Record<PricingStatus, string> = {
   Active: "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30",
   Inactive: "bg-border text-cream-dim border border-border",
@@ -51,10 +42,6 @@ const SPORT_ICON: Record<string, string> = {
 const SPORTS = ["Badminton", "Football", "Box Cricket", "Padel", "Swimming", "Gym", "Basketball", "Tennis", "Squash", "Other"];
 
 function fmt(n: number) { return `₹${n.toLocaleString("en-IN")}`; }
-function nextId(rules: PricingRule[]) {
-  const nums = rules.map(r => parseInt(r.id.replace("PR-", ""))).filter(Boolean);
-  return `PR-${String(Math.max(...nums, 7) + 1).padStart(2, "0")}`;
-}
 
 /* ─── Shared UI ──────────────────────────────────────────── */
 const DEFAULT_SMART_PRICING: SmartPricingConfig = {
@@ -347,7 +334,8 @@ function SmartPricingDrawer({
 /* ─── Main Page ──────────────────────────────────────────── */
 export default function PricingPage() {
   const { selectedVenueId } = useVenue();
-  const [rules, setRules] = useState<PricingRule[]>(SEED_RULES);
+  const [rules, setRules] = useState<PricingRule[]>([]);
+  const [loading, setLoading] = useState(true);
   const [smartPricing, setSmartPricing] = useState<SmartPricingConfig>(DEFAULT_SMART_PRICING);
   const [search, setSearch] = useState("");
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -355,35 +343,62 @@ export default function PricingPage() {
   const [editTarget, setEditTarget] = useState<PricingRule | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
-  useEffect(() => {
-    setRules(SEED_RULES.map((r) => ({ ...r })));
-    setSmartPricing({ ...DEFAULT_SMART_PRICING });
-    setSearch("");
-    setDrawerOpen(false);
-    setConfigureOpen(false);
-    setEditTarget(null);
-    setToast(null);
+  const loadRules = useCallback(async () => {
+    setLoading(true);
+    try {
+      const data = await fetchPricingRules();
+      const apiRules = (data.rules as Array<Record<string, unknown>>).map((r) => ({
+        id:       String(r.id),
+        name:     String(r.startTime) + "–" + String(r.endTime),
+        facility: "All",
+        sport:    "All",
+        peak:     Number(r.price),
+        offpeak:  Number(r.price),
+        weekend:  Number(r.price),
+        unit:     "per hour",
+        gst:      0,
+        status:   (r.status === "active" ? "Active" : r.status === "draft" ? "Draft" : "Inactive") as PricingStatus,
+      }));
+      setRules(apiRules);
+    } catch {
+      setRules([]);
+    } finally {
+      setLoading(false);
+    }
   }, [selectedVenueId]);
 
-  function showToast(msg: string) { setToast(msg); setTimeout(() => setToast(null), 2800); }
+  useEffect(() => { loadRules(); }, [loadRules]);
 
+  function showToast(msg: string) { setToast(msg); setTimeout(() => setToast(null), 2800); }
   function openAdd() { setEditTarget(null); setDrawerOpen(true); }
   function openEdit(r: PricingRule) { setEditTarget(r); setDrawerOpen(true); }
 
-  function handleSave(r: Omit<PricingRule, "id"> & { id?: string }) {
-    if (r.id) {
-      setRules(prev => prev.map(x => x.id === r.id ? { ...x, ...r, id: r.id! } : x));
-      showToast(`${r.id} updated`);
-    } else {
-      const id = nextId(rules);
-      setRules(prev => [...prev, { ...r, id }]);
-      showToast(`${id} added`);
+  async function handleSave(r: Omit<PricingRule, "id"> & { id?: string }) {
+    try {
+      if (r.id) {
+        await updatePricingRule(r.id, { price: r.peak, status: r.status === "Active" ? "active" : "draft" });
+        showToast(`Rule updated`);
+      } else {
+        await createPricingRule({ startTime: "00:00", endTime: "23:59", price: r.peak, status: r.status === "Active" ? "active" : "draft" });
+        showToast(`Rule added`);
+      }
+      loadRules();
+    } catch (e: unknown) {
+      showToast(e instanceof Error ? e.message : "Failed to save rule");
     }
   }
 
-  function toggleStatus(id: string) {
-    setRules(prev => prev.map(r => r.id === id ? { ...r, status: r.status === "Active" ? "Inactive" : "Active" } : r));
-    showToast(`Rule ${id} status toggled`);
+  async function toggleStatus(id: string) {
+    const rule = rules.find(r => r.id === id);
+    if (!rule) return;
+    const newStatus = rule.status === "Active" ? "draft" : "active";
+    try {
+      await updatePricingRule(id, { status: newStatus });
+      showToast(`Rule ${id} status updated`);
+      loadRules();
+    } catch (e: unknown) {
+      showToast(e instanceof Error ? e.message : "Failed to update status");
+    }
   }
 
   const filtered = useMemo(() => rules.filter(r =>
