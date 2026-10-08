@@ -162,7 +162,7 @@ export type CreateVenuePayload = {
 export async function createFirstVenue(
   idToken: string,
   payload: CreateVenuePayload
-): Promise<{ message: string; venue: any; venues: any[] }> {
+): Promise<{ message: string; venue: Record<string, unknown>; venues: Record<string, unknown>[] }> {
   const res = await fetch(`${BACKEND_URL}/api/v1/venues`, {
     method: "POST",
     headers: {
@@ -185,7 +185,7 @@ export async function createFirstVenue(
  */
 export async function getMyVenues(
   idToken: string
-): Promise<{ venues: any[]; hasVenue: boolean }> {
+): Promise<{ venues: Record<string, unknown>[]; hasVenue: boolean }> {
   const res = await fetch(`${BACKEND_URL}/api/v1/venues/mine`, {
     headers: {
       Authorization: `Bearer ${idToken}`,

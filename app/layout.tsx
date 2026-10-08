@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Bricolage_Grotesque, Outfit } from "next/font/google";
 import { ThemeProvider } from "@/components/shell/ThemeProvider";
 import { AuthProvider } from "@/context/AuthContext";
+import { VenueProvider } from "@/components/operate/VenueContext";
 import "./globals.css";
 
 /** Display / title face — kept on --font-syne so existing title classes pick it up. */
@@ -36,7 +37,9 @@ export default function RootLayout({
       </head>
       <body className="min-h-full antialiased">
         <ThemeProvider>
-          <AuthProvider>{children}</AuthProvider>
+          <AuthProvider>
+            <VenueProvider>{children}</VenueProvider>
+          </AuthProvider>
         </ThemeProvider>
       </body>
     </html>
