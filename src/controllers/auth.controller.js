@@ -11,6 +11,23 @@ import {
 import { sendUnexpectedError } from "../utils/errorResponse.js";
 
 /**
+ * GET /auth/client-config
+ * Public Firebase web client config for the frontend (apiKey is a public web key).
+ */
+export const getClientConfig = (req, res) => {
+  const apiKey = process.env.FIREBASE_WEB_API_KEY;
+  const projectId = process.env.FIREBASE_PROJECT_ID;
+  const authDomain =
+    process.env.FIREBASE_AUTH_DOMAIN || (projectId ? `${projectId}.firebaseapp.com` : null);
+
+  if (!apiKey || !projectId || !authDomain) {
+    return res.status(503).json({ error: "Firebase client config is not configured" });
+  }
+
+  return res.json({ apiKey, projectId, authDomain });
+};
+
+/**
  * POST /auth/sync
  * Unified user sync — called after any Firebase auth (Google, email+password).
  * Verifies Firebase token, upserts user in DB, returns user data + isNewUser flag.
