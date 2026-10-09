@@ -31,7 +31,6 @@ export default function DiscoverPage() {
   const [catalog, setCatalog] = useState<SportOption[]>([]);
   const [loadingPlayers, setLoadingPlayers] = useState(false);
   const [loadingConnections, setLoadingConnections] = useState(false);
-  const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState("");
   const [error, setError] = useState("");
 
@@ -84,6 +83,19 @@ export default function DiscoverPage() {
     if (tab === "connections" && token) void loadConnections();
   }, [tab, token, loadConnections]);
 
+  useEffect(() => {
+    const html = document.documentElement;
+    const body = document.body;
+    const prevHtml = html.style.overflow;
+    const prevBody = body.style.overflow;
+    html.style.overflow = "hidden";
+    body.style.overflow = "hidden";
+    return () => {
+      html.style.overflow = prevHtml;
+      body.style.overflow = prevBody;
+    };
+  }, []);
+
   const sportIdFor = useCallback(
     (player: DiscoverPlayer) => {
       const name = sharedSportName(mySports, player.sports || []);
@@ -93,63 +105,54 @@ export default function DiscoverPage() {
     [catalog, mySports],
   );
 
-  async function handleSkip(player: DiscoverPlayer) {
+  function handleSkip(player: DiscoverPlayer) {
     if (!token) return;
-    setBusy(true);
-    try {
-      await swipePass(token, player.id);
-      setDecisions((prev) => [...prev, { type: "skip", playerId: player.id }]);
-      setIndex((prev) => prev + 1);
-    } catch (err) {
+    setDecisions((prev) => [...prev, { type: "skip", playerId: player.id }]);
+    setIndex((prev) => prev + 1);
+    void swipePass(token, player.id).catch((err) => {
+      setIndex((prev) => Math.max(0, prev - 1));
+      setDecisions((prev) => prev.filter((d) => !(d.type === "skip" && d.playerId === player.id)));
       showToast(authMessage(err));
-    } finally {
-      setBusy(false);
-    }
+    });
   }
 
-  async function handlePlay(player: DiscoverPlayer) {
+  function handlePlay(player: DiscoverPlayer) {
     if (!token) return;
     const sportId = sportIdFor(player);
     if (sportId == null) {
       showToast("No shared sport to play");
       return;
     }
-    setBusy(true);
-    try {
-      await createPlayCall(token, { recipientId: player.id, sportId });
-      setIndex((prev) => prev + 1);
-      showToast("Play Call sent — waiting for them to accept.");
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 409) {
-        setIndex((prev) => prev + 1);
-        showToast("Play Call already sent");
-      } else if (err instanceof ApiError && err.status === 403) {
-        setIndex((prev) => prev + 1);
-        showToast("Couldn't send Play Call");
-      } else {
+    setIndex((prev) => prev + 1);
+    void createPlayCall(token, { recipientId: player.id, sportId })
+      .then(() => {
+        showToast("Play Call sent — waiting for them to accept.");
+      })
+      .catch((err) => {
+        if (err instanceof ApiError && err.status === 409) {
+          showToast("Play Call already sent");
+          return;
+        }
+        if (err instanceof ApiError && err.status === 403) {
+          showToast("Couldn't send Play Call");
+          return;
+        }
+        setIndex((prev) => Math.max(0, prev - 1));
         showToast(authMessage(err));
-      }
-    } finally {
-      setBusy(false);
-    }
+      });
   }
 
-  async function handleUndo() {
+  function handleUndo() {
     if (!token || !canUndo) return;
     const last = decisions[decisions.length - 1];
     if (!last) return;
-    setBusy(true);
     setIndex((prev) => Math.max(0, prev - 1));
     setDecisions((prev) => prev.slice(0, -1));
-    try {
-      await unswipePlayer(token, last.playerId);
-    } catch (err) {
+    void unswipePlayer(token, last.playerId).catch((err) => {
       setIndex((prev) => prev + 1);
       setDecisions((prev) => [...prev, last]);
       showToast(authMessage(err));
-    } finally {
-      setBusy(false);
-    }
+    });
   }
 
   const signedOut = ready && !token;
@@ -192,24 +195,28 @@ export default function DiscoverPage() {
 
   if (!ready) {
     return (
-      <main className="people-page">
+      <main className="people-page people-page-fit">
         {hero}
-        <div className="people-loading">Loading…</div>
+        <div className="people-body">
+          <div className="people-loading">Loading…</div>
+        </div>
       </main>
     );
   }
 
   if (signedOut) {
     return (
-      <main className="people-page">
+      <main className="people-page people-page-fit">
         {hero}
-        <div className="container">
-          <div className="people-gate">
-            <h2>Sign in to discover players</h2>
-            <p>Your deck, connections, and Play Calls stay with your account.</p>
-            <Link className="btn btn-primary" href="/signin">
-              Sign in
-            </Link>
+        <div className="people-body">
+          <div className="container">
+            <div className="people-gate">
+              <h2>Sign in to discover players</h2>
+              <p>Your deck, connections, and Play Calls stay with your account.</p>
+              <Link className="btn btn-primary" href="/signin">
+                Sign in
+              </Link>
+            </div>
           </div>
         </div>
       </main>
@@ -217,10 +224,10 @@ export default function DiscoverPage() {
   }
 
   return (
-    <main className="people-page">
+    <main className="people-page people-page-fit">
       {hero}
-      <section className="section" style={{ paddingTop: 8 }}>
-        <div className="container">
+      <section className="people-body">
+        <div className="container people-body-inner">
           {tab === "discover" ? (
             loadingPlayers ? (
               <div className="people-loading">Finding players…</div>
@@ -236,13 +243,14 @@ export default function DiscoverPage() {
               <SwipeDeck
                 players={players}
                 index={index}
-                busy={busy}
                 canUndo={canUndo}
                 canPlay={canPlay}
+                sharedSport={shared}
                 onSkip={handleSkip}
                 onPlay={handlePlay}
                 onUndo={handleUndo}
                 onRefresh={() => void loadPlayers()}
+                onBlockedPlay={() => showToast("No shared sport — skip or open their profile")}
               />
             )
           ) : loadingConnections ? (
