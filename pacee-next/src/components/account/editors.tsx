@@ -433,7 +433,7 @@ export function PhotoEditor({
   );
 }
 
-function ThemeSelect({
+export function ThemeSelect({
   value,
   placeholder,
   options,

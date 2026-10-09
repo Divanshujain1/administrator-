@@ -1,0 +1,81 @@
+"use client";
+
+import Link from "next/link";
+import type { CSSProperties } from "react";
+import {
+  avatarGradient,
+  initialsFromName,
+  type DiscoverPlayer,
+} from "@/lib/people";
+
+function kpi(value: number | null | undefined, kind: "pct" | "score" | "count") {
+  if (value == null || value <= 0) return "–";
+  if (kind === "pct") return `${value}%`;
+  if (kind === "score") return Number(value).toFixed(1);
+  return String(value);
+}
+
+export default function PlayerCard({
+  player,
+  dragStyle,
+  skipOpacity = 0,
+  playOpacity = 0,
+}: {
+  player: DiscoverPlayer;
+  dragStyle?: CSSProperties;
+  skipOpacity?: number;
+  playOpacity?: number;
+}) {
+  const name = player.displayName || "Player";
+  const location = [player.city, player.distance != null ? `${player.distance} km` : null]
+    .filter(Boolean)
+    .join(" · ");
+
+  return (
+    <article className="player-card" style={dragStyle}>
+      <div className="player-card-hero" style={{ background: avatarGradient(player.id) }}>
+        <div className="player-initials">{initialsFromName(name)}</div>
+        <div className="player-card-stamp skip" style={{ opacity: skipOpacity }}>
+          Skip
+        </div>
+        <div className="player-card-stamp play" style={{ opacity: playOpacity }}>
+          Play
+        </div>
+      </div>
+      <div className="player-card-body">
+        <div className="player-card-name">
+          <h3>{name}</h3>
+          {player.age ? <span>{player.age}</span> : null}
+        </div>
+        {location ? <div className="player-card-meta">{location}</div> : null}
+        {player.sports?.length ? (
+          <div className="player-card-sports">
+            {player.sports.slice(0, 4).map((sport) => (
+              <span key={sport} className="player-chip">
+                {sport}
+              </span>
+            ))}
+          </div>
+        ) : null}
+        {player.bio ? <p className="player-card-bio">{player.bio}</p> : null}
+        <div className="player-kpis">
+          <div className="player-kpi">
+            <b>{kpi(player.reliabilityScore, "pct")}</b>
+            <span>Reliable</span>
+          </div>
+          <div className="player-kpi">
+            <b>{kpi(player.respectScore, "score")}</b>
+            <span>Respect</span>
+          </div>
+          <div className="player-kpi">
+            <b>{kpi(player.matchesPlayed, "count")}</b>
+            <span>Matches</span>
+          </div>
+        </div>
+        <Link className="player-card-link" href={`/user/${player.id}`} onClick={(e) => e.stopPropagation()}>
+          View profile →
+        </Link>
+      </div>
+    </article>
+  );
+}

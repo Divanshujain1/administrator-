@@ -16,7 +16,14 @@ export default function SiteChrome({ children }: { children: ReactNode }) {
     return <AuthProvider>{children}</AuthProvider>;
   }
 
-  if (pathname === "/profile" || pathname === "/my-activity") {
+  const isProduct =
+    pathname === "/profile" ||
+    pathname === "/my-activity" ||
+    pathname === "/discover" ||
+    pathname === "/play-calls" ||
+    pathname.startsWith("/user/");
+
+  if (isProduct) {
     return (
       <AuthProvider>
         <div className="product-page">
