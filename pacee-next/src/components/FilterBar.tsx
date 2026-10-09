@@ -1,22 +1,42 @@
 "use client";
 
-import { useState } from "react";
+export default function FilterBar({
+  labels,
+  values,
+  activeValue,
+  defaultActive = 0,
+  onChange,
+}: {
+  labels: string[];
+  values?: string[];
+  activeValue?: string;
+  defaultActive?: number;
+  onChange?: (value: string) => void;
+}) {
+  const filterValues = values || labels;
 
-export default function FilterBar({ labels, defaultActive = 0 }: { labels: string[]; defaultActive?: number }) {
-  const [active, setActive] = useState(defaultActive);
+  const currentValue =
+    activeValue !== undefined
+      ? activeValue
+      : filterValues[defaultActive] || "";
 
   return (
     <div className="filters">
-      {labels.map((label, index) => (
-        <button
-          key={label}
-          type="button"
-          className={`filter${index === active ? " active" : ""}`}
-          onClick={() => setActive(index)}
-        >
-          {label}
-        </button>
-      ))}
+      {labels.map((label, index) => {
+        const value = filterValues[index] ?? label;
+        const active = value === currentValue;
+
+        return (
+          <button
+            key={label}
+            type="button"
+            className={`filter${active ? " active" : ""}`}
+            onClick={() => onChange?.(value)}
+          >
+            {label}
+          </button>
+        );
+      })}
     </div>
   );
 }
