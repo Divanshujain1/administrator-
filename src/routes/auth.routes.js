@@ -1,5 +1,6 @@
 import express from "express";
 import {
+  getClientConfig,
   syncUser,
   loginPhone,
   checkPhone,
@@ -11,6 +12,20 @@ import { requireAuth } from "../middleware/auth.middleware.js";
 import { loginPhoneLimiter, authLenientLimiter } from "../middleware/rateLimit.middleware.js";
 
 const router = express.Router();
+
+/**
+ * @swagger
+ * /api/v1/auth/client-config:
+ *   get:
+ *     summary: Public Firebase web client configuration for the frontend
+ *     tags: [Auth]
+ *     responses:
+ *       200:
+ *         description: Firebase client config
+ *       503:
+ *         description: Firebase client config is not configured
+ */
+router.get("/client-config", authLenientLimiter, getClientConfig);
 
 /**
  * @swagger
