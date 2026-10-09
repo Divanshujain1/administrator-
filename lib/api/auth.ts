@@ -1,7 +1,7 @@
 const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:5001";
 
 /**
- * Syncs a Firebase-authenticated user with the backend DB.
+ * Syncs a Firebase-authenticated user with the VenueOS backend DB.
  * Call this after every successful Firebase sign-in / sign-up.
  */
 export async function syncUserWithBackend(
@@ -14,7 +14,8 @@ export async function syncUserWithBackend(
     email?: string;
   }
 ) {
-  const res = await fetch(`${BACKEND_URL}/api/v1/auth/sync`, {
+  // Sync with VenueOS dedicated database (NEW_VENUE_DB_URL)
+  const res = await fetch(`${BACKEND_URL}/api/v1/venue-dashboard/sync`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -23,6 +24,16 @@ export async function syncUserWithBackend(
     body: JSON.stringify(opts || {}),
   });
 
+  // Also sync with core consumer app DB in background
+  fetch(`${BACKEND_URL}/api/v1/auth/sync`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${idToken}`,
+    },
+    body: JSON.stringify(opts || {}),
+  }).catch(() => {});
+
   if (!res.ok) {
     const err = await res.json().catch(() => ({ error: "Sync failed" }));
     throw new Error(err.error || "Failed to sync user");
@@ -30,7 +41,7 @@ export async function syncUserWithBackend(
 
   return res.json() as Promise<{
     user: {
-      id: string;
+      id: string | number;
       firebaseUid: string;
       email: string | null;
       phone: string | null;
@@ -44,6 +55,8 @@ export async function syncUserWithBackend(
     };
     isNewUser: boolean;
     hasVenue?: boolean;
+    staffAccountId?: string | number;
+    venues?: Record<string, unknown>[];
   }>;
 }
 
@@ -118,15 +131,30 @@ export async function updateOnboardingStep(idToken: string, step: number): Promi
   });
 }
 
+let cachedSports: { id: number; name: string }[] | null = null;
+
 /**
- * Fetches available sports from backend database.
+ * Fetches available sports from VenueOS database.
  */
 export async function getAvailableSports(): Promise<{ id: number; name: string }[]> {
+  if (cachedSports && cachedSports.length > 0) {
+    return cachedSports;
+  }
+
   try {
-    const res = await fetch(`${BACKEND_URL}/api/v1/venues/sports`);
-    if (!res.ok) throw new Error("Failed to load sports");
+    const res = await fetch(`${BACKEND_URL}/api/v1/venue-dashboard/sports`);
+    if (!res.ok) {
+      const fallbackRes = await fetch(`${BACKEND_URL}/api/v1/venues/sports`);
+      if (fallbackRes.ok) {
+        const data = await fallbackRes.json();
+        cachedSports = data.sports || [];
+        return cachedSports!;
+      }
+      throw new Error("Failed to load sports");
+    }
     const data = await res.json();
-    return data.sports || [];
+    cachedSports = data.sports || [];
+    return cachedSports!;
   } catch (err) {
     console.warn("Could not fetch sports from backend, falling back to defaults", err);
     return [
@@ -157,13 +185,13 @@ export type CreateVenuePayload = {
 };
 
 /**
- * Creates the organization's first venue.
+ * Creates the organization's first venue on VenueOS (NEW_VENUE_DB_URL).
  */
 export async function createFirstVenue(
   idToken: string,
   payload: CreateVenuePayload
 ): Promise<{ message: string; venue: Record<string, unknown>; venues: Record<string, unknown>[] }> {
-  const res = await fetch(`${BACKEND_URL}/api/v1/venues`, {
+  const res = await fetch(`${BACKEND_URL}/api/v1/venue-dashboard/setup`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -180,22 +208,38 @@ export async function createFirstVenue(
   return res.json();
 }
 
+let inFlightMine: Promise<{ venues: Record<string, unknown>[]; hasVenue: boolean }> | null = null;
+
 /**
- * Fetches the current organization user's venues.
+ * Fetches the current organization user's venues from VenueOS.
  */
 export async function getMyVenues(
   idToken: string
 ): Promise<{ venues: Record<string, unknown>[]; hasVenue: boolean }> {
-  const res = await fetch(`${BACKEND_URL}/api/v1/venues/mine`, {
-    headers: {
-      Authorization: `Bearer ${idToken}`,
-    },
-  });
+  if (inFlightMine) return inFlightMine;
 
-  if (!res.ok) {
-    return { venues: [], hasVenue: false };
-  }
+  inFlightMine = (async () => {
+    try {
+      const res = await fetch(`${BACKEND_URL}/api/v1/venue-dashboard/mine`, {
+        headers: {
+          Authorization: `Bearer ${idToken}`,
+        },
+      });
 
-  return res.json();
+      if (!res.ok) {
+        return { venues: [], hasVenue: false };
+      }
+
+      return await res.json();
+    } catch {
+      return { venues: [], hasVenue: false };
+    } finally {
+      setTimeout(() => {
+        inFlightMine = null;
+      }, 500);
+    }
+  })();
+
+  return inFlightMine;
 }
 

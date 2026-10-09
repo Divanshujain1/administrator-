@@ -217,11 +217,15 @@ export default function AuthBackground() {
   }, [theme]);
 
   return (
-    <canvas
-      ref={canvasRef}
-      className="fixed inset-0 h-full w-full"
+    <div
+      className="fixed inset-0 pointer-events-none overflow-hidden select-none"
       style={{ zIndex: 0 }}
       aria-hidden="true"
-    />
+    >
+      <canvas
+        ref={canvasRef}
+        className="h-full w-full pointer-events-none"
+      />
+    </div>
   );
 }

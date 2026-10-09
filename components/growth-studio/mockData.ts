@@ -282,7 +282,7 @@ const STUDIO_BY_VENUE: Record<VenueId, GrowthStudioData> = {
 };
 
 export function getGrowthStudioData(venueId: VenueId): GrowthStudioData {
-  return STUDIO_BY_VENUE[venueId];
+  return STUDIO_BY_VENUE[venueId] || STUDIO_BY_VENUE["arena-45"];
 }
 
 export function formatInr(amount: number): string {

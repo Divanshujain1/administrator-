@@ -675,7 +675,7 @@ const WALLET_BY_VENUE: Record<VenueId, AdWalletData> = {
 };
 
 export function getAdWalletData(venueId: VenueId): AdWalletData {
-  const seed = WALLET_BY_VENUE[venueId];
+  const seed = WALLET_BY_VENUE[venueId] || WALLET_BY_VENUE["arena-45"];
   return {
     ...seed,
     transactions: seed.transactions.map((t) => ({ ...t })),

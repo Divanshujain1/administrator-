@@ -7,28 +7,63 @@ import NewTicketDrawer from "@/components/support/NewTicketDrawer";
 import TicketDetailsDrawer from "@/components/support/TicketDetailsDrawer";
 import {
   getArticlesData,
-  getTicketsData,
-  nextTicketId,
   type SupportTicket,
 } from "@/components/support/mockData";
+import {
+  fetchSupportTickets,
+  createSupportTicket,
+} from "@/lib/api";
 
 export default function SupportPage() {
   const { selectedVenueId } = useVenue();
-  const [tickets, setTickets] = useState<SupportTicket[]>(() => getTicketsData());
+  const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [articles] = useState(() => getArticlesData());
   const [search, setSearch] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
   const [detailsId, setDetailsId] = useState<string | null>(null);
   const [articlesOpen, setArticlesOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    setTickets(getTicketsData());
+    let active = true;
+    setLoading(true);
+    fetchSupportTickets()
+      .then((res) => {
+        if (!active) return;
+        if (res?.tickets && Array.isArray(res.tickets)) {
+          const dbTickets: SupportTicket[] = res.tickets.map((t: any) => ({
+            id: String(t.id).length > 8 ? `TK-${String(t.id).slice(0, 4).toUpperCase()}` : String(t.id),
+            subject: t.subject || "Support Inquiry",
+            category: t.category || "General",
+            priority: (t.priority === "high" ? "High" : t.priority === "low" ? "Low" : "Medium") as any,
+            status: t.status === "open" ? "Open" : t.status === "resolved" ? "Resolved" : "In Progress",
+            date: t.createdAt ? String(t.createdAt).split("T")[0] : "2026-03-01",
+            description: t.description || "Ticket logged in VenueOS.",
+            created: t.createdAt ? String(t.createdAt).split("T")[0] : "2026-03-01",
+          }));
+          setTickets(dbTickets);
+        } else {
+          setTickets([]);
+        }
+      })
+      .catch((err) => {
+        console.warn("Failed to load support tickets from Neon DB:", err);
+        if (active) setTickets([]);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
     setSearch("");
     setCreateOpen(false);
     setDetailsId(null);
     setArticlesOpen(false);
     setToast(null);
+
+    return () => {
+      active = false;
+    };
   }, [selectedVenueId]);
 
   useEffect(() => {
@@ -177,11 +212,27 @@ export default function SupportPage() {
       <NewTicketDrawer
         open={createOpen}
         onClose={() => setCreateOpen(false)}
-        onCreate={(draft) => {
-          const created: SupportTicket = { ...draft, id: nextTicketId(tickets) };
-          setTickets((prev) => [created, ...prev]);
-          setCreateOpen(false);
-          setToast(`${created.id} created`);
+        onCreate={async (draft) => {
+          try {
+            const res = await createSupportTicket({
+              subject: draft.subject,
+              category: draft.category,
+              priority: draft.priority,
+              description: draft.description || draft.subject,
+            });
+            const dbT = res?.ticket as any;
+            const created: SupportTicket = {
+              ...draft,
+              id: dbT?.id ? (String(dbT.id).length > 8 ? `TCK-${String(dbT.id).slice(0, 4).toUpperCase()}` : String(dbT.id)) : `TCK-${Date.now().toString().slice(-4)}`,
+            };
+            setTickets((prev) => [created, ...prev]);
+            setToast(`Ticket "${created.subject}" saved to Neon DB`);
+          } catch (err: any) {
+            console.error("Could not save ticket to Neon DB:", err);
+            setToast(`Error saving ticket: ${err?.message || "Failed"}`);
+          } finally {
+            setCreateOpen(false);
+          }
         }}
       />
 

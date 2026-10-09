@@ -25,7 +25,25 @@ import {
   type FacilityClosure,
   type FacilityFiltersState,
   type FacilityStatus,
+  type Weekday,
+  type DayHours,
 } from "./mockData";
+import {
+  fetchFacilities,
+  createFacility,
+  updateFacility,
+  deleteFacility,
+} from "@/lib/api";
+
+const DEFAULT_HOURS: Record<Weekday, DayHours> = {
+  monday: { open: "06:00", close: "23:00" },
+  tuesday: { open: "06:00", close: "23:00" },
+  wednesday: { open: "06:00", close: "23:00" },
+  thursday: { open: "06:00", close: "23:00" },
+  friday: { open: "06:00", close: "23:00" },
+  saturday: { open: "06:00", close: "23:00" },
+  sunday: { open: "06:00", close: "23:00" },
+};
 
 type FacilityPanel = "duplicate" | "closure" | null;
 
@@ -51,7 +69,38 @@ export default function FacilityView() {
   const [toast, setToast] = useState<string | null>(null);
 
   useEffect(() => {
-    setFacilities(seed.map((f) => ({ ...f, operatingHours: { ...f.operatingHours } })));
+    let active = true;
+    fetchFacilities()
+      .then((res) => {
+        if (!active) return;
+        if (res?.facilities && Array.isArray(res.facilities)) {
+          const dbItems: Facility[] = res.facilities.map((f: any, idx: number) => ({
+            id: String(f.id),
+            code: `FAC-${String(f.id).padStart(3, "0")}`,
+            venueId: selectedVenueId,
+            name: f.name || `Facility ${idx + 1}`,
+            type: "Court",
+            sport: f.sportName || "Multi-sport",
+            environment: "Indoor",
+            status: f.status === "active" ? "Open" : f.status === "inactive" ? "Closed" : "Maintenance",
+            capacity: 10,
+            description: f.description || "",
+            basePrice: 500,
+            peakPrice: 800,
+            offPeakPrice: 500,
+            todayClosure: f.status !== "active",
+            operatingHours: DEFAULT_HOURS,
+          }));
+          setFacilities(dbItems);
+        } else {
+          setFacilities([]);
+        }
+      })
+      .catch((err) => {
+        console.warn("Failed to load facilities from Neon DB:", err);
+        if (active) setFacilities([]);
+      });
+
     setClosures([]);
     setFilters(EMPTY_FACILITY_FILTERS);
     setSelectedId(null);
@@ -60,7 +109,11 @@ export default function FacilityView() {
     setPanel(null);
     setPendingStatus(null);
     setToast(null);
-  }, [seed]);
+
+    return () => {
+      active = false;
+    };
+  }, [seed, selectedVenueId]);
 
   useEffect(() => {
     if (!toast) return;
@@ -92,7 +145,19 @@ export default function FacilityView() {
     setToast(message);
   }
 
-  function applyStatus(id: string, status: FacilityStatus) {
+  async function applyStatus(id: string, status: FacilityStatus) {
+    if (status === "Archived") {
+      setFacilities((prev) => prev.filter((f) => f.id !== id));
+      setSelectedId(null);
+      showToast("Facility archived");
+      try {
+        await deleteFacility(id);
+      } catch (err) {
+        console.warn("Could not archive facility on Neon DB:", err);
+      }
+      return;
+    }
+
     setFacilities((prev) =>
       prev.map((f) =>
         f.id === id
@@ -104,7 +169,14 @@ export default function FacilityView() {
           : f,
       ),
     );
-    showToast(status === "Archived" ? "Facility archived" : `${id} set to ${status}`);
+    showToast(`${id} set to ${status}`);
+    try {
+      await updateFacility(id, {
+        status: status === "Open" ? "active" : "inactive",
+      });
+    } catch (err) {
+      console.warn("Could not update facility status on Neon DB:", err);
+    }
   }
 
   function onRequestStatus(status: FacilityStatus) {
@@ -116,23 +188,47 @@ export default function FacilityView() {
     applyStatus(selected.id, status);
   }
 
-  function onCreate(draft: Omit<Facility, "id" | "code">) {
+  async function onCreate(draft: Omit<Facility, "id" | "code">) {
     const ids = nextFacilityIds(facilities, selectedVenueId);
     const created: Facility = { ...draft, ...ids };
     setFacilities((prev) => [created, ...prev]);
     setAddOpen(false);
     setSelectedId(created.id);
     showToast(`${created.code} created`);
+
+    try {
+      const res = await createFacility({
+        name: draft.name,
+        description: draft.description,
+        sportId: 1,
+      });
+      if ((res as any)?.facility?.id) {
+        setFacilities((prev) =>
+          prev.map((f) => (f.id === created.id ? { ...f, id: String((res as any).facility.id) } : f))
+        );
+      }
+    } catch (err) {
+      console.warn("Could not save facility to Neon DB:", err);
+    }
   }
 
-  function onSave(updated: Facility) {
+  async function onSave(updated: Facility) {
     setFacilities((prev) => prev.map((f) => (f.id === updated.id ? updated : f)));
     setEditingId(null);
     setSelectedId(updated.id);
     showToast(`${updated.code} updated`);
+    try {
+      await updateFacility(updated.id, {
+        name: updated.name,
+        description: updated.description,
+        status: updated.status === "Open" ? "active" : "inactive",
+      });
+    } catch (err) {
+      console.warn("Could not save facility update to Neon DB:", err);
+    }
   }
 
-  function onDuplicate(name: string) {
+  async function onDuplicate(name: string) {
     if (!selected) return;
     const ids = nextFacilityIds(facilities, selectedVenueId);
     const copy: Facility = {
@@ -147,6 +243,22 @@ export default function FacilityView() {
     setPanel(null);
     setSelectedId(copy.id);
     showToast(`${copy.code} created`);
+
+    try {
+      const res = await createFacility({
+        name,
+        description: selected.description || `${name} duplicated facility`,
+        sportId: 1,
+      });
+      if ((res as any)?.facility?.id) {
+        const realId = String((res as any).facility.id);
+        setFacilities((prev) =>
+          prev.map((f) => (f.id === copy.id ? { ...f, id: realId } : f))
+        );
+      }
+    } catch (err) {
+      console.warn("Could not save duplicated facility to Neon DB:", err);
+    }
   }
 
   function onCreateClosure(draft: Omit<FacilityClosure, "id">) {

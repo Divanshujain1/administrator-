@@ -183,12 +183,12 @@ export default function ProfileSetupPage() {
       .then((res) => {
         if (res && res.hasVenue && res.venues.length > 0) {
           // Already has venue, set primary and redirect to dashboard
-          const firstVenue = res.venues[0];
+          const firstVenue = res.venues[0] as Record<string, any>;
           setPrimaryVenue({
-            id: firstVenue.id,
-            name: firstVenue.name,
-            city: firstVenue.city,
-            location: firstVenue.address,
+            id: firstVenue.id as string | number,
+            name: String(firstVenue.name || ""),
+            city: firstVenue.city ? String(firstVenue.city) : undefined,
+            location: (firstVenue.address || firstVenue.location) ? String(firstVenue.address || firstVenue.location) : undefined,
           });
           router.push("/overview");
         } else {
@@ -320,15 +320,15 @@ export default function ProfileSetupPage() {
         description: venue.description.trim() || undefined,
       });
 
-      const created = result.venue || result.venues?.[0];
+      const created = (result.venue || result.venues?.[0]) as Record<string, unknown> | undefined;
 
       // 2. Set newly created venue into VenueContext & localStorage
       if (created) {
         setPrimaryVenue({
-          id: created.id,
-          name: created.name,
-          city: created.city,
-          location: created.address,
+          id: String(created.id),
+          name: String(created.name || venue.venueName.trim()),
+          city: String(created.city || location.city.trim()),
+          location: String(created.address || location.address.trim()),
         });
       } else {
         setPrimaryVenue({
@@ -338,6 +338,8 @@ export default function ProfileSetupPage() {
           location: location.address.trim(),
         });
       }
+
+      await updateOnboardingStep(token, 9).catch(() => {});
 
       setSuccess(true);
 

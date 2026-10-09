@@ -21,7 +21,6 @@ import {
   computeOpenMatchMetrics,
   durationMinutes,
   filterOpenMatches,
-  getOpenMatchesData,
   nextMatchId,
   remainingSpots,
   type MatchFacility,
@@ -30,6 +29,13 @@ import {
   type OpenMatch,
   type OpenMatchFiltersState,
 } from "./mockData";
+import {
+  fetchEvents,
+  createEvent,
+  updateEvent,
+  archiveEvent,
+  fetchFacilities,
+} from "@/lib/api";
 
 type MatchPanel = "duplicate" | "players" | "summary" | "details" | "check" | null;
 
@@ -58,11 +64,6 @@ export default function OpenMatchView() {
   const { selectedVenueId, selectedVenue } = useVenue();
   const { customers, addCustomer } = useQuickBooking();
 
-  const seed = useMemo(
-    () => getOpenMatchesData(selectedVenueId),
-    [selectedVenueId],
-  );
-
   const [matches, setMatches] = useState<OpenMatch[]>([]);
   const [facilities, setFacilities] = useState<MatchFacility[]>([]);
   const [filters, setFilters] = useState<OpenMatchFiltersState>(EMPTY_OPEN_MATCH_FILTERS);
@@ -72,10 +73,67 @@ export default function OpenMatchView() {
   const [createCustomerOpen, setCreateCustomerOpen] = useState(false);
   const [panel, setPanel] = useState<MatchPanel>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const loadData = async () => {
+    try {
+      setLoading(true);
+      const [eventsRes, facsRes] = await Promise.all([
+        fetchEvents().catch(() => null),
+        fetchFacilities().catch(() => null),
+      ]);
+
+      if (eventsRes?.events && Array.isArray(eventsRes.events)) {
+        const liveMatches: OpenMatch[] = eventsRes.events.map((e: any, idx: number) => ({
+          id: String(e.id),
+          venueId: selectedVenueId,
+          title: e.name || `Open Match ${idx + 1}`,
+          sport: e.sportName || "Box Cricket",
+          facilityId: "1",
+          facilityName: e.name || "Main Turf",
+          date: e.createdAt ? String(e.createdAt).slice(0, 10) : new Date().toISOString().slice(0, 10),
+          startTime: "18:00",
+          endTime: "19:30",
+          durationMinutes: 90,
+          level: "Mixed",
+          capacity: Number(e.capacity) || 12,
+          pricePerPlayer: 350,
+          status: e.status === "registration_open" ? "Open" : e.status === "confirmed" ? "Full" : "Draft",
+          host: "Venue Team",
+          source: "App",
+          description: `${e.eventType || "Tournament"} match`,
+          notes: "",
+          players: [],
+          createdAt: e.createdAt ? String(e.createdAt) : new Date().toISOString(),
+        }));
+        setMatches(liveMatches);
+      } else {
+        setMatches([]);
+      }
+
+      if (facsRes?.facilities && Array.isArray(facsRes.facilities)) {
+        setFacilities(
+          facsRes.facilities.map((f: any) => ({
+            id: String(f.id),
+            name: f.name || "Court",
+            sport: f.sportName || "Turf",
+            status: f.status === "active" ? "Open" : "Maintenance",
+          }))
+        );
+      } else {
+        setFacilities([]);
+      }
+    } catch (err) {
+      console.warn("Failed to load open matches from Neon DB:", err);
+      setMatches([]);
+      setFacilities([]);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    setMatches(seed.matches.map((m) => ({ ...m, players: m.players.map((p) => ({ ...p })) })));
-    setFacilities(seed.facilities);
+    loadData();
     setFilters(EMPTY_OPEN_MATCH_FILTERS);
     setSelectedId(null);
     setCreateOpen(false);
@@ -83,7 +141,7 @@ export default function OpenMatchView() {
     setCreateCustomerOpen(false);
     setPanel(null);
     setToast(null);
-  }, [seed]);
+  }, [selectedVenueId]);
 
   useEffect(() => {
     if (!toast) return;
@@ -129,25 +187,42 @@ export default function OpenMatchView() {
     showToast(`${player.name} added`);
   }
 
-  function onCreate(draft: Omit<OpenMatch, "id" | "createdAt">) {
-    const id = nextMatchId(matches);
-    const created: OpenMatch = {
-      ...draft,
-      id,
-      createdAt: new Date().toISOString(),
-    };
-    setMatches((prev) => [created, ...prev]);
-    setCreateOpen(false);
-    setSelectedId(id);
-    showToast(`${id} created`);
+  async function onCreate(draft: Omit<OpenMatch, "id" | "createdAt">) {
+    try {
+      const res = await createEvent({
+        name: draft.title,
+        eventType: "Open Match Tournament",
+        capacity: draft.capacity,
+        revenue: draft.capacity * draft.pricePerPlayer,
+        status: "registration_open",
+      });
+      const dbE = res?.event as any;
+      const created: OpenMatch = {
+        ...draft,
+        id: dbE?.id ? String(dbE.id) : nextMatchId(matches),
+        createdAt: new Date().toISOString(),
+      };
+      setMatches((prev) => [created, ...prev]);
+      showToast(`${created.title} created in Neon DB`);
+    } catch (err: any) {
+      console.error("Could not save open match to Neon DB:", err);
+      showToast(`Error creating match: ${err?.message || "Failed"}`);
+    } finally {
+      setCreateOpen(false);
+    }
   }
 
-  function onConfirmCancel() {
+  async function onConfirmCancel() {
     if (!cancelId) return;
     setMatches((prev) =>
       prev.map((m) => (m.id === cancelId ? { ...m, status: "Cancelled" } : m)),
     );
-    showToast(`${cancelId} cancelled`);
+    try {
+      await updateEvent(cancelId, { status: "cancelled" });
+      showToast(`${cancelId} cancelled in Neon DB`);
+    } catch {
+      showToast(`${cancelId} cancelled`);
+    }
     setCancelId(null);
   }
 

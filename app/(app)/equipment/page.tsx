@@ -9,6 +9,11 @@ import {
   nextEquipmentId,
   type EquipmentItem,
 } from "@/components/equipment/mockData";
+import {
+  fetchEquipment,
+  createEquipment,
+  archiveEquipment,
+} from "@/lib/api";
 
 const CONDITION_STYLES: Record<string, string> = {
   Good: "text-emerald-400",
@@ -18,18 +23,53 @@ const CONDITION_STYLES: Record<string, string> = {
 
 export default function EquipmentPage() {
   const { selectedVenueId, selectedVenue } = useVenue();
-  const [items, setItems] = useState<EquipmentItem[]>(() => getEquipmentData());
+  const [items, setItems] = useState<EquipmentItem[]>([]);
   const [search, setSearch] = useState("");
   const [addOpen, setAddOpen] = useState(false);
   const [issueId, setIssueId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    setItems(getEquipmentData());
+    let active = true;
+    setLoading(true);
+    fetchEquipment()
+      .then((res) => {
+        if (!active) return;
+        if (res?.equipment && Array.isArray(res.equipment)) {
+          const dbItems: EquipmentItem[] = res.equipment.map((e: any) => ({
+            id: String(e.id),
+            name: e.assetName || "Equipment",
+            category: e.category || "General",
+            inventory: e.quantity ?? 10,
+            available: e.quantity ?? 10,
+            issued: 0,
+            rental: e.rentalPrice ?? 100,
+            deposit: e.deposit ?? 500,
+            condition: (e.condition as any) || "Good",
+            lastService: e.lastServiceDate ? String(e.lastServiceDate).split("T")[0] : "2026-03-01",
+          }));
+          setItems(dbItems);
+        } else {
+          setItems([]);
+        }
+      })
+      .catch((err) => {
+        console.warn("Failed to load equipment from Neon DB:", err);
+        if (active) setItems([]);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
     setSearch("");
     setAddOpen(false);
     setIssueId(null);
     setToast(null);
+
+    return () => {
+      active = false;
+    };
   }, [selectedVenueId]);
 
   useEffect(() => {
@@ -165,55 +205,87 @@ export default function EquipmentPage() {
               </tr>
             </thead>
             <tbody>
-              {filtered.map((e) => {
-                const availPct = Math.round((e.available / e.inventory) * 100);
-                return (
-                  <tr
-                    key={e.id}
-                    className="border-b border-border transition-colors hover:bg-dark2"
-                  >
-                    <td className="px-5 py-4 font-bold text-cream">{e.name}</td>
-                    <td className="px-5 py-4">
-                      <span className="inline-flex items-center rounded-full border border-border bg-dark2 px-2.5 py-0.5 text-[11px] font-semibold text-cream-dim">
-                        {e.category}
-                      </span>
-                    </td>
-                    <td className="px-5 py-4 font-semibold text-cream">{e.inventory}</td>
-                    <td className="px-5 py-4">
-                      <div className="flex items-center gap-2">
-                        <span
-                          className={`font-bold ${availPct < 40 ? "text-red-400" : availPct < 70 ? "text-amber-400" : "text-emerald-400"}`}
-                        >
-                          {e.available}
+              {loading ? (
+                <tr>
+                  <td colSpan={10} className="px-5 py-8 text-center text-sm text-cream-dim">
+                    Loading equipment from Neon DB...
+                  </td>
+                </tr>
+              ) : filtered.length === 0 ? (
+                <tr>
+                  <td colSpan={10} className="px-5 py-8 text-center text-sm text-cream-dim">
+                    No equipment found in Neon DB. Click <span className="text-orange font-semibold">+ Add Equipment</span> to add one.
+                  </td>
+                </tr>
+              ) : (
+                filtered.map((e) => {
+                  const availPct = Math.round((e.available / e.inventory) * 100);
+                  return (
+                    <tr
+                      key={e.id}
+                      className="border-b border-border transition-colors hover:bg-dark2"
+                    >
+                      <td className="px-5 py-4 font-bold text-cream">{e.name}</td>
+                      <td className="px-5 py-4">
+                        <span className="inline-flex items-center rounded-full border border-border bg-dark2 px-2.5 py-0.5 text-[11px] font-semibold text-cream-dim">
+                          {e.category}
                         </span>
-                        <div className="h-1.5 w-12 rounded-full bg-border">
-                          <div
-                            className={`h-full rounded-full ${availPct < 40 ? "bg-red-500" : availPct < 70 ? "bg-amber-500" : "bg-emerald-500"}`}
-                            style={{ width: `${availPct}%` }}
-                          />
+                      </td>
+                      <td className="px-5 py-4 font-semibold text-cream">{e.inventory}</td>
+                      <td className="px-5 py-4">
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={`font-bold ${availPct < 40 ? "text-red-400" : availPct < 70 ? "text-amber-400" : "text-emerald-400"}`}
+                          >
+                            {e.available}
+                          </span>
+                          <div className="h-1.5 w-12 rounded-full bg-border">
+                            <div
+                              className={`h-full rounded-full ${availPct < 40 ? "bg-red-500" : availPct < 70 ? "bg-amber-500" : "bg-emerald-500"}`}
+                              style={{ width: `${availPct}%` }}
+                            />
+                          </div>
                         </div>
-                      </div>
-                    </td>
-                    <td className="px-5 py-4 text-orange font-semibold">{e.issued}</td>
-                    <td className="px-5 py-4 text-cream-dim">₹{e.rental}/hr</td>
-                    <td className="px-5 py-4 text-cream-dim">₹{e.deposit}</td>
-                    <td className={`px-5 py-4 font-semibold ${CONDITION_STYLES[e.condition]}`}>
-                      {e.condition}
-                    </td>
-                    <td className="px-5 py-4 text-cream-dim text-xs">{e.lastService}</td>
-                    <td className="px-5 py-4">
-                      <button
-                        type="button"
-                        disabled={e.available < 1}
-                        onClick={() => setIssueId(e.id)}
-                        className="rounded bg-orange px-3 py-1.5 text-[11px] font-bold text-ink hover-accent-lift disabled:cursor-not-allowed disabled:opacity-40"
-                      >
-                        Issue
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
+                      </td>
+                      <td className="px-5 py-4 text-orange font-semibold">{e.issued}</td>
+                      <td className="px-5 py-4 text-cream-dim">₹{e.rental}/hr</td>
+                      <td className="px-5 py-4 text-cream-dim">₹{e.deposit}</td>
+                      <td className={`px-5 py-4 font-semibold ${CONDITION_STYLES[e.condition]}`}>
+                        {e.condition}
+                      </td>
+                      <td className="px-5 py-4 text-cream-dim text-xs">{e.lastService}</td>
+                      <td className="px-5 py-4">
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={e.available < 1}
+                            onClick={() => setIssueId(e.id)}
+                            className="rounded bg-orange px-3 py-1.5 text-[11px] font-bold text-ink hover-accent-lift disabled:cursor-not-allowed disabled:opacity-40"
+                          >
+                            Issue
+                          </button>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              if (!window.confirm(`Archive "${e.name}" from Neon DB?`)) return;
+                              try {
+                                await archiveEquipment(e.id);
+                                setItems((prev) => prev.filter((item) => item.id !== e.id));
+                                setToast(`${e.name} archived in Neon DB`);
+                              } catch (err: any) {
+                                setToast(`Failed to archive: ${err?.message || "Error"}`);
+                              }
+                            }}
+                            className="rounded border border-border bg-dark2 px-2.5 py-1.5 text-[11px] font-semibold text-cream-dim hover:text-red-400 hover:border-red-500/40"
+                          >
+                            Archive
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
             </tbody>
           </table>
         </div>
@@ -231,11 +303,40 @@ export default function EquipmentPage() {
       <AddEquipmentDrawer
         open={addOpen}
         onClose={() => setAddOpen(false)}
-        onCreate={(draft) => {
-          const created: EquipmentItem = { ...draft, id: nextEquipmentId(items) };
-          setItems((prev) => [created, ...prev]);
-          setAddOpen(false);
-          setToast(`${created.name} added`);
+        onCreate={async (draft) => {
+          try {
+            const res = await createEquipment({
+              assetName: draft.name,
+              category: draft.category,
+              quantity: draft.inventory,
+              rentalPrice: draft.rental,
+              deposit: draft.deposit,
+              condition: draft.condition,
+              lastServiceDate: draft.lastService,
+            });
+            if (res?.equipment) {
+              const eq = res.equipment as any;
+              const saved: EquipmentItem = {
+                id: String(eq.id),
+                name: eq.assetName || draft.name,
+                category: eq.category || draft.category,
+                inventory: eq.quantity ?? draft.inventory,
+                available: eq.quantity ?? draft.inventory,
+                issued: 0,
+                rental: eq.rentalPrice ?? draft.rental,
+                deposit: eq.deposit ?? draft.deposit,
+                condition: (eq.condition as any) || draft.condition,
+                lastService: eq.lastServiceDate ? String(eq.lastServiceDate).split("T")[0] : draft.lastService,
+              };
+              setItems((prev) => [saved, ...prev]);
+              setToast(`${saved.name} saved to Neon DB`);
+            }
+          } catch (err: any) {
+            console.error("Could not save equipment to Neon DB:", err);
+            setToast(`Error saving equipment: ${err?.message || "Failed"}`);
+          } finally {
+            setAddOpen(false);
+          }
         }}
       />
 

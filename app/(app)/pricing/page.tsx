@@ -376,10 +376,10 @@ export default function PricingPage() {
   async function handleSave(r: Omit<PricingRule, "id"> & { id?: string }) {
     try {
       if (r.id) {
-        await updatePricingRule(r.id, { price: r.peak, status: r.status === "Active" ? "active" : "draft" });
+        await updatePricingRule(r.id, { name: r.name, price: r.peak, status: r.status === "Active" ? "active" : "draft" });
         showToast(`Rule updated`);
       } else {
-        await createPricingRule({ startTime: "00:00", endTime: "23:59", price: r.peak, status: r.status === "Active" ? "active" : "draft" });
+        await createPricingRule({ name: r.name, startTime: "06:00", endTime: "22:00", price: r.peak, status: r.status === "Active" ? "active" : "draft" });
         showToast(`Rule added`);
       }
       loadRules();

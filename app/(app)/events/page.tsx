@@ -1,14 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useCallback } from "react";
 import { useVenue } from "@/components/operate/VenueContext";
 import CreateEventDrawer from "@/components/events/CreateEventDrawer";
 import ManageEventDrawer from "@/components/events/ManageEventDrawer";
 import {
   getEventsData,
   nextEventId,
+  type EventStatus,
   type VenueEvent,
 } from "@/components/events/mockData";
+import { fetchEvents, createEvent, updateEvent, archiveEvent } from "@/lib/api";
 
 const STATUS_STYLES: Record<string, string> = {
   "Registration open": "bg-orange/15 text-orange border border-orange/30",
@@ -37,23 +39,68 @@ function formatEventTime(time: string) {
   return time;
 }
 
+function toUiEvent(db: Record<string, unknown>): VenueEvent {
+  const statusMap: Record<string, EventStatus> = {
+    registration_open: "Registration open",
+    confirmed: "Confirmed",
+    upcoming: "Upcoming",
+    completed: "Completed",
+    cancelled: "Cancelled",
+  };
+  const rawStatus = String(db.status || "upcoming").toLowerCase();
+  const uiStatus = statusMap[rawStatus] || "Upcoming";
+
+  return {
+    id: String(db.id),
+    name: String(db.name || "Event"),
+    sport: String(db.sportName || "Multi-sport"),
+    type: String(db.eventType || "Open Match Tournament"),
+    venue: "Main Venue Arena",
+    date: db.createdAt ? new Date(String(db.createdAt)).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10),
+    time: "18:00",
+    teams: `${db.registrationCount ?? 0} registered`,
+    capacity: Number(db.capacity) || 20,
+    registered: Number(db.registrationCount) || 0,
+    revenue: Number(db.revenue) || 0,
+    status: uiStatus,
+  };
+}
+
 export default function EventsPage() {
   const { selectedVenueId } = useVenue();
-  const [events, setEvents] = useState<VenueEvent[]>(() => getEventsData());
+  const [events, setEvents] = useState<VenueEvent[]>([]);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("All");
   const [createOpen, setCreateOpen] = useState(false);
   const [manageId, setManageId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const loadEvents = useCallback(async () => {
+    try {
+      setLoading(true);
+      const res = await fetchEvents();
+      if (res && Array.isArray(res.events)) {
+        setEvents(res.events.map((e) => toUiEvent(e as Record<string, unknown>)));
+      } else {
+        setEvents([]);
+      }
+    } catch (err) {
+      console.warn("Failed to load events from Neon DB:", err);
+      setEvents([]);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    setEvents(getEventsData());
+    loadEvents();
     setSearch("");
     setFilter("All");
     setCreateOpen(false);
     setManageId(null);
     setToast(null);
-  }, [selectedVenueId]);
+  }, [selectedVenueId, loadEvents]);
 
   useEffect(() => {
     if (!toast) return;
@@ -258,21 +305,59 @@ export default function EventsPage() {
       <CreateEventDrawer
         open={createOpen}
         onClose={() => setCreateOpen(false)}
-        onCreate={(draft) => {
-          const created: VenueEvent = { ...draft, id: nextEventId(events) };
-          setEvents((prev) => [created, ...prev]);
-          setCreateOpen(false);
-          setToast(`${created.name} created`);
+        onCreate={async (draft) => {
+          try {
+            const rawStatus = draft.status === "Registration open" ? "registration_open" : draft.status.toLowerCase();
+            const res = await createEvent({
+              name: draft.name,
+              eventType: draft.type,
+              capacity: draft.capacity,
+              revenue: draft.revenue,
+              status: rawStatus,
+            });
+            if (res && (res as any).event) {
+              const newUi = toUiEvent((res as any).event);
+              setEvents((prev) => [newUi, ...prev]);
+              setToast(`${draft.name} created and saved to Neon DB`);
+            } else {
+              await loadEvents();
+              setToast(`${draft.name} saved to Neon DB`);
+            }
+          } catch (err: any) {
+            console.error("Could not save event to Neon DB:", err);
+            setToast(`Error creating event: ${err?.message || "Failed"}`);
+          } finally {
+            setCreateOpen(false);
+          }
         }}
       />
 
       <ManageEventDrawer
         event={manageEvent}
         onClose={() => setManageId(null)}
-        onSave={(id, patch) => {
+        onSave={async (id, patch) => {
+          try {
+            const rawStatus = patch.status === "Registration open" ? "registration_open" : patch.status.toLowerCase();
+            await updateEvent(id, {
+              status: rawStatus,
+              revenue: patch.revenue,
+            });
+            setToast(`Event ${id} updated in Neon DB`);
+          } catch {
+            setToast(`Event ${id} updated locally`);
+          }
           setEvents((prev) => prev.map((event) => (event.id === id ? { ...event, ...patch } : event)));
           setManageId(null);
-          setToast(`${id} updated`);
+        }}
+        onArchive={async (id) => {
+          try {
+            await archiveEvent(id);
+            setToast(`Event ${id} archived in Neon DB`);
+          } catch {
+            setToast(`Event ${id} archived locally`);
+          }
+          setEvents((prev) => prev.filter((event) => event.id !== id));
+          setManageId(null);
         }}
       />
 

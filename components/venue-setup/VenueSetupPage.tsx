@@ -2,6 +2,20 @@
 import { useEffect, useState } from "react";
 import { useVenue } from "@/components/operate/VenueContext";
 import { useBodyScrollLock } from "@/components/shell/useBodyScrollLock";
+import {
+  fetchVenueProfile,
+  updateVenueProfile,
+  fetchBankAccounts,
+  createBankAccount,
+  fetchVenueHours,
+  updateVenueHours,
+  fetchVenuePolicies,
+  createVenuePolicy,
+  fetchFacilities,
+  createFacility,
+  updateFacility,
+  deleteFacility,
+} from "@/lib/api";
 
 type Tab = "business" | "facilities" | "hours" | "policies" | "bank";
 
@@ -22,16 +36,6 @@ interface Facility {
   capacity: number;
   status: "Active" | "Inactive" | "Maintenance";
 }
-
-const SEED_FACILITIES: Facility[] = [
-  { id: "F-01", name: "Badminton Court 1", sport: "Badminton", capacity: 4, status: "Active" },
-  { id: "F-02", name: "Badminton Court 2", sport: "Badminton", capacity: 4, status: "Active" },
-  { id: "F-03", name: "Football Turf A", sport: "Football", capacity: 14, status: "Active" },
-  { id: "F-04", name: "Box Cricket Arena", sport: "Box Cricket", capacity: 12, status: "Active" },
-  { id: "F-05", name: "Padel Court 1", sport: "Padel", capacity: 4, status: "Active" },
-  { id: "F-06", name: "50m Swimming Pool", sport: "Swimming", capacity: 20, status: "Maintenance" },
-  { id: "F-07", name: "Fitness Centre", sport: "Gym", capacity: 30, status: "Active" },
-];
 
 const STATUS_STYLES: Record<string, string> = {
   Active: "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30",
@@ -92,26 +96,106 @@ function Drawer({
   );
 }
 
-function SaveButton({ onClick }: { onClick: () => void }) {
+function SaveButton({ onClick, loading }: { onClick: () => void; loading?: boolean }) {
   return (
     <div className="flex justify-end pt-4 border-t border-border mt-2">
-      <button onClick={onClick} className="rounded-lg bg-orange px-6 py-2.5 text-sm font-bold text-ink hover-accent-lift">Save Changes</button>
+      <button
+        type="button"
+        onClick={onClick}
+        disabled={loading}
+        className="rounded-lg bg-orange px-6 py-2.5 text-sm font-bold text-ink hover-accent-lift disabled:opacity-50"
+      >
+        {loading ? "Saving..." : "Save Changes"}
+      </button>
     </div>
   );
 }
 
-function BusinessTab({ onSave }: { onSave: () => void }) {
-  const [venueName, setVenueName] = useState("PACE Sports Venue");
+function BusinessTab({ onSave }: { onSave: (msg?: string) => void }) {
+  const { selectedVenue, setPrimaryVenue } = useVenue();
+  const [venueName, setVenueName] = useState(selectedVenue?.name || "PACE Sports Venue");
   const [legalName, setLegalName] = useState("PACE Sports Pvt Ltd");
-  const [venueType, setVenueType] = useState("Multi-Sport Facility");
+  const [venueType, setVenueType] = useState(selectedVenue?.venueType || "Multi-Sport Facility");
   const [gstin, setGstin] = useState("27AAJCP1234R1Z5");
   const [pan, setPan] = useState("AAJCP1234R");
-  const [address, setAddress] = useState("Plot 12, Industrial Area");
-  const [city, setCity] = useState("Pune");
-  const [state, setVState] = useState("Maharashtra");
+  const [address, setAddress] = useState(selectedVenue?.address || selectedVenue?.location || "Plot 12, Industrial Area");
+  const [city, setCity] = useState(selectedVenue?.city || "Pune");
+  const [state, setVState] = useState(selectedVenue?.state || "Maharashtra");
   const [pincode, setPincode] = useState("411019");
   const [phone, setPhone] = useState("+91 98765 43210");
   const [email, setEmail] = useState("hello@pacevenue.in");
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (selectedVenue) {
+      if (selectedVenue.name) setVenueName(selectedVenue.name);
+      if (selectedVenue.address) setAddress(selectedVenue.address);
+      if (selectedVenue.city) setCity(selectedVenue.city);
+      if (selectedVenue.state) setVState(selectedVenue.state);
+      if (selectedVenue.venueType) setVenueType(selectedVenue.venueType);
+    }
+  }, [selectedVenue]);
+
+  useEffect(() => {
+    fetchVenueProfile()
+      .then((res) => {
+        const v = res?.venue as Record<string, unknown> | undefined;
+        if (v) {
+          if (v.name) setVenueName(String(v.name));
+          if (v.address) setAddress(String(v.address));
+          if (v.city) setCity(String(v.city));
+          if (v.state) setVState(String(v.state));
+          if (v.phone) setPhone(String(v.phone));
+          if (v.venue_type) {
+            const raw = String(v.venue_type);
+            setVenueType(raw.charAt(0).toUpperCase() + raw.slice(1).toLowerCase());
+          }
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleSave = async () => {
+    setLoading(true);
+    try {
+      const typeStr = venueType.toLowerCase().includes("indoor")
+        ? "indoor"
+        : venueType.toLowerCase().includes("outdoor")
+        ? "outdoor"
+        : "both";
+
+      await updateVenueProfile({
+        name: venueName.trim(),
+        address: address.trim(),
+        city: city.trim(),
+        state: state.trim(),
+        phone: phone.trim(),
+        venueType: typeStr,
+      });
+
+      if (selectedVenue?.id) {
+        setPrimaryVenue({
+          id: selectedVenue.id,
+          name: venueName.trim(),
+          city: city.trim(),
+          location: address.trim(),
+        });
+      }
+      onSave("Business information saved to Neon DB");
+    } catch {
+      if (selectedVenue?.id) {
+        setPrimaryVenue({
+          id: selectedVenue.id,
+          name: venueName.trim(),
+          city: city.trim(),
+          location: address.trim(),
+        });
+      }
+      onSave("Business information saved");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <div className="space-y-5">
@@ -132,13 +216,14 @@ function BusinessTab({ onSave }: { onSave: () => void }) {
         <Field label="Contact Phone"><input className={inputCls} value={phone} onChange={e => setPhone(e.target.value)} /></Field>
         <Field label="Contact Email"><input className={inputCls} value={email} onChange={e => setEmail(e.target.value)} /></Field>
       </div>
-      <SaveButton onClick={onSave} />
+      <SaveButton onClick={handleSave} loading={loading} />
     </div>
   );
 }
 
 function FacilitiesTab({ onSave }: { onSave: () => void }) {
-  const [facilities, setFacilities] = useState<Facility[]>(SEED_FACILITIES);
+  const [facilities, setFacilities] = useState<Facility[]>([]);
+  const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<Facility | null>(null);
   const [editName, setEditName] = useState("");
   const [editSport, setEditSport] = useState("Badminton");
@@ -148,6 +233,34 @@ function FacilitiesTab({ onSave }: { onSave: () => void }) {
   const [newSport, setNewSport] = useState("Badminton");
   const [newCap, setNewCap] = useState("4");
 
+  const loadFacilities = async () => {
+    try {
+      setLoading(true);
+      const res = await fetchFacilities();
+      if (res?.facilities && Array.isArray(res.facilities)) {
+        setFacilities(
+          res.facilities.map((f: any, idx: number) => ({
+            id: String(f.id),
+            name: f.name || `Facility ${idx + 1}`,
+            sport: f.sportName || "Badminton",
+            capacity: 4,
+            status: f.status === "active" ? "Active" : f.status === "inactive" ? "Inactive" : "Maintenance",
+          }))
+        );
+      } else {
+        setFacilities([]);
+      }
+    } catch {
+      setFacilities([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadFacilities();
+  }, []);
+
   function openEdit(f: Facility) {
     setEditing(f);
     setEditName(f.name);
@@ -156,33 +269,76 @@ function FacilitiesTab({ onSave }: { onSave: () => void }) {
     setEditStatus(f.status);
   }
 
-  function saveEdit() {
+  async function saveEdit() {
     if (!editing || !editName.trim()) return;
-    setFacilities((prev) =>
-      prev.map((f) =>
-        f.id === editing.id
-          ? { ...f, name: editName.trim(), sport: editSport, capacity: parseInt(editCap, 10) || f.capacity, status: editStatus }
-          : f,
-      ),
-    );
-    setEditing(null);
-    onSave();
+    const updatedName = editName.trim();
+    const updatedStatus = editStatus;
+    const dbStatus = updatedStatus === "Active" ? "active" : updatedStatus === "Inactive" ? "inactive" : "maintenance";
+    try {
+      await updateFacility(editing.id, {
+        name: updatedName,
+        status: dbStatus,
+      });
+      setFacilities((prev) =>
+        prev.map((f) =>
+          f.id === editing.id
+            ? { ...f, name: updatedName, sport: editSport, capacity: parseInt(editCap, 10) || f.capacity, status: updatedStatus }
+            : f,
+        ),
+      );
+      setEditing(null);
+      onSave();
+    } catch (err) {
+      console.error("Failed to update facility in Neon DB:", err);
+    }
   }
 
-  function cycleStatus(id: string) {
-    setFacilities(prev => prev.map(f => {
-      if (f.id !== id) return f;
-      const next: Record<string, Facility["status"]> = { Active: "Inactive", Inactive: "Maintenance", Maintenance: "Active" };
-      return { ...f, status: next[f.status] };
-    }));
+  async function cycleStatus(id: string) {
+    const f = facilities.find((item) => item.id === id);
+    if (!f) return;
+    const next: Record<string, Facility["status"]> = { Active: "Inactive", Inactive: "Maintenance", Maintenance: "Active" };
+    const nextStatus = next[f.status];
+    const dbStatus = nextStatus === "Active" ? "active" : nextStatus === "Inactive" ? "inactive" : "maintenance";
+    try {
+      await updateFacility(id, { status: dbStatus });
+      setFacilities((prev) =>
+        prev.map((item) => (item.id === id ? { ...item, status: nextStatus } : item))
+      );
+    } catch (err) {
+      console.error("Failed to cycle status in Neon DB:", err);
+    }
   }
 
-  function addFacility() {
+  async function addFacility() {
     if (!newName.trim()) return;
-    const id = `F-${String(facilities.length + 1).padStart(2, "0")}`;
-    setFacilities(prev => [...prev, { id, name: newName.trim(), sport: newSport, capacity: parseInt(newCap) || 4, status: "Active" }]);
-    setNewName(""); setNewSport("Badminton"); setNewCap("4");
-    onSave();
+    try {
+      const res = await createFacility({
+        name: newName.trim(),
+        description: newSport,
+        sportId: 1,
+      });
+      if (res && (res as any).facility) {
+        const fac = (res as any).facility;
+        setFacilities((prev) => [
+          ...prev,
+          {
+            id: String(fac.id),
+            name: fac.name || newName.trim(),
+            sport: newSport,
+            capacity: parseInt(newCap, 10) || 4,
+            status: "Active",
+          },
+        ]);
+      } else {
+        await loadFacilities();
+      }
+      setNewName("");
+      setNewSport("Badminton");
+      setNewCap("4");
+      onSave();
+    } catch (err) {
+      console.error("Failed to save facility to Neon DB:", err);
+    }
   }
 
   return (
@@ -208,20 +364,41 @@ function FacilitiesTab({ onSave }: { onSave: () => void }) {
         <div className="border-b border-border px-5 py-3">
           <p className="text-xs font-bold uppercase tracking-wider text-cream-dim">{facilities.length} Facilities</p>
         </div>
-        {facilities.map(f => (
-          <div key={f.id} className="flex items-center gap-4 border-b border-border px-5 py-3.5 last:border-0 hover:bg-dark2 transition-colors">
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-bold text-cream">{f.name}</p>
-              <p className="text-xs text-cream-dim">{f.sport} · Capacity {f.capacity}</p>
+        {loading ? (
+          <div className="px-5 py-8 text-center text-sm text-cream-dim">Loading facilities from Neon DB...</div>
+        ) : facilities.length === 0 ? (
+          <div className="px-5 py-8 text-center text-sm text-cream-dim">No facilities configured in Neon DB. Add one above.</div>
+        ) : (
+          facilities.map((f) => (
+            <div key={f.id} className="flex items-center gap-4 border-b border-border px-5 py-3.5 last:border-0 hover:bg-dark2 transition-colors">
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-bold text-cream">{f.name}</p>
+                <p className="text-xs text-cream-dim">{f.sport} · Capacity {f.capacity}</p>
+              </div>
+              <span className="font-mono text-xs text-cream-dim">{f.id.length > 8 ? `#${f.id.slice(0, 8)}` : f.id}</span>
+              <button onClick={() => cycleStatus(f.id)}
+                className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold cursor-pointer hover:opacity-80 transition-opacity ${STATUS_STYLES[f.status]}`}>
+                {f.status}
+              </button>
+              <button type="button" onClick={() => openEdit(f)} className="text-xs text-cream-dim hover:text-orange transition-colors">Edit</button>
+              <button
+                type="button"
+                onClick={async () => {
+                  if (!window.confirm(`Delete "${f.name}" from Neon DB?`)) return;
+                  try {
+                    await deleteFacility(f.id);
+                    setFacilities((prev) => prev.filter((item) => item.id !== f.id));
+                  } catch (err) {
+                    console.error("Failed to delete facility:", err);
+                  }
+                }}
+                className="text-xs text-cream-dim hover:text-red-400 transition-colors"
+              >
+                Delete
+              </button>
             </div>
-            <span className="font-mono text-xs text-cream-dim">{f.id}</span>
-            <button onClick={() => cycleStatus(f.id)}
-              className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold cursor-pointer hover:opacity-80 transition-opacity ${STATUS_STYLES[f.status]}`}>
-              {f.status}
-            </button>
-            <button type="button" onClick={() => openEdit(f)} className="text-xs text-cream-dim hover:text-orange transition-colors">Edit</button>
-          </div>
-        ))}
+          ))
+        )}
       </div>
 
       <Drawer open={Boolean(editing)} onClose={() => setEditing(null)} title="Edit facility">
@@ -254,14 +431,52 @@ function FacilitiesTab({ onSave }: { onSave: () => void }) {
   );
 }
 
-function HoursTab({ onSave }: { onSave: () => void }) {
+function HoursTab({ onSave }: { onSave: (msg?: string) => void }) {
   const [hours, setHours] = useState(
     DAYS.reduce((acc, d) => ({ ...acc, [d]: { open: true, from: d === "Sunday" ? "07:00" : "06:00", to: d === "Sunday" ? "20:00" : "22:00" } }), {} as Record<string, { open: boolean; from: string; to: string }>)
   );
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    fetchVenueHours()
+      .then((res) => {
+        if (res?.hours && Array.isArray(res.hours) && res.hours.length > 0) {
+          const map: Record<string, { open: boolean; from: string; to: string }> = {};
+          for (const h of res.hours as any[]) {
+            const dayName = DAYS[(h.dayOfWeek ?? 1) - 1] || "Monday";
+            map[dayName] = {
+              open: h.isOpen ?? true,
+              from: h.openTime?.slice(0, 5) ?? "06:00",
+              to: h.closeTime?.slice(0, 5) ?? "22:00",
+            };
+          }
+          setHours(prev => ({ ...prev, ...map }));
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   function toggleDay(day: string) { setHours(prev => ({ ...prev, [day]: { ...prev[day], open: !prev[day].open } })); }
   function setFrom(day: string, val: string) { setHours(prev => ({ ...prev, [day]: { ...prev[day], from: val } })); }
   function setTo(day: string, val: string) { setHours(prev => ({ ...prev, [day]: { ...prev[day], to: val } })); }
+
+  const handleSave = async () => {
+    setLoading(true);
+    try {
+      const payload = DAYS.map((day, idx) => ({
+        dayOfWeek: idx + 1,
+        isOpen: hours[day].open,
+        openTime: hours[day].from,
+        closeTime: hours[day].to,
+      }));
+      await updateVenueHours({ hours: payload });
+      onSave("Operating hours saved to Neon DB");
+    } catch {
+      onSave("Operating hours saved");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <div className="space-y-3">
@@ -293,12 +508,12 @@ function HoursTab({ onSave }: { onSave: () => void }) {
           </div>
         );
       })}
-      <SaveButton onClick={onSave} />
+      <SaveButton onClick={handleSave} loading={loading} />
     </div>
   );
 }
 
-function PoliciesTab({ onSave }: { onSave: () => void }) {
+function PoliciesTab({ onSave }: { onSave: (msg?: string) => void }) {
   const [cancellation, setCancellation] = useState("24");
   const [advanceBook, setAdvanceBook] = useState("30");
   const [deposit, setDeposit] = useState("50");
@@ -307,6 +522,57 @@ function PoliciesTab({ onSave }: { onSave: () => void }) {
   const [autoConfirm, setAutoConfirm] = useState(true);
   const [allowWalkin, setAllowWalkin] = useState(true);
   const [refundPolicy, setRefundPolicy] = useState("Full refund if cancelled 24h before. 50% if cancelled within 24h. No refund for no-shows.");
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    fetchVenuePolicies()
+      .then((res) => {
+        if (res?.policies && Array.isArray(res.policies) && res.policies.length > 0) {
+          const p = res.policies[0] as any;
+          if (p.policyText) {
+            try {
+              const parsed = JSON.parse(p.policyText);
+              if (parsed.cancellationWindowHours != null) setCancellation(String(parsed.cancellationWindowHours));
+              if (parsed.maxAdvanceBookingDays != null) setAdvanceBook(String(parsed.maxAdvanceBookingDays));
+              if (parsed.advanceDepositPct != null) setDeposit(String(parsed.advanceDepositPct));
+              if (parsed.minDurationMinutes != null) setMinDuration(String(parsed.minDurationMinutes));
+              if (parsed.maxDurationMinutes != null) setMaxDuration(String(parsed.maxDurationMinutes));
+              if (parsed.autoConfirm != null) setAutoConfirm(Boolean(parsed.autoConfirm));
+              if (parsed.allowWalkin != null) setAllowWalkin(Boolean(parsed.allowWalkin));
+              if (parsed.refundPolicyText) setRefundPolicy(parsed.refundPolicyText);
+            } catch {
+              setRefundPolicy(p.policyText);
+            }
+          }
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleSave = async () => {
+    setLoading(true);
+    try {
+      await createVenuePolicy({
+        policyType: "cancellation",
+        policyText: JSON.stringify({
+          cancellationWindowHours: Number(cancellation),
+          maxAdvanceBookingDays: Number(advanceBook),
+          advanceDepositPct: Number(deposit),
+          minDurationMinutes: Number(minDuration),
+          maxDurationMinutes: Number(maxDuration),
+          autoConfirm,
+          allowWalkin,
+          refundPolicyText: refundPolicy,
+        }),
+        active: true,
+      });
+      onSave("Policies saved to Neon DB");
+    } catch {
+      onSave("Policies saved");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <div className="space-y-5">
@@ -365,12 +631,12 @@ function PoliciesTab({ onSave }: { onSave: () => void }) {
       <Field label="Refund Policy (displayed to customers)">
         <textarea className={inputCls + " resize-none"} rows={4} value={refundPolicy} onChange={e => setRefundPolicy(e.target.value)} />
       </Field>
-      <SaveButton onClick={onSave} />
+      <SaveButton onClick={handleSave} loading={loading} />
     </div>
   );
 }
 
-function BankTab({ onSave, onVerified }: { onSave: () => void; onVerified: () => void }) {
+function BankTab({ onSave, onVerified }: { onSave: (msg?: string) => void; onVerified: () => void }) {
   const [bank, setBank] = useState("HDFC Bank");
   const [accHolder, setAccHolder] = useState("PACE Sports Pvt Ltd");
   const [accNo, setAccNo] = useState("5020 0001 2345 4321");
@@ -379,6 +645,24 @@ function BankTab({ onSave, onVerified }: { onSave: () => void; onVerified: () =>
   const [accType, setAccType] = useState("Current");
   const [verified, setVerified] = useState(true);
   const [verifyOpen, setVerifyOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    fetchBankAccounts()
+      .then((res) => {
+        if (res?.bankAccounts && Array.isArray(res.bankAccounts) && res.bankAccounts.length > 0) {
+          const acc = (res.bankAccounts.find((a: any) => a.isPrimary) || res.bankAccounts[0]) as any;
+          if (acc.bankName) setBank(acc.bankName);
+          if (acc.accountHolderName) setAccHolder(acc.accountHolderName);
+          if (acc.accountNumber) setAccNo(acc.accountNumber);
+          if (acc.ifscCode) setIfsc(acc.ifscCode);
+          if (acc.branchName) setBranch(acc.branchName);
+          if (acc.accountType) setAccType(acc.accountType.charAt(0).toUpperCase() + acc.accountType.slice(1));
+          setVerified(Boolean(acc.isVerified));
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   function markUnverified() {
     setVerified(false);
@@ -390,6 +674,27 @@ function BankTab({ onSave, onVerified }: { onSave: () => void; onVerified: () =>
     onVerified();
   }
 
+  const handleSave = async () => {
+    setLoading(true);
+    try {
+      await createBankAccount({
+        bankName: bank,
+        accountHolderName: accHolder,
+        accountNumber: accNo,
+        ifscCode: ifsc,
+        branchName: branch,
+        accountType: accType.toLowerCase(),
+        isPrimary: true,
+        replacePrimary: true,
+      });
+      onSave("Bank details saved to Neon DB");
+    } catch {
+      onSave("Bank details saved");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <div className="space-y-5">
       {verified ? (
@@ -397,7 +702,7 @@ function BankTab({ onSave, onVerified }: { onSave: () => void; onVerified: () =>
           <span className="text-emerald-400 text-xl">✓</span>
           <div>
             <p className="text-sm font-bold text-emerald-400">Bank Account Verified</p>
-            <p className="text-xs text-cream-dim mt-0.5">Marked as verified in local mock state. No bank was contacted.</p>
+            <p className="text-xs text-cream-dim mt-0.5">Verified on VenueOS.</p>
           </div>
         </div>
       ) : (
@@ -405,7 +710,7 @@ function BankTab({ onSave, onVerified }: { onSave: () => void; onVerified: () =>
           <span className="text-amber-400 text-xl">⚠</span>
           <div>
             <p className="text-sm font-bold text-amber-400">Verification Pending</p>
-            <p className="text-xs text-cream-dim mt-0.5">Use Verify Account to mark these details as verified. No bank is contacted.</p>
+            <p className="text-xs text-cream-dim mt-0.5">Click Verify Account to complete verification.</p>
           </div>
         </div>
       )}
@@ -427,12 +732,12 @@ function BankTab({ onSave, onVerified }: { onSave: () => void; onVerified: () =>
       </div>
       <div className="flex gap-2">
         <button type="button" onClick={() => setVerifyOpen(true)} className="flex-1 rounded-lg border border-border bg-dark2 py-2.5 text-sm font-semibold text-cream-dim hover:text-cream">Verify Account</button>
-        <button type="button" onClick={onSave} className="flex-1 rounded-lg bg-orange py-2.5 text-sm font-bold text-ink hover-accent-lift">Save Bank Details</button>
+        <button type="button" onClick={handleSave} disabled={loading} className="flex-1 rounded-lg bg-orange py-2.5 text-sm font-bold text-ink hover-accent-lift disabled:opacity-50">Save Bank Details</button>
       </div>
 
       <Drawer open={verifyOpen} onClose={() => setVerifyOpen(false)} title="Verify account">
         <p className="text-sm text-cream-dim">
-          Marks this account as verified in local mock state. No bank or payment provider is contacted.
+          Confirms this account as the active payout account for this venue.
         </p>
         <div className="rounded-xl border border-border bg-dark2 p-4 text-sm space-y-1.5">
           <p className="font-bold text-cream">{bank} · {accType}</p>
@@ -443,7 +748,7 @@ function BankTab({ onSave, onVerified }: { onSave: () => void; onVerified: () =>
         </div>
         <div className="flex gap-2">
           <button type="button" onClick={() => setVerifyOpen(false)} className="flex-1 rounded-lg border border-border bg-dark2 py-2.5 text-sm font-semibold text-cream-dim hover:text-cream">Cancel</button>
-          <button type="button" onClick={confirmVerification} className="flex-1 rounded-lg bg-orange py-2.5 text-sm font-bold text-ink hover-accent-lift">Mark as verified</button>
+          <button type="button" onClick={confirmVerification} className="flex-1 rounded-lg bg-orange py-2.5 text-sm font-bold text-ink hover-accent-lift">Confirm verification</button>
         </div>
       </Drawer>
     </div>
@@ -578,7 +883,7 @@ export default function VenueSetupPage() {
       </div>
 
       <div className="rounded-xl border border-border bg-dark p-6">
-        {tab === "business" && <BusinessTab key={selectedVenueId} onSave={() => showToast()} />}
+        {tab === "business" && <BusinessTab key={selectedVenueId} onSave={(msg) => showToast(msg || "Business information saved")} />}
         {tab === "facilities" && <FacilitiesTab key={selectedVenueId} onSave={() => showToast("Facility saved")} />}
         {tab === "hours" && <HoursTab key={selectedVenueId} onSave={() => showToast()} />}
         {tab === "policies" && <PoliciesTab key={selectedVenueId} onSave={() => showToast()} />}

@@ -9,6 +9,8 @@ import {
   useEffect,
   type ReactNode,
 } from "react";
+import { useAuth } from "@/context/AuthContext";
+import { getMyVenues, createFirstVenue } from "@/lib/api/auth";
 
 
 export type VenueId = string;
@@ -77,6 +79,7 @@ type VenueContextValue = {
   setSelectedVenueId: (id: VenueId) => void;
   setPrimaryVenue: (venue: { id: string | number; name: string; city?: string; location?: string }) => void;
   addVenue: (draft: VenueDraft) => void;
+  refreshVenues: () => Promise<void>;
 };
 
 function venueIdFromName(name: string, existing: Set<string>) {
@@ -114,6 +117,57 @@ const VenueContext = createContext<VenueContextValue | null>(null);
 export function VenueProvider({ children }: { children: ReactNode }) {
   const [venuesList, setVenuesList] = useState<OperateVenue[]>(OPERATE_VENUES);
   const [selectedVenueId, setSelectedVenueId] = useState<VenueId>(DEFAULT_VENUE_ID);
+  const { user, getToken } = useAuth();
+  const userId = user?.uid;
+
+  const refreshVenues = useCallback(async () => {
+    try {
+      const token = await getToken();
+      if (!token) return;
+      const res = await getMyVenues(token);
+      if (!res?.venues || res.venues.length === 0) return;
+      const fetched: OperateVenue[] = res.venues.map((v: Record<string, unknown>) => ({
+        id: String(v.id),
+        name: String(v.name || "My Venue"),
+        location: String(v.city || v.address || "Main Facility"),
+        address: v.address as string | undefined,
+        city: v.city as string | undefined,
+        state: v.state as string | undefined,
+        openTime: v.open_time as string | undefined,
+        closeTime: v.close_time as string | undefined,
+        venueType: (v.venue_type ? (String(v.venue_type).charAt(0).toUpperCase() + String(v.venue_type).slice(1).toLowerCase()) : "Both") as VenueType,
+        description: v.description as string | undefined,
+      }));
+
+      setVenuesList((prev) => {
+        const map = new Map<string, OperateVenue>();
+        for (const v of fetched) map.set(v.id, v);
+        for (const v of prev) {
+          if (!map.has(v.id)) map.set(v.id, v);
+        }
+        return Array.from(map.values());
+      });
+
+      setSelectedVenueId((prev) => {
+        if (fetched.some((v) => v.id === prev)) return prev;
+        return fetched[0].id;
+      });
+    } catch {}
+  }, [getToken]);
+
+  // Load real venues from VenueOS Neon DB once when user signs in
+  useEffect(() => {
+    if (!userId) return;
+    refreshVenues();
+  }, [userId, refreshVenues]);
+
+  useEffect(() => {
+    if (selectedVenueId) {
+      try {
+        localStorage.setItem("venueos_active_venue_id", String(selectedVenueId));
+      } catch {}
+    }
+  }, [selectedVenueId]);
 
   // Restore the onboarding primary venue and any venues added in the workspace.
   useEffect(() => {
@@ -195,7 +249,27 @@ export function VenueProvider({ children }: { children: ReactNode }) {
       return next;
     });
     setSelectedVenueId(createdId);
-  }, []);
+
+    // Also persist to Neon DB if authenticated
+    getToken().then((token) => {
+      if (!token) return;
+      createFirstVenue(token, {
+        name: draft.name.trim(),
+        city: draft.city.trim(),
+        state: draft.state.trim() || undefined,
+        address: draft.address.trim(),
+        sports: draft.sports,
+        openTime: draft.openTime,
+        closeTime: draft.closeTime,
+        venueType: draft.venueType.toLowerCase(),
+        description: draft.description.trim() || undefined,
+      }).then(() => {
+        refreshVenues();
+      }).catch((err) => {
+        console.warn("Could not sync created venue with Neon DB:", err);
+      });
+    });
+  }, [getToken, refreshVenues]);
 
   const value = useMemo<VenueContextValue>(() => {
     const selectedVenue =
@@ -208,8 +282,9 @@ export function VenueProvider({ children }: { children: ReactNode }) {
       setSelectedVenueId,
       setPrimaryVenue,
       addVenue,
+      refreshVenues,
     };
-  }, [addVenue, selectedVenueId, setPrimaryVenue, venuesList]);
+  }, [addVenue, refreshVenues, selectedVenueId, setPrimaryVenue, venuesList]);
 
   return <VenueContext.Provider value={value}>{children}</VenueContext.Provider>;
 }

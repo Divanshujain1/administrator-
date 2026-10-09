@@ -10,6 +10,12 @@ import {
   nextMembershipId,
   type Membership,
 } from "@/components/memberships/mockData";
+import {
+  fetchMemberships,
+  assignMembership,
+  cancelMembership,
+  renewMembership,
+} from "@/lib/api";
 
 const STATUS_STYLES: Record<string, string> = {
   Active: "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30",
@@ -19,19 +25,58 @@ const STATUS_STYLES: Record<string, string> = {
 
 export default function MembershipsPage() {
   const { selectedVenueId } = useVenue();
-  const [memberships, setMemberships] = useState<Membership[]>(() => getMembershipsData());
+  const [memberships, setMemberships] = useState<Membership[]>([]);
   const [customers] = useState(() => customerNameOptions(getCustomersData()));
   const [search, setSearch] = useState("");
   const [sellOpen, setSellOpen] = useState(false);
   const [manageId, setManageId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    setMemberships(getMembershipsData());
+    let active = true;
+    setLoading(true);
+    fetchMemberships()
+      .then((res) => {
+        if (!active) return;
+        if (res?.memberships && Array.isArray(res.memberships)) {
+          const seen = new Set<string>();
+          const dbItems: Membership[] = [];
+          for (const m of res.memberships as any[]) {
+            const sid = String(m.id);
+            if (seen.has(sid)) continue;
+            seen.add(sid);
+            dbItems.push({
+              id: sid,
+              customer: m.customerName || "Member",
+              plan: m.planName || "Annual Membership",
+              status: m.displayStatus === "expiring_soon" ? "Expiring soon" : m.status === "active" ? "Active" : "Expired",
+              startDate: m.startDate ? String(m.startDate).split("T")[0] : "2026-01-01",
+              expires: m.endDate ? String(m.endDate).split("T")[0] : "2027-01-01",
+              usage: "Active",
+            });
+          }
+          setMemberships(dbItems);
+        } else {
+          setMemberships([]);
+        }
+      })
+      .catch((err) => {
+        console.warn("Failed to load memberships from Neon DB:", err);
+        if (active) setMemberships([]);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
     setSearch("");
     setSellOpen(false);
     setManageId(null);
     setToast(null);
+
+    return () => {
+      active = false;
+    };
   }, [selectedVenueId]);
 
   useEffect(() => {
@@ -143,31 +188,47 @@ export default function MembershipsPage() {
               </tr>
             </thead>
             <tbody>
-              {filtered.map((m) => (
-                <tr key={m.id} className="border-b border-border transition-colors hover:bg-dark2">
-                  <td className="px-5 py-4 font-mono text-xs text-orange">{m.id}</td>
-                  <td className="px-5 py-4 font-bold text-cream">{m.customer}</td>
-                  <td className="px-5 py-4 text-cream-dim">{m.plan}</td>
-                  <td className="px-5 py-4 text-cream-dim">{m.usage}</td>
-                  <td className="px-5 py-4 font-mono text-xs text-cream-dim">{m.expires}</td>
-                  <td className="px-5 py-4">
-                    <span
-                      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold ${STATUS_STYLES[m.status]}`}
-                    >
-                      {m.status}
-                    </span>
-                  </td>
-                  <td className="px-5 py-4">
-                    <button
-                      type="button"
-                      onClick={() => setManageId(m.id)}
-                      className="rounded border border-border bg-dark2 px-3 py-1.5 text-[11px] font-semibold text-cream-dim transition-all hover:border-orange/40 hover:text-cream"
-                    >
-                      Manage
-                    </button>
+              {loading ? (
+                <tr>
+                  <td colSpan={7} className="px-5 py-8 text-center text-sm text-cream-dim">
+                    Loading memberships from Neon DB...
                   </td>
                 </tr>
-              ))}
+              ) : filtered.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="px-5 py-8 text-center text-sm text-cream-dim">
+                    No memberships found in Neon DB. Click <span className="text-orange font-semibold">+ Issue Membership</span> to add one.
+                  </td>
+                </tr>
+              ) : (
+                filtered.map((m, idx) => (
+                  <tr key={`${m.id}-${idx}`} className="border-b border-border transition-colors hover:bg-dark2">
+                    <td className="px-5 py-4 font-mono text-xs text-orange">
+                      {m.id.length > 8 ? `#${m.id.slice(0, 8)}` : m.id}
+                    </td>
+                    <td className="px-5 py-4 font-bold text-cream">{m.customer}</td>
+                    <td className="px-5 py-4 text-cream-dim">{m.plan}</td>
+                    <td className="px-5 py-4 text-cream-dim">{m.usage}</td>
+                    <td className="px-5 py-4 font-mono text-xs text-cream-dim">{m.expires}</td>
+                    <td className="px-5 py-4">
+                      <span
+                        className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold ${STATUS_STYLES[m.status] || "bg-border text-cream-dim"}`}
+                      >
+                        {m.status}
+                      </span>
+                    </td>
+                    <td className="px-5 py-4">
+                      <button
+                        type="button"
+                        onClick={() => setManageId(m.id)}
+                        className="rounded border border-border bg-dark2 px-3 py-1.5 text-[11px] font-semibold text-cream-dim transition-all hover:border-orange/40 hover:text-cream"
+                      >
+                        Manage
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
@@ -177,21 +238,52 @@ export default function MembershipsPage() {
         open={sellOpen}
         customers={customers}
         onClose={() => setSellOpen(false)}
-        onCreate={(draft) => {
-          const created: Membership = { ...draft, id: nextMembershipId(memberships) };
-          setMemberships((prev) => [created, ...prev]);
-          setSellOpen(false);
-          setToast(`${created.id} issued to ${created.customer}`);
+        onCreate={async (draft) => {
+          try {
+            const res = await assignMembership({
+              planName: draft.plan,
+              customerName: draft.customer,
+              startDate: draft.startDate || new Date().toISOString().slice(0, 10),
+              endDate: draft.expires,
+            });
+            const realId = (res && (res as any).membership?.id)
+              ? String((res as any).membership.id)
+              : `MEM-${Date.now().toString().slice(-4)}`;
+            const newMem: Membership = {
+              id: realId,
+              ...draft,
+            };
+            setMemberships((prev) => {
+              const withoutDup = prev.filter((m) => m.id !== realId);
+              return [newMem, ...withoutDup];
+            });
+            setToast(`Membership issued to ${draft.customer} and saved to Neon DB`);
+          } catch (err: any) {
+            console.error("Could not save membership to Neon DB:", err);
+            setToast(`Error saving membership: ${err?.message || "Failed"}`);
+          } finally {
+            setSellOpen(false);
+          }
         }}
       />
 
       <ManageMembershipDrawer
         membership={selected}
         onClose={() => setManageId(null)}
-        onSave={(id, patch) => {
+        onSave={async (id, patch) => {
           setMemberships((prev) => prev.map((m) => (m.id === id ? { ...m, ...patch } : m)));
           setManageId(null);
           setToast(`${id} updated`);
+
+          try {
+            if (patch.status === "Expired") {
+              await cancelMembership(id);
+            } else if (patch.expires) {
+              await renewMembership(id);
+            }
+          } catch (err) {
+            console.warn("Could not update membership on Neon DB:", err);
+          }
         }}
       />
 

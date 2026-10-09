@@ -284,5 +284,5 @@ const CREDITS_BY_VENUE: Record<VenueId, GrowthCreditsData> = {
 };
 
 export function getGrowthCreditsData(venueId: VenueId): GrowthCreditsData {
-  return CREDITS_BY_VENUE[venueId];
+  return CREDITS_BY_VENUE[venueId] || CREDITS_BY_VENUE["arena-45"];
 }

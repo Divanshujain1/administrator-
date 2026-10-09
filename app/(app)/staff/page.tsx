@@ -273,7 +273,7 @@ export default function StaffPage() {
       <StaffPermissionsDrawer
         staff={selectedPermissions as never}
         onClose={() => setPermissionsId(null)}
-        onSave={(_id: string, _permissions: Record<string, boolean>) => {
+        onSave={(_id: string, _permissions: string[]) => {
           setPermissionsId(null);
           setToast("Permissions updated (local only)");
         }}

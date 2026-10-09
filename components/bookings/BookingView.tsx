@@ -14,6 +14,7 @@ import BookingDetailDrawer from "./BookingDetailDrawer";
 import BookingRescheduleDrawer from "./BookingRescheduleDrawer";
 import BookingDuplicateDrawer from "./BookingDuplicateDrawer";
 import BookingReceiptDrawer from "./BookingReceiptDrawer";
+import { cancelBooking } from "@/lib/api";
 import {
   EMPTY_BOOKING_FILTERS,
   computeTodayMetrics,
@@ -178,6 +179,7 @@ export default function BookingView() {
       case "Cancel":
         updateBooking(id, { status: "Cancelled" });
         showToast(`${id} cancelled`);
+        cancelBooking(id).catch((e) => console.warn("Could not cancel on Neon DB:", e));
         break;
       case "Record Payment": {
         const nextPaid = Math.min(

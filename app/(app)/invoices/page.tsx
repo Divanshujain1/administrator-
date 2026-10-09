@@ -364,16 +364,34 @@ export default function InvoicesPage() {
     setLoading(true);
     try {
       const data = await fetchInvoices();
-      const apiInvoices = ((data.invoices as Array<Record<string, unknown>>) ?? []).map((i) => ({
-        id:         String(i.id),
-        customer:   String(i.customerName ?? "Unknown"),
-        type:       "B2C Invoice" as InvoiceType,
-        taxable:    Math.round(Number(i.totalAmount) * 0.847),
-        gst:        Math.round(Number(i.totalAmount) * 0.153),
-        total:      Number(i.totalAmount),
-        status:     ((i.status === "draft" ? "Draft" : i.status === "paid" ? "Paid" : "Issued") as InvoiceStatus),
-        date:       String(i.createdAt).slice(0, 10),
-      }));
+      const apiInvoices = ((data.invoices as Array<Record<string, unknown>>) ?? []).map((i) => {
+        const total = Number(i.totalAmount ?? 0);
+        const gst = Number(i.gstAmount ?? Math.round(total * 0.153));
+        const taxable = Math.max(0, Math.round(total - gst));
+        const rawStatus = String(i.status || "issued").toLowerCase();
+        const statusMap: Record<string, InvoiceStatus> = {
+          paid: "Paid",
+          "partially paid": "Partially paid",
+          partially_paid: "Partially paid",
+          draft: "Draft",
+          sent: "Sent",
+          overdue: "Overdue",
+          issued: "Issued",
+        };
+
+        return {
+          id:         String(i.invoiceNumber ?? i.id),
+          customer:   String(i.customerName ?? "Walk-in Guest"),
+          type:       ((i.invoiceType as InvoiceType) || "B2C Invoice"),
+          taxable,
+          gst,
+          total,
+          status:     statusMap[rawStatus] || "Issued",
+          date:       String(i.invoiceDate ?? i.createdAt ?? today()).slice(0, 10),
+          phone:      i.customerPhone ? String(i.customerPhone) : undefined,
+          gstin:      i.customerGstin ? String(i.customerGstin) : undefined,
+        };
+      });
       setInvoices(apiInvoices);
     } catch {
       setInvoices([]);
@@ -389,15 +407,24 @@ export default function InvoicesPage() {
   async function addInvoice(inv: Invoice) {
     try {
       await createInvoice({
-        guestCustomerId: undefined,
-        userId: undefined,
-        lines: (inv.items ?? [{ desc: "Service", qty: 1, unitPrice: inv.total }]).map((item) => ({
+        customerName: inv.customer,
+        customerPhone: inv.phone,
+        type: inv.type,
+        invoiceType: inv.type,
+        gstin: inv.gstin,
+        customerGstin: inv.gstin,
+        amount: inv.total,
+        gstAmount: inv.gst,
+        status: inv.status.toLowerCase(),
+        description: inv.items?.[0]?.desc || "Facility booking services",
+        lines: (inv.items ?? [{ desc: "Service", qty: 1, rate: inv.total }]).map((item) => ({
           description: item.desc,
           quantity: item.qty,
-          unitPrice: "rate" in item ? item.rate : item.unitPrice,
+          unitPrice: "rate" in item ? item.rate : inv.total,
+          rate: "rate" in item ? item.rate : inv.total,
         })),
       });
-      showToast("Invoice created");
+      showToast("Invoice created in Neon DB");
       loadInvoices();
     } catch (e: unknown) {
       showToast(e instanceof Error ? e.message : "Failed to create invoice");

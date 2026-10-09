@@ -9,6 +9,11 @@ import {
   nextTaskId,
   type MaintenanceTask,
 } from "@/components/maintenance/mockData";
+import {
+  fetchMaintenanceTasks,
+  createMaintenanceTask,
+  updateMaintenanceTask,
+} from "@/lib/api";
 
 const PRIORITY_STYLES: Record<string, string> = {
   High: "bg-red-500/20 text-red-400 border border-red-500/40",
@@ -25,20 +30,52 @@ const STATUS_STYLES: Record<string, string> = {
 
 export default function MaintenancePage() {
   const { selectedVenueId } = useVenue();
-  const [tasks, setTasks] = useState<MaintenanceTask[]>(() => getMaintenanceData());
+  const [tasks, setTasks] = useState<MaintenanceTask[]>([]);
   const [search, setSearch] = useState("");
   const [priorityFilter, setPriorityFilter] = useState("All");
   const [createOpen, setCreateOpen] = useState(false);
   const [updateId, setUpdateId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    setTasks(getMaintenanceData());
+    let active = true;
+    setLoading(true);
+    fetchMaintenanceTasks()
+      .then((res) => {
+        if (!active) return;
+        if (res?.tasks && Array.isArray(res.tasks)) {
+          const dbTasks: MaintenanceTask[] = res.tasks.map((t: any) => ({
+            id: String(t.id),
+            asset: t.title || "Facility",
+            priority: t.priority === "high" ? "High" : t.priority === "medium" ? "Medium" : "Low",
+            status: t.status === "in_progress" ? "In progress" : t.status === "completed" ? "Completed" : t.status === "scheduled" ? "Scheduled" : "Open",
+            assignee: t.assignedToStaffName || "Duty Staff",
+            due: t.dueDate ? String(t.dueDate).split("T")[0] : new Date().toISOString().slice(0, 10),
+            notes: t.description || "",
+          }));
+          setTasks(dbTasks);
+        } else {
+          setTasks([]);
+        }
+      })
+      .catch((err) => {
+        console.warn("Failed to load maintenance tasks from Neon DB:", err);
+        if (active) setTasks([]);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
     setSearch("");
     setPriorityFilter("All");
     setCreateOpen(false);
     setUpdateId(null);
     setToast(null);
+
+    return () => {
+      active = false;
+    };
   }, [selectedVenueId]);
 
   useEffect(() => {
@@ -196,52 +233,68 @@ export default function MaintenancePage() {
               </tr>
             </thead>
             <tbody>
-              {filtered.map((t) => (
-                <tr key={t.id} className="border-b border-border transition-colors hover:bg-dark2">
-                  <td className="px-5 py-4 font-bold font-mono text-orange">{t.id}</td>
-                  <td className="px-5 py-4 font-semibold text-cream max-w-[160px]">{t.asset}</td>
-                  <td
-                    className="px-5 py-4 text-cream-dim text-xs max-w-[200px] truncate"
-                    title={t.notes}
-                  >
-                    {t.notes}
-                  </td>
-                  <td className="px-5 py-4">
-                    <span
-                      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold ${PRIORITY_STYLES[t.priority]}`}
-                    >
-                      {t.priority}
-                    </span>
-                  </td>
-                  <td
-                    className={`px-5 py-4 font-semibold ${
-                      new Date(t.due) <= new Date(new Date().getTime() + 86400000) &&
-                      t.status !== "Completed"
-                        ? "text-red-400"
-                        : "text-cream-dim"
-                    }`}
-                  >
-                    {t.due}
-                  </td>
-                  <td className="px-5 py-4 text-cream-dim">{t.assignee}</td>
-                  <td className="px-5 py-4">
-                    <span
-                      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold ${STATUS_STYLES[t.status]}`}
-                    >
-                      {t.status}
-                    </span>
-                  </td>
-                  <td className="px-5 py-4">
-                    <button
-                      type="button"
-                      onClick={() => setUpdateId(t.id)}
-                      className="rounded border border-border bg-dark2 px-3 py-1.5 text-[11px] font-semibold text-cream-dim transition-all hover:border-orange/40 hover:text-cream"
-                    >
-                      Update
-                    </button>
+              {loading ? (
+                <tr>
+                  <td colSpan={8} className="px-5 py-8 text-center text-sm text-cream-dim">
+                    Loading maintenance tasks from Neon DB...
                   </td>
                 </tr>
-              ))}
+              ) : filtered.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="px-5 py-8 text-center text-sm text-cream-dim">
+                    No maintenance tasks found in Neon DB. Click <span className="text-orange font-semibold">+ Log Task</span> to create one.
+                  </td>
+                </tr>
+              ) : (
+                filtered.map((t) => (
+                  <tr key={t.id} className="border-b border-border transition-colors hover:bg-dark2">
+                    <td className="px-5 py-4 font-bold font-mono text-orange">
+                      {t.id.length > 8 ? `#${t.id.slice(0, 8)}` : t.id}
+                    </td>
+                    <td className="px-5 py-4 font-semibold text-cream max-w-[160px]">{t.asset}</td>
+                    <td
+                      className="px-5 py-4 text-cream-dim text-xs max-w-[200px] truncate"
+                      title={t.notes}
+                    >
+                      {t.notes}
+                    </td>
+                    <td className="px-5 py-4">
+                      <span
+                        className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold ${PRIORITY_STYLES[t.priority] || "bg-border text-cream-dim"}`}
+                      >
+                        {t.priority}
+                      </span>
+                    </td>
+                    <td
+                      className={`px-5 py-4 font-semibold ${
+                        new Date(t.due) <= new Date(new Date().getTime() + 86400000) &&
+                        t.status !== "Completed"
+                          ? "text-red-400"
+                          : "text-cream-dim"
+                      }`}
+                    >
+                      {t.due}
+                    </td>
+                    <td className="px-5 py-4 text-cream-dim">{t.assignee}</td>
+                    <td className="px-5 py-4">
+                      <span
+                        className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold ${STATUS_STYLES[t.status] || "bg-border text-cream-dim"}`}
+                      >
+                        {t.status}
+                      </span>
+                    </td>
+                    <td className="px-5 py-4">
+                      <button
+                        type="button"
+                        onClick={() => setUpdateId(t.id)}
+                        className="rounded border border-border bg-dark2 px-3 py-1.5 text-[11px] font-semibold text-cream-dim transition-all hover:border-orange/40 hover:text-cream"
+                      >
+                        Update
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
@@ -256,21 +309,55 @@ export default function MaintenancePage() {
       <CreateTaskDrawer
         open={createOpen}
         onClose={() => setCreateOpen(false)}
-        onCreate={(draft) => {
-          const created: MaintenanceTask = { ...draft, id: nextTaskId(tasks) };
-          setTasks((prev) => [created, ...prev]);
-          setCreateOpen(false);
-          setToast(`${created.id} created`);
+        onCreate={async (draft) => {
+          try {
+            const res = await createMaintenanceTask({
+              title: draft.asset,
+              priority: draft.priority.toLowerCase(),
+              description: draft.notes || `${draft.asset} maintenance`,
+              dueDate: draft.due,
+            });
+            if (res?.task) {
+              const dbT = res.task as any;
+              const newTask: MaintenanceTask = {
+                id: String(dbT.id),
+                ...draft,
+                assignee: dbT.assignedToStaffName || draft.assignee,
+              };
+              setTasks((prev) => [newTask, ...prev]);
+              setToast(`Task #${String(dbT.id).slice(0, 8)} saved to Neon DB`);
+            }
+          } catch (err: any) {
+            console.error("Could not save task to Neon DB:", err);
+            setToast(`Error saving task: ${err?.message || "Failed"}`);
+          } finally {
+            setCreateOpen(false);
+          }
         }}
       />
 
       <UpdateTaskDrawer
         task={updateTask}
         onClose={() => setUpdateId(null)}
-        onSave={(id, patch) => {
+        onSave={async (id, patch) => {
           setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, ...patch } : t)));
           setUpdateId(null);
           setToast(`${id} updated`);
+
+          try {
+            const statusMap: Record<string, string> = {
+              "In progress": "in_progress",
+              Scheduled: "scheduled",
+              Open: "open",
+              Completed: "completed",
+            };
+            await updateMaintenanceTask(id, {
+              status: patch.status ? statusMap[patch.status] || patch.status.toLowerCase() : undefined,
+              description: patch.notes,
+            });
+          } catch (err) {
+            console.warn("Could not update task on Neon DB:", err);
+          }
         }}
       />
 

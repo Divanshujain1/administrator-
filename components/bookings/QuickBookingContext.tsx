@@ -20,30 +20,19 @@ import {
 } from "@/components/customers/mockData";
 import NewBookingDrawer from "./NewBookingDrawer";
 import {
-  MOCK_CUSTOMERS,
   findScheduleConflict,
-  getBookingsData,
   nextBookingId,
   type Booking,
   type BookingCustomer,
   type BookingFacility,
 } from "./mockData";
-
-function seedDirectory(): Customer[] {
-  const fromCrm = getCustomersData();
-  const extras = MOCK_CUSTOMERS.filter(
-    (c) => !fromCrm.some((d) => d.name.toLowerCase() === c.name.toLowerCase()),
-  ).map((c, i) => ({
-    id: `CUS-BK-${String(i + 1).padStart(3, "0")}`,
-    name: c.name,
-    phone: c.phone,
-    email: c.email,
-    totalSpend: 0,
-    lastVisit: new Date().toISOString().slice(0, 10),
-    status: "Active" as const,
-  }));
-  return [...fromCrm, ...extras];
-}
+import {
+  fetchBookings,
+  fetchFacilities,
+  fetchCustomers,
+  createBooking,
+  registerWalkIn,
+} from "@/lib/api";
 
 export function toBookingCustomers(customers: Customer[]): BookingCustomer[] {
   return customers.map((c) => ({
@@ -69,24 +58,94 @@ const QuickBookingContext = createContext<QuickBookingContextValue | null>(null)
 
 export function QuickBookingProvider({ children }: { children: ReactNode }) {
   const { selectedVenueId } = useVenue();
-  const seed = useMemo(
-    () => getBookingsData(selectedVenueId, new Date()),
-    [selectedVenueId],
-  );
 
   const [bookings, setBookings] = useState<Booking[]>([]);
+  const [facilities, setFacilities] = useState<BookingFacility[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [newOpen, setNewOpen] = useState(false);
   const [createCustomerOpen, setCreateCustomerOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
+  const loadData = useCallback(async () => {
+    try {
+      const [bkRes, facRes, custRes] = await Promise.all([
+        fetchBookings().catch(() => null),
+        fetchFacilities().catch(() => null),
+        fetchCustomers({ limit: 100 }).catch(() => null),
+      ]);
+
+      if (bkRes?.bookings && Array.isArray(bkRes.bookings)) {
+        const live: Booking[] = bkRes.bookings.map((b: any) => ({
+          id: String(b.id),
+          venueId: selectedVenueId,
+          customer: {
+            name: b.customerName || "Customer",
+            phone: b.customerPhone || "",
+            email: b.customerEmail || "",
+          },
+          facilityId: "1",
+          facilityName: b.sportName || "Court",
+          sport: b.sportName || "Turf",
+          date: b.bookingDate ? String(b.bookingDate).slice(0, 10) : new Date().toISOString().slice(0, 10),
+          startTime: b.startTime ? String(b.startTime).slice(0, 5) : "18:00",
+          endTime: b.endTime ? String(b.endTime).slice(0, 5) : "19:00",
+          durationMinutes: 60,
+          activityType: "Regular",
+          status: b.status === "confirmed" ? "Confirmed" : b.status === "cancelled" ? "Cancelled" : "Completed",
+          paymentStatus: "Paid",
+          totalAmount: Number(b.price) || 0,
+          paidAmount: Number(b.price) || 0,
+          players: 4,
+          source: "Walk-in",
+          createdAt: b.createdAt ? String(b.createdAt) : new Date().toISOString(),
+          createdBy: "Desk",
+        }));
+        setBookings(live);
+      } else {
+        setBookings([]);
+      }
+
+      if (facRes?.facilities && Array.isArray(facRes.facilities)) {
+        setFacilities(
+          facRes.facilities.map((f: any) => ({
+            id: String(f.id),
+            name: f.name || "Court",
+            sport: f.sportName || "Turf",
+          }))
+        );
+      } else {
+        setFacilities([]);
+      }
+
+      if (custRes?.customers && Array.isArray(custRes.customers)) {
+        setCustomers(
+          custRes.customers.map((c: any) => ({
+            id: String(c.id),
+            name: c.name || "Customer",
+            phone: c.phone || "",
+            email: c.email || "",
+            totalSpend: Number(c.totalSpent) || 0,
+            lastVisit: c.lastVisit || new Date().toISOString().slice(0, 10),
+            status: "Active",
+          }))
+        );
+      } else {
+        setCustomers([]);
+      }
+    } catch (err) {
+      console.warn("Failed to load booking context data from Neon DB:", err);
+      setBookings([]);
+      setFacilities([]);
+      setCustomers([]);
+    }
+  }, [selectedVenueId]);
+
   useEffect(() => {
-    setBookings(seed.bookings.map((b) => ({ ...b, customer: { ...b.customer } })));
-    setCustomers(seedDirectory());
+    loadData();
     setNewOpen(false);
     setCreateCustomerOpen(false);
     setToast(null);
-  }, [seed]);
+  }, [loadData]);
 
   useEffect(() => {
     if (!toast) return;
@@ -100,6 +159,7 @@ export function QuickBookingProvider({ children }: { children: ReactNode }) {
   const addCustomer = useCallback((draft: Omit<Customer, "id">): Customer => {
     const created: Customer = { ...draft, id: nextCustomerId(customers) };
     setCustomers((prev) => [created, ...prev]);
+    registerWalkIn({ name: draft.name, phone: draft.phone }).catch((e) => console.warn("Walk-in save:", e));
     return created;
   }, [customers]);
 
@@ -120,7 +180,7 @@ export function QuickBookingProvider({ children }: { children: ReactNode }) {
     [customers],
   );
 
-  function onCreate(draft: Omit<Booking, "id" | "createdAt">) {
+  async function onCreate(draft: Omit<Booking, "id" | "createdAt">) {
     const conflict = findScheduleConflict(
       bookings,
       draft.facilityId,
@@ -143,13 +203,35 @@ export function QuickBookingProvider({ children }: { children: ReactNode }) {
     setBookings((prev) => [created, ...prev]);
     setNewOpen(false);
     setToast(`${id} created`);
+
+    try {
+      if (draft.customer?.name) {
+        await registerWalkIn({ name: draft.customer.name, phone: draft.customer.phone });
+      }
+      const res = await createBooking({
+        bookingDate: draft.date,
+        startTime: draft.startTime,
+        endTime: draft.endTime,
+        facilityId: draft.facilityId && !draft.facilityId.startsWith("f-") ? draft.facilityId : null,
+        playerCount: draft.players || 4,
+        internalNotes: `Booked via Desk for ${draft.customer?.name || "Customer"}`,
+      });
+      if ((res as any)?.booking?.id) {
+        const realId = String((res as any).booking.id);
+        setBookings((prev) =>
+          prev.map((b) => (b.id === id ? { ...b, id: realId } : b))
+        );
+      }
+    } catch (err) {
+      console.warn("Failed to persist booking to Neon DB:", err);
+    }
   }
 
   const value = useMemo<QuickBookingContextValue>(
     () => ({
       bookings,
       setBookings,
-      facilities: seed.facilities,
+      facilities,
       customers,
       addCustomer,
       findCustomer,
@@ -162,10 +244,10 @@ export function QuickBookingProvider({ children }: { children: ReactNode }) {
       bookings,
       closeQuickBooking,
       customers,
+      facilities,
       findCustomer,
       newOpen,
       openQuickBooking,
-      seed.facilities,
     ],
   );
 
@@ -175,7 +257,7 @@ export function QuickBookingProvider({ children }: { children: ReactNode }) {
       <NewBookingDrawer
         open={newOpen}
         venueId={selectedVenueId}
-        facilities={seed.facilities}
+        facilities={facilities}
         bookings={bookings}
         customers={toBookingCustomers(customers)}
         onClose={closeQuickBooking}

@@ -15,9 +15,10 @@ type ManageEventDrawerProps = {
   event: VenueEvent | null;
   onClose: () => void;
   onSave: (id: string, patch: Pick<VenueEvent, "status" | "registered" | "teams" | "revenue">) => void;
+  onArchive?: (id: string) => void;
 };
 
-export default function ManageEventDrawer({ event, onClose, onSave }: ManageEventDrawerProps) {
+export default function ManageEventDrawer({ event, onClose, onSave, onArchive }: ManageEventDrawerProps) {
   const [status, setStatus] = useState<EventStatus>("Upcoming");
   const [registered, setRegistered] = useState("0");
   const [teams, setTeams] = useState("");
@@ -157,6 +158,19 @@ export default function ManageEventDrawer({ event, onClose, onSave }: ManageEven
         </div>
 
         <div className="flex shrink-0 gap-2 border-t border-border px-5 py-4">
+          {onArchive && (
+            <button
+              type="button"
+              onClick={() => {
+                if (window.confirm("Are you sure you want to archive this event?")) {
+                  onArchive(current.id);
+                }
+              }}
+              className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2.5 text-xs font-semibold text-red-400 hover:bg-red-500/20"
+            >
+              Archive
+            </button>
+          )}
           <button
             type="button"
             onClick={onClose}

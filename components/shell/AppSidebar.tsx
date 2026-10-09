@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { useAuth } from "@/context/AuthContext";
 import { NAV_GROUPS } from "@/components/navigation/nav";
 import { useQuickBooking } from "@/components/bookings/QuickBookingContext";
 import { useVenue, type VenueId } from "@/components/operate/VenueContext";
@@ -24,6 +25,8 @@ type AppSidebarProps = {
 
 export default function AppSidebar({ collapsed, onToggleCollapsed }: AppSidebarProps) {
   const pathname = usePathname();
+  const router = useRouter();
+  const { user, signOut } = useAuth();
   const { venues, selectedVenueId, setSelectedVenueId, addVenue } = useVenue();
   const { openQuickBooking } = useQuickBooking();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -257,6 +260,59 @@ export default function AppSidebar({ collapsed, onToggleCollapsed }: AppSidebarP
             + Quick booking
           </span>
         </button>
+
+        {/* Signed-in User Account & Sign Out */}
+        {user ? (
+          <div className="pt-1.5 border-t border-border/70">
+            {collapsed ? (
+              <div className="flex flex-col items-center gap-2">
+                <div
+                  className="grid h-8 w-8 place-items-center rounded-lg bg-orange/15 border border-orange/30 text-xs font-bold text-orange"
+                  title={user.email || "Signed In"}
+                >
+                  {(user.displayName?.[0] || user.email?.[0] || "U").toUpperCase()}
+                </div>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await signOut();
+                    router.push("/login");
+                  }}
+                  title="Sign out"
+                  aria-label="Sign out"
+                  className="grid h-8 w-8 place-items-center rounded-lg border border-border text-cream-dim hover:border-red-500/50 hover:bg-red-500/10 hover:text-red-400 transition-colors text-xs"
+                >
+                  ⏻
+                </button>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2.5 rounded-xl border border-border bg-dark2/80 p-2">
+                <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-orange/15 border border-orange/30 text-xs font-bold text-orange">
+                  {(user.displayName?.[0] || user.email?.[0] || "U").toUpperCase()}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-xs font-semibold text-cream">
+                    {user.displayName || user.email?.split("@")[0] || "Venue Owner"}
+                  </p>
+                  <p className="truncate text-[10px] text-cream-dim">
+                    {user.email || "Signed in"}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await signOut();
+                    router.push("/login");
+                  }}
+                  title="Sign out"
+                  className="grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-border text-xs text-cream-dim hover:border-red-500/50 hover:bg-red-500/10 hover:text-red-400 transition-colors"
+                >
+                  ⏻
+                </button>
+              </div>
+            )}
+          </div>
+        ) : null}
       </div>
     </aside>
   );

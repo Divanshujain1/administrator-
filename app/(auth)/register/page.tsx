@@ -106,16 +106,16 @@ export default function RegisterPage() {
       const provider = new GoogleAuthProvider();
       const cred = await signInWithPopup(auth, provider);
       const idToken = await cred.user.getIdToken();
-      const { user, isNewUser, hasVenue } = await syncUserWithBackend(idToken, {
+      const { user, isNewUser, hasVenue, venues } = await syncUserWithBackend(idToken, {
         provider: "google",
         displayName: cred.user.displayName ?? undefined,
         photoURL: cred.user.photoURL ?? undefined,
         email: cred.user.email ?? undefined,
       });
-      if (isNewUser || !hasVenue || user.onboardingStep < 9) {
-        router.push("/profile-setup");
-      } else {
+      if (hasVenue || (venues && venues.length > 0) || (!isNewUser && user.onboardingStep >= 9)) {
         router.push("/overview");
+      } else {
+        router.push("/profile-setup");
       }
 
     } catch (err: unknown) {

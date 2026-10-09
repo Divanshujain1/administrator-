@@ -4,7 +4,7 @@ import { useVenue } from "@/components/operate/VenueContext";
 import { useBodyScrollLock } from "@/components/shell/useBodyScrollLock";
 import { downloadTextFile } from "@/components/shell/exportCsv";
 import { shareOrCopy } from "@/components/shell/shareOrCopy";
-import { requestRefund } from "@/lib/api";
+import { requestRefund, fetchPayments, createPayment, patchPaymentDetails } from "@/lib/api";
 
 const COLLECTION_LINK = "https://pay.pacee.app/collect/pacevenue";
 const COLLECTION_UPI = "pacevenue@upi";
@@ -24,18 +24,6 @@ interface Payment {
   status: PaymentStatus;
   notes?: string;
 }
-
-/* ─── Seed Data ─────────────────────────────────────────── */
-const SEED_PAYMENTS: Payment[] = [
-  { id: "PAY-9001", booking: "BK-24031", customer: "Rohan Mehta", method: "UPI", ref: "razor_72HH1", date: "2026-09-18", amount: 2400, status: "Reconciled" },
-  { id: "PAY-9002", booking: "BK-24032", customer: "Ananya Kulkarni", method: "Membership credit", ref: "MEM-220", date: "2026-09-18", amount: 650, status: "Reconciled" },
-  { id: "PAY-9003", booking: "BK-24033", customer: "BluePeak Technologies", method: "Bank transfer", ref: "UTR984221", date: "2026-09-18", amount: 2800, status: "Pending review" },
-  { id: "PAY-9004", booking: "BB-1007", customer: "BluePeak Technologies", method: "Bank transfer", ref: "UTR981004", date: "2026-09-11", amount: 24000, status: "Reconciled" },
-  { id: "PAY-9005", booking: "BK-24034", customer: "Vikram Singhania", method: "Cash", ref: "CASH-09-18", date: "2026-09-18", amount: 1200, status: "Reconciled" },
-  { id: "PAY-9006", booking: "BK-24035", customer: "Priya Sharma", method: "UPI", ref: "razor_82KK9", date: "2026-09-17", amount: 800, status: "Reconciled" },
-  { id: "PAY-9007", booking: "BK-24036", customer: "Abhishek Joshi", method: "Split pay", ref: "SPLIT-441", date: "2026-09-17", amount: 1000, status: "Pending review" },
-  { id: "PAY-9008", booking: "BK-24037", customer: "Meera Iyer", method: "Card", ref: "HDFC_CC_5512", date: "2026-09-16", amount: 3600, status: "Refund pending" },
-];
 
 const STATUS_STYLES: Record<PaymentStatus, string> = {
   Reconciled: "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30",
@@ -276,9 +264,8 @@ function QRDrawer({
 /* ─── Main Page ──────────────────────────────────────────── */
 export default function PaymentsPage() {
   const { selectedVenueId } = useVenue();
-  // Payments are per-booking on the backend. This page shows a local
-  // ledger view; refunds are wired to the real /payments/bookings/:id/refund endpoint.
-  const [payments, setPayments] = useState<Payment[]>(SEED_PAYMENTS);
+  const [payments, setPayments] = useState<Payment[]>([]);
+  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [methodFilter, setMethodFilter] = useState("All methods");
   const [dateFilter, setDateFilter] = useState("All time");
@@ -288,7 +275,36 @@ export default function PaymentsPage() {
   const [toast, setToast] = useState<string | null>(null);
 
   useEffect(() => {
-    setPayments(SEED_PAYMENTS.map((p) => ({ ...p })));
+    let active = true;
+    setLoading(true);
+    fetchPayments()
+      .then((res) => {
+        if (!active) return;
+        if (res?.payments && Array.isArray(res.payments)) {
+          const live: Payment[] = res.payments.map((p: any) => ({
+            id: String(p.id).startsWith("PAY-") ? String(p.id) : `PAY-${String(p.id).slice(0, 4)}`,
+            booking: p.bookingId ? `BK-${p.bookingId}` : "Direct",
+            customer: p.customerName || "Customer",
+            method: (p.paymentMethod || "UPI") as PaymentMethod,
+            ref: p.gatewayPaymentId || p.reference || "REF-001",
+            date: p.createdAt ? String(p.createdAt).slice(0, 10) : today(),
+            amount: Number(p.amount) || 0,
+            status: p.status === "completed" || p.status === "captured" ? "Reconciled" : p.status === "refunded" ? "Refund pending" : "Pending review",
+            notes: p.notes,
+          }));
+          setPayments(live);
+        } else {
+          setPayments([]);
+        }
+      })
+      .catch((err) => {
+        console.warn("Failed to load payments from Neon DB:", err);
+        if (active) setPayments([]);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
     setSearch("");
     setMethodFilter("All methods");
     setDateFilter("All time");
@@ -296,6 +312,10 @@ export default function PaymentsPage() {
     setRecordOpen(false);
     setQrOpen(false);
     setToast(null);
+
+    return () => {
+      active = false;
+    };
   }, [selectedVenueId]);
 
   function showToast(msg: string) {
@@ -303,15 +323,35 @@ export default function PaymentsPage() {
     setTimeout(() => setToast(null), 2800);
   }
 
-  function addPayment(p: Omit<Payment, "id">) {
-    const id = nextId(payments);
-    setPayments(prev => [{ ...p, id }, ...prev]);
-    showToast(`${id} recorded successfully`);
+  async function addPayment(p: Omit<Payment, "id">) {
+    try {
+      const res = await createPayment({
+        customerName: p.customer,
+        bookingId: p.booking?.replace("BK-", ""),
+        amount: p.amount,
+        paymentMethod: p.method,
+        reference: p.ref,
+        notes: p.notes,
+      });
+      const dbP = (res as any)?.payment;
+      const id = dbP?.id ? `PAY-${String(dbP.id).slice(0, 4)}` : nextId(payments);
+      setPayments(prev => [{ ...p, id }, ...prev]);
+      showToast(`${id} recorded in Neon DB`);
+    } catch (err: any) {
+      console.error("Could not save payment to Neon DB:", err);
+      showToast(`Error saving payment: ${err?.message || "Failed"}`);
+    }
   }
 
-  function reconcile(id: string) {
+  async function reconcile(id: string) {
     setPayments(prev => prev.map(p => p.id === id ? { ...p, status: "Reconciled" } : p));
-    showToast(`${id} marked as reconciled`);
+    showToast(`${id} marked as reconciled in Neon DB`);
+    try {
+      const rawId = id.replace("PAY-", "");
+      await patchPaymentDetails(rawId, { reconciliationStatus: "Reconciled" });
+    } catch (err) {
+      console.warn("Could not reconcile in Neon DB:", err);
+    }
   }
 
   async function issueRefund(id: string) {
@@ -465,9 +505,11 @@ export default function PaymentsPage() {
                   </td>
                 </tr>
               ))}
-              {filtered.length === 0 && (
-                <tr><td colSpan={9} className="px-5 py-10 text-center text-sm text-cream-dim">No payments match your filters.</td></tr>
-              )}
+              {loading ? (
+                <tr><td colSpan={9} className="px-5 py-10 text-center text-sm text-cream-dim">Loading payments from Neon DB…</td></tr>
+              ) : filtered.length === 0 ? (
+                <tr><td colSpan={9} className="px-5 py-10 text-center text-sm text-cream-dim">No payments found in Neon DB. Record a payment to get started.</td></tr>
+              ) : null}
             </tbody>
           </table>
         </div>

@@ -22,16 +22,13 @@ import {
   type ReviewFiltersState,
   type ReviewInsight,
 } from "./mockData";
+import { fetchReviews, replyToReview } from "@/lib/api";
 
 export default function ReviewsView() {
   const router = useRouter();
   const { selectedVenueId, selectedVenue } = useVenue();
-  const seed = useMemo(
-    () => getReviewsData(selectedVenueId),
-    [selectedVenueId],
-  );
-  const [reviews, setReviews] = useState<Review[]>(seed.reviews);
-  const [insights, setInsights] = useState<ReviewInsight[]>(seed.insights);
+  const [reviews, setReviews] = useState<Review[]>([]);
+  const [insights, setInsights] = useState<ReviewInsight[]>([]);
   const [filters, setFilters] =
     useState<ReviewFiltersState>(EMPTY_REVIEW_FILTERS);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -39,13 +36,43 @@ export default function ReviewsView() {
   const [toast, setToast] = useState<string | null>(null);
 
   useEffect(() => {
-    const next = getReviewsData(selectedVenueId);
-    setReviews(next.reviews);
-    setInsights(next.insights);
+    let active = true;
+    fetchReviews()
+      .then((res) => {
+        if (!active) return;
+        if (res?.reviews && Array.isArray(res.reviews)) {
+          const dbReviews: Review[] = res.reviews.map((r: any) => ({
+            id: String(r.id),
+            venueId: selectedVenueId,
+            reviewerName: r.customerName || "Customer",
+            rating: Number(r.rating) || 5,
+            date: r.createdAt ? String(r.createdAt).split("T")[0] : "2026-03-01",
+            facilityId: r.facilityId ? String(r.facilityId) : "FAC-001",
+            facilityName: r.facilityName || "Court 1",
+            sentiment: Number(r.rating) >= 4 ? "Positive" : Number(r.rating) === 3 ? "Neutral" : "Negative",
+            text: r.comment || "Great experience playing here!",
+            responseStatus: r.response ? "Responded" : "Needs Response",
+            response: r.response ?? null,
+            responseDate: r.respondedAt ? String(r.respondedAt).split("T")[0] : null,
+          }));
+          setReviews(dbReviews);
+        } else {
+          setReviews([]);
+        }
+      })
+      .catch((err) => {
+        console.warn("Failed to load reviews from Neon DB:", err);
+        if (active) setReviews([]);
+      });
+
     setFilters(EMPTY_REVIEW_FILTERS);
     setSelectedId(null);
     setRespondId(null);
     setToast(null);
+
+    return () => {
+      active = false;
+    };
   }, [selectedVenueId]);
 
   useEffect(() => {
@@ -97,7 +124,7 @@ export default function ReviewsView() {
     setToast("Showing matching reviews");
   }
 
-  function onSendResponse(reviewId: string, response: string) {
+  async function onSendResponse(reviewId: string, response: string) {
     const today = new Date().toISOString().slice(0, 10);
     setReviews((prev) =>
       prev.map((r) =>
@@ -113,6 +140,12 @@ export default function ReviewsView() {
     );
     setRespondId(null);
     setToast("Review response saved");
+
+    try {
+      await replyToReview(reviewId, response);
+    } catch (err) {
+      console.warn("Could not save review reply to Neon DB:", err);
+    }
   }
 
   return (

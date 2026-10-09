@@ -32,6 +32,7 @@ import {
   type CalendarItemKind,
   type PaymentStatus,
 } from "./mockData";
+import { fetchBookings, createBooking, cancelBooking } from "@/lib/api";
 
 type SlotTarget = {
   dateKey: string;
@@ -165,6 +166,43 @@ export default function CalendarView() {
     setPanel(null);
     setScheduleMode(null);
     setToast(null);
+
+    let cancelled = false;
+    async function loadDbBookings() {
+      try {
+        const res = await fetchBookings();
+        if (cancelled || !res || !Array.isArray(res.bookings) || res.bookings.length === 0) return;
+        const fallbackFacId = seed.facilities[0]?.id || "f-1";
+        const dbItems: CalendarItem[] = res.bookings.map((b: any) => ({
+          id: String(b.id),
+          facilityId: fallbackFacId,
+          title: b.customer_name || "Customer Booking",
+          customer: b.customer_name || "Customer",
+          phone: b.customer_phone || undefined,
+          kind: "booking",
+          date: b.booking_date ? String(b.booking_date).slice(0, 10) : formatDateKey(new Date()),
+          startTime: (b.start_time || "09:00").slice(0, 5),
+          endTime: (b.end_time || "10:00").slice(0, 5),
+          activityType: "Standard",
+          status: b.status === "cancelled" ? "Cancelled" : "Confirmed",
+          payment: "Paid",
+          source: "Venue staff",
+        }));
+        setItems((prev) => {
+          const merged = [...dbItems];
+          for (const item of prev) {
+            if (!merged.some((m) => m.id === item.id)) merged.push(item);
+          }
+          return merged;
+        });
+      } catch {
+        // fallback
+      }
+    }
+    loadDbBookings();
+    return () => {
+      cancelled = true;
+    };
   }, [seed]);
 
   useEffect(() => {
@@ -287,6 +325,19 @@ export default function CalendarView() {
     setGlobalSlotMenu(false);
     setSelectedDate(created.date);
     showToast(`${created.title} added`);
+
+    if (action.id === "booking") {
+      createBooking({
+        bookingDate: created.date,
+        startTime: created.startTime,
+        endTime: created.endTime,
+        facilityId: target.facilityId.startsWith("f-") ? null : target.facilityId,
+        internalNotes: form.notes || null,
+        playerCount: form.players ? Number(form.players) : null,
+      }).catch((err) => {
+        console.warn("Failed to save booking to Neon DB:", err);
+      });
+    }
   }
 
   function patchItem(id: string, patch: Partial<CalendarItem>) {
@@ -316,6 +367,9 @@ export default function CalendarView() {
         break;
       case "Cancel":
         patchItem(selectedItem.id, { status: "Cancelled" });
+        cancelBooking(selectedItem.id).catch((err) => {
+          console.warn("Failed to cancel booking in Neon DB:", err);
+        });
         showToast("Booking cancelled");
         break;
       default:
