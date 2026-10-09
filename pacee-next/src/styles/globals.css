@@ -952,3 +952,58 @@ html.pacee-welcome .event-mini:nth-of-type(2){animation-delay:1.5s}
     padding: 17px;
   }
 }
+
+/* Events Stage 1 */
+.events-count{margin:0;color:var(--muted);font-size:14px;font-weight:700}
+.events-count strong{color:var(--ink)}
+.events-card-link{display:block;color:inherit;text-decoration:none;height:100%}
+.events-card-link:focus-visible{outline:2px solid var(--orange);outline-offset:3px;border-radius:25px}
+.events-card:hover{transform:translateY(-3px);box-shadow:0 16px 40px rgba(17,17,15,.08);transition:.2s transform,.2s box-shadow}
+.events-type-badge{display:inline-flex;align-items:center;padding:6px 10px;border-radius:999px;background:#fff3e8;color:var(--ink);font-size:11px;font-weight:800;letter-spacing:.02em;margin-bottom:10px}
+.events-status-chip{position:absolute;left:14px;top:14px;z-index:2;font-size:10px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;padding:6px 9px;border-radius:999px;background:rgba(255,255,255,.92);color:#111;border:1px solid rgba(17,17,15,.12)}
+.events-status-chip.status-full,.events-status-chip.status-closed{background:var(--ink);color:#fff;border-color:var(--ink)}
+.events-card .visual-tag{right:14px;left:auto}
+.events-card-cta{font-size:13px;font-weight:800;white-space:nowrap}
+.events-empty{text-align:center;padding:48px 24px;background:#fff;border:1px solid var(--line);border-radius:28px}
+.events-empty h3{margin:0 0 8px;font-size:28px;letter-spacing:-.04em}
+.events-empty p{margin:0 0 18px;color:var(--muted)}
+
+.events-detail-hero{padding:40px 0 20px}
+.events-back-link{display:inline-flex;margin-bottom:22px;font-size:14px;font-weight:800;color:var(--muted);text-decoration:none}
+.events-back-link:hover{color:var(--orange)}
+.events-detail-hero-grid{display:grid;grid-template-columns:1.4fr .85fr;gap:28px;align-items:start}
+.events-detail-hero h1{font-size:clamp(36px,5vw,58px);line-height:.95;letter-spacing:-.05em;margin:12px 0 14px}
+.events-detail-lead{margin:0 0 18px;color:var(--muted);font-size:17px;line-height:1.45;max-width:54ch}
+.events-detail-tags{display:flex;flex-wrap:wrap;gap:8px}
+.events-detail-tags span{display:inline-flex;padding:7px 11px;border-radius:999px;border:1px solid var(--line);background:#fff;font-size:12px;font-weight:800}
+.events-detail-aside{background:#fff;border:1.5px solid var(--ink);border-radius:28px;padding:22px;display:grid;gap:14px;box-shadow:0 14px 50px rgba(17,17,15,.05)}
+.events-detail-stat{display:grid;gap:4px}
+.events-detail-stat span{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.events-detail-stat strong{font-size:28px;letter-spacing:-.04em}
+.events-detail-stat small{font-size:13px;font-weight:600;color:var(--muted)}
+.events-detail-actions,.events-calendar-actions{display:flex;flex-wrap:wrap;gap:10px}
+.events-calendar-note{margin:0;font-size:12px;color:var(--muted);font-weight:600;line-height:1.4}
+.events-detail-body{display:grid;gap:16px;max-width:920px}
+.events-detail-panel{background:#fff;border:1px solid var(--line);border-radius:24px;padding:22px}
+.events-detail-panel h2{margin:0 0 12px;font-size:22px;letter-spacing:-.03em}
+.events-detail-panel p{margin:0;color:var(--muted);line-height:1.5}
+.events-detail-list{margin:0;display:grid;gap:14px}
+.events-detail-list div{display:grid;gap:3px}
+.events-detail-list dt{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.events-detail-list dd{margin:0;font-size:16px;font-weight:700}
+.events-highlights{margin:0;padding-left:18px;color:var(--muted);display:grid;gap:8px}
+.events-demo-note{border-style:dashed}
+.events-toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:70;background:var(--ink);color:#fff;padding:12px 18px;border-radius:999px;font-size:13px;font-weight:700;box-shadow:0 12px 40px rgba(0,0,0,.2);max-width:min(92vw,460px);text-align:center}
+
+@media(max-width:900px){
+  .events-detail-hero-grid{grid-template-columns:1fr}
+  .events-detail-aside{position:static}
+}
+@media(max-width:680px){
+  .events-detail-hero{padding-top:28px}
+  .events-detail-hero h1{font-size:34px}
+  .events-detail-actions .btn,.events-calendar-actions .btn{flex:1 1 auto}
+}
+@media(prefers-reduced-motion:reduce){
+  .events-card:hover{transform:none}
+}
