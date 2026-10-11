@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import FilterBar from "@/components/FilterBar";
+import LocationControl from "@/components/LocationControl";
 import Reveal from "@/components/Reveal";
 import { api } from "@/lib/api";
 import { getAuthToken } from "@/lib/auth";
@@ -246,12 +247,17 @@ export default function PlayClient() {
             you can actually count on.
           </p>
 
-          <FilterBar
-            labels={FILTERS.map((filter) => filter.label)}
-            activeValue={activeSport}
-            values={FILTERS.map((filter) => filter.value)}
-            onChange={(value) => setActiveSport(value)}
-          />
+          <div className="page-tools">
+            <LocationControl />
+            <div className="page-tools-filters">
+              <FilterBar
+                labels={FILTERS.map((filter) => filter.label)}
+                activeValue={activeSport}
+                values={FILTERS.map((filter) => filter.value)}
+                onChange={(value) => setActiveSport(value)}
+              />
+            </div>
+          </div>
         </div>
       </section>
 
