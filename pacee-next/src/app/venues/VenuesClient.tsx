@@ -1,0 +1,217 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import LocationControl from "@/components/LocationControl";
+import { useLocationPreference } from "@/components/LocationProvider";
+import Reveal from "@/components/Reveal";
+import { formatDistanceKm } from "@/lib/location";
+import { fetchVenues, venueSportLabel, type Venue } from "@/lib/venues";
+
+const SPORT_FILTERS = [
+  { label: "All sports", value: "" },
+  { label: "Football", value: "Football" },
+  { label: "Badminton", value: "Badminton" },
+  { label: "Cricket", value: "Cricket" },
+  { label: "Pickleball", value: "Pickleball" },
+  { label: "Basketball", value: "Basketball" },
+];
+
+const RADIUS_OPTIONS = [
+  { label: "Any distance", value: "" },
+  { label: "Within 5 km", value: "5" },
+  { label: "Within 15 km", value: "15" },
+  { label: "Within 30 km", value: "30" },
+];
+
+function formatPrice(price: number | null | undefined): string | null {
+  if (price == null || !Number.isFinite(price)) return null;
+  return `₹${price.toLocaleString("en-IN")}/hr`;
+}
+
+export default function VenuesClient() {
+  const { city, coords } = useLocationPreference();
+  const [sport, setSport] = useState("");
+  const [radius, setRadius] = useState("");
+  const [venues, setVenues] = useState<Venue[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [verifiedLive, setVerifiedLive] = useState(false);
+
+  const loadVenues = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const list = await fetchVenues({
+        city: coords ? undefined : city,
+        sport: sport || undefined,
+        lat: coords?.lat,
+        lng: coords?.lng,
+        radius: coords && radius ? Number(radius) : undefined,
+      });
+      setVenues(list);
+      setVerifiedLive(true);
+    } catch (err) {
+      setVenues([]);
+      setVerifiedLive(false);
+      setError(err instanceof Error ? err.message : "Failed to load venues.");
+    } finally {
+      setLoading(false);
+    }
+  }, [city, coords, sport, radius]);
+
+  useEffect(() => {
+    void loadVenues();
+  }, [loadVenues]);
+
+  return (
+    <main className="venues-live-page">
+      <section className="page-hero">
+        <div className="container">
+          <div className="eyebrow">Venues on PACEE</div>
+          <h1>Find a place to play.</h1>
+          <p className="subhead">
+            Live venue list from PACEE — filter by city, sport, or your GPS when you allow it.
+          </p>
+
+          <div className="page-tools">
+            <LocationControl />
+            <div className="venues-filter-row">
+              <label className="location-field">
+                <span>Sport</span>
+                <select value={sport} onChange={(event) => setSport(event.target.value)}>
+                  {SPORT_FILTERS.map((option) => (
+                    <option key={option.label} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="location-field">
+                <span>Radius</span>
+                <select
+                  value={radius}
+                  disabled={!coords}
+                  onChange={(event) => setRadius(event.target.value)}
+                >
+                  {RADIUS_OPTIONS.map((option) => (
+                    <option key={option.label} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          </div>
+
+          <p className="events-count">
+            {verifiedLive ? (
+              <>
+                Live venues
+                {coords
+                  ? " · nearby first"
+                  : ` · ${city}`}
+                {coords && radius ? ` · within ${radius} km` : ""}
+              </>
+            ) : (
+              "Loading venues…"
+            )}
+          </p>
+        </div>
+      </section>
+
+      <section className="section" style={{ paddingTop: 20 }}>
+        <div className="container">
+          {loading ? (
+            <div className="listing-grid">
+              {Array.from({ length: 6 }).map((_, index) => (
+                <article key={index} className="listing-card" aria-hidden="true">
+                  <div className="visual" style={{ background: "#e8e6df", minHeight: 180 }} />
+                  <div className="body">
+                    <div style={{ height: 24, width: "70%", background: "#e8e6df", borderRadius: 6 }} />
+                    <div
+                      style={{
+                        height: 16,
+                        width: "50%",
+                        background: "#e8e6df",
+                        borderRadius: 6,
+                        marginTop: 12,
+                      }}
+                    />
+                  </div>
+                </article>
+              ))}
+            </div>
+          ) : error ? (
+            <div className="empty-state events-empty">
+              <h3>Unable to load venues</h3>
+              <p>{error}</p>
+              <button type="button" className="btn btn-primary" onClick={() => void loadVenues()}>
+                Retry
+              </button>
+            </div>
+          ) : venues.length === 0 ? (
+            <div className="empty-state events-empty">
+              <h3>No venues found</h3>
+              <p>
+                Nothing matched {coords ? "your GPS search" : `“${city}”`}
+                {sport ? ` for ${sport}` : ""}. Try another city, clear GPS, or widen radius.
+              </p>
+              <button type="button" className="btn btn-primary" onClick={() => void loadVenues()}>
+                Retry
+              </button>
+            </div>
+          ) : (
+            <div className="listing-grid">
+              {venues.map((venue) => {
+                const distanceLabel = formatDistanceKm(venue.distance);
+                const priceLabel = formatPrice(venue.price);
+                const image = venue.images?.[0];
+
+                return (
+                  <Reveal as="article" className="listing-card" key={venue.id}>
+                    <div
+                      className="visual"
+                      style={
+                        image
+                          ? {
+                              backgroundImage: `url(${image})`,
+                              backgroundSize: "cover",
+                              backgroundPosition: "center",
+                            }
+                          : { background: "#171715" }
+                      }
+                    >
+                      <span className="visual-tag">{venueSportLabel(venue).toUpperCase()}</span>
+                      {distanceLabel ? (
+                        <span className="events-status-chip">{distanceLabel}</span>
+                      ) : null}
+                    </div>
+                    <div className="body">
+                      <h3>{venue.name}</h3>
+                      <div className="info">
+                        {venue.address}
+                        {venue.city ? ` · ${venue.city}` : ""}
+                      </div>
+                      <div className="bottom">
+                        <span>
+                          <b>{venue.rating != null && venue.rating > 0 ? `${venue.rating}★` : "New"}</b>
+                          <br />
+                          <small>
+                            {priceLabel ?? "Price on request"}
+                            {venue.availableSlots != null
+                              ? ` · ~${venue.availableSlots} open hours today`
+                              : ""}
+                          </small>
+                        </span>
+                      </div>
+                    </div>
+                  </Reveal>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </section>
+    </main>
+  );
+}

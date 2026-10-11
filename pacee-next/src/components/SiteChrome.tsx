@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { AuthProvider } from "@/components/AuthProvider";
+import { LocationProvider } from "@/components/LocationProvider";
 import Footer from "@/components/Footer";
 import Header from "@/components/Header";
 
@@ -13,7 +14,11 @@ export default function SiteChrome({ children }: { children: ReactNode }) {
   }
 
   if (pathname === "/onboarding") {
-    return <AuthProvider>{children}</AuthProvider>;
+    return (
+      <AuthProvider>
+        <LocationProvider>{children}</LocationProvider>
+      </AuthProvider>
+    );
   }
 
   const isProduct =
@@ -26,19 +31,26 @@ export default function SiteChrome({ children }: { children: ReactNode }) {
   if (isProduct) {
     return (
       <AuthProvider>
-        <div className="product-page">
-          <Header />
-          {children}
-        </div>
+        <LocationProvider>
+          <div className="product-page">
+            <Header />
+            {children}
+          </div>
+        </LocationProvider>
       </AuthProvider>
     );
   }
 
+  // Marketing + listing pages share Header signed-in state (AuthProvider) and
+  // location prefs (LocationProvider). Cities fetch is public and cheap; profile
+  // fetch only runs when a Firebase session exists.
   return (
-    <>
-      <Header />
-      {children}
-      <Footer />
-    </>
+    <AuthProvider>
+      <LocationProvider>
+        <Header />
+        {children}
+        <Footer />
+      </LocationProvider>
+    </AuthProvider>
   );
 }

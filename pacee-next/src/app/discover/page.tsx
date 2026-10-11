@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
+import LocationControl from "@/components/LocationControl";
 import ConnectionRow from "@/components/people/ConnectionRow";
 import SwipeDeck from "@/components/people/SwipeDeck";
 import { ApiError } from "@/lib/api";
@@ -164,6 +165,9 @@ export default function DiscoverPage() {
             <div className="eyebrow">People on PACEE</div>
             <h1>Find someone to play with.</h1>
             <p className="subhead">Skip who isn’t a fit. Send a Play Call when you want a game.</p>
+            <div className="people-hero-tools">
+              <LocationControl />
+            </div>
           </div>
           {ready && token ? (
             <div className="people-tabs" role="tablist">

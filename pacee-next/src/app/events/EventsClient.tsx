@@ -3,19 +3,23 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import FilterBar from "@/components/FilterBar";
+import LocationControl from "@/components/LocationControl";
+import { useLocationPreference } from "@/components/LocationProvider";
 import Reveal from "@/components/Reveal";
+import { formatDistanceKm } from "@/lib/location";
 import {
   EVENT_FILTERS,
   EVENT_TYPES,
+  discoverEvents,
   eventTypeLabel,
-  filterEventsByType,
   formatEventDate,
   formatEventTime,
   formatFee,
   formatStatus,
+  listEventSports,
   spotsLeft,
   type EventTypeId,
-  type PaceeEvent,
+  type PaceeEventWithDistance,
 } from "@/lib/events";
 
 function visualForSport(sport: string) {
@@ -37,9 +41,10 @@ function visualForSport(sport: string) {
   }
 }
 
-function EventCard({ event }: { event: PaceeEvent }) {
+function EventCard({ event }: { event: PaceeEventWithDistance }) {
   const visual = visualForSport(event.sport);
   const spots = spotsLeft(event);
+  const distanceLabel = formatDistanceKm(event.distanceKm);
 
   return (
     <Reveal as="article" className="listing-card events-card">
@@ -60,6 +65,7 @@ function EventCard({ event }: { event: PaceeEvent }) {
           </div>
           <div className="info">
             {event.venue} · {event.city}
+            {distanceLabel ? ` · ${distanceLabel}` : ""}
           </div>
           <div className="bottom">
             <span>
@@ -80,17 +86,30 @@ function EventCard({ event }: { event: PaceeEvent }) {
 }
 
 export default function EventsClient() {
+  const { city, coords } = useLocationPreference();
   const [activeType, setActiveType] = useState<string>("all");
+  const [sport, setSport] = useState("");
+  const [dateMode, setDateMode] = useState<"all" | "upcoming" | "this-week">("all");
+  const [maxDistanceKm, setMaxDistanceKm] = useState("");
+  const sports = useMemo(() => listEventSports(), []);
 
   const filtered = useMemo(() => {
-    if (activeType === "all" || activeType === "") {
-      return filterEventsByType("all");
-    }
-    if ((EVENT_TYPES as readonly string[]).includes(activeType)) {
-      return filterEventsByType(activeType as EventTypeId);
-    }
-    return filterEventsByType("all");
-  }, [activeType]);
+    const type =
+      activeType === "all" || activeType === ""
+        ? "all"
+        : (EVENT_TYPES as readonly string[]).includes(activeType)
+          ? (activeType as EventTypeId)
+          : "all";
+
+    return discoverEvents({
+      type,
+      city,
+      sport: sport || null,
+      dateMode,
+      userCoords: coords,
+      maxDistanceKm: coords && maxDistanceKm ? Number(maxDistanceKm) : null,
+    });
+  }, [activeType, city, sport, dateMode, coords, maxDistanceKm]);
 
   return (
     <main className="events-page">
@@ -102,18 +121,66 @@ export default function EventsClient() {
             Organised matches, community tournaments, open days, city challenges, corporate leagues,
             and coaching — with the details you need before you commit.
           </p>
-          <FilterBar
-            labels={EVENT_FILTERS.map((filter) => filter.label)}
-            values={EVENT_FILTERS.map((filter) => filter.value)}
-            activeValue={activeType}
-            onChange={setActiveType}
-          />
+          <p className="demo-note">Demo catalog — filtered on your device, not live Events data.</p>
+
+          <div className="page-tools">
+            <LocationControl />
+            <div className="venues-filter-row">
+              <label className="location-field">
+                <span>Sport</span>
+                <select value={sport} onChange={(event) => setSport(event.target.value)}>
+                  <option value="">All sports</option>
+                  {sports.map((name) => (
+                    <option key={name} value={name}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="location-field">
+                <span>Date</span>
+                <select
+                  value={dateMode}
+                  onChange={(event) =>
+                    setDateMode(event.target.value as "all" | "upcoming" | "this-week")
+                  }
+                >
+                  <option value="all">All dates</option>
+                  <option value="upcoming">Upcoming</option>
+                  <option value="this-week">This week</option>
+                </select>
+              </label>
+              <label className="location-field">
+                <span>Distance</span>
+                <select
+                  value={maxDistanceKm}
+                  disabled={!coords}
+                  onChange={(event) => setMaxDistanceKm(event.target.value)}
+                >
+                  <option value="">Any distance</option>
+                  <option value="10">Within 10 km</option>
+                  <option value="25">Within 25 km</option>
+                  <option value="50">Within 50 km</option>
+                </select>
+              </label>
+            </div>
+            <div className="page-tools-filters">
+              <FilterBar
+                labels={EVENT_FILTERS.map((filter) => filter.label)}
+                values={EVENT_FILTERS.map((filter) => filter.value)}
+                activeValue={activeType}
+                onChange={setActiveType}
+              />
+            </div>
+          </div>
           <p className="events-count">
             Showing <strong>{filtered.length}</strong>{" "}
             {filtered.length === 1 ? "event" : "events"}
+            {` · ${city}`}
             {activeType !== "all" && activeType
               ? ` · ${eventTypeLabel(activeType as EventTypeId)}`
               : ""}
+            {coords ? " · nearest-first (approx.)" : " · sorted by date"}
           </p>
         </div>
       </section>
@@ -122,14 +189,19 @@ export default function EventsClient() {
         <div className="container">
           {filtered.length === 0 ? (
             <div className="empty-state events-empty">
-              <h3>No events in this category</h3>
-              <p>Try another type, or browse everything on PACEE Events.</p>
+              <h3>No events match these filters</h3>
+              <p>Try another city, sport, or date range.</p>
               <button
                 type="button"
                 className="btn btn-primary"
-                onClick={() => setActiveType("all")}
+                onClick={() => {
+                  setActiveType("all");
+                  setSport("");
+                  setDateMode("all");
+                  setMaxDistanceKm("");
+                }}
               >
-                Show all events
+                Reset filters
               </button>
             </div>
           ) : (

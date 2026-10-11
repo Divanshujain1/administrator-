@@ -48,6 +48,25 @@ export type PaceeEvent = {
   skillLevel?: string;
   highlights?: string[];
   rules?: string;
+  /** Approximate venue coords for client-side distance only (not from backend). */
+  lat?: number;
+  lng?: number;
+};
+
+/** Frontend-only approximate coords for Stage 2 distance sorting on mock events. */
+const EVENT_COORDS: Record<string, { lat: number; lng: number }> = {
+  "evt-pacee-football-baner": { lat: 18.559, lng: 73.786 },
+  "evt-community-badminton-open": { lat: 18.536, lng: 73.893 },
+  "evt-turf-open-wakad": { lat: 18.598, lng: 73.763 },
+  "evt-city-challenge-bangalore": { lat: 12.976, lng: 77.593 },
+  "evt-corporate-league-hyd": { lat: 17.44, lng: 78.348 },
+  "evt-coaching-pickleball-mumbai": { lat: 19.059, lng: 72.829 },
+  "evt-pacee-basketball-evening": { lat: 12.978, lng: 77.64 },
+  "evt-community-tt-delhi": { lat: 28.524, lng: 77.206 },
+  "evt-turf-open-andheri": { lat: 19.119, lng: 72.846 },
+  "evt-city-challenge-pune-run": { lat: 18.528, lng: 73.841 },
+  "evt-corporate-football-blr": { lat: 13.048, lng: 77.62 },
+  "evt-coaching-football-fundamentals": { lat: 18.559, lng: 73.786 },
 };
 
 const EVENTS: PaceeEvent[] = [
@@ -305,17 +324,136 @@ const EVENTS: PaceeEvent[] = [
   },
 ];
 
+function withCoords(event: PaceeEvent): PaceeEvent {
+  const coords = EVENT_COORDS[event.id];
+  return coords ? { ...event, ...coords } : { ...event };
+}
+
 export function getEvents(): PaceeEvent[] {
-  return EVENTS.slice();
+  return EVENTS.map(withCoords);
 }
 
 export function getEventById(id: string): PaceeEvent | undefined {
-  return EVENTS.find((event) => event.id === id);
+  const event = EVENTS.find((item) => item.id === id);
+  return event ? withCoords(event) : undefined;
 }
 
 export function filterEventsByType(type: EventTypeId | "all" | ""): PaceeEvent[] {
   if (!type || type === "all") return getEvents();
-  return EVENTS.filter((event) => event.type === type);
+  return getEvents().filter((event) => event.type === type);
+}
+
+export function normalizeCityKey(city: string): string {
+  const key = city.trim().toLowerCase();
+  if (key === "bangalore" || key === "bengaluru") return "bengaluru";
+  return key;
+}
+
+export function citiesMatch(a: string, b: string): boolean {
+  return normalizeCityKey(a) === normalizeCityKey(b);
+}
+
+export type EventDiscoverFilters = {
+  type?: EventTypeId | "all" | "";
+  city?: string | null;
+  sport?: string | null;
+  /** "all" | "upcoming" | "this-week" */
+  dateMode?: "all" | "upcoming" | "this-week";
+  /** User GPS; when set, results sort by distance */
+  userCoords?: { lat: number; lng: number } | null;
+  /** Optional max distance in km when userCoords present */
+  maxDistanceKm?: number | null;
+};
+
+function eventDistanceKm(
+  event: PaceeEvent,
+  user: { lat: number; lng: number },
+): number | null {
+  if (event.lat == null || event.lng == null) return null;
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const dLat = toRad(event.lat - user.lat);
+  const dLng = toRad(event.lng - user.lng);
+  const lat1 = toRad(user.lat);
+  const lat2 = toRad(event.lat);
+  const h =
+    Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2;
+  return 6371 * 2 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+function startOfTodayLocal(): Date {
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+}
+
+function endOfWeekLocal(): Date {
+  const start = startOfTodayLocal();
+  const end = new Date(start);
+  end.setDate(end.getDate() + (7 - start.getDay()));
+  end.setHours(23, 59, 59, 999);
+  return end;
+}
+
+export type PaceeEventWithDistance = PaceeEvent & { distanceKm?: number | null };
+
+export function discoverEvents(filters: EventDiscoverFilters = {}): PaceeEventWithDistance[] {
+  const {
+    type = "all",
+    city = null,
+    sport = null,
+    dateMode = "all",
+    userCoords = null,
+    maxDistanceKm = null,
+  } = filters;
+
+  let list: PaceeEventWithDistance[] = getEvents().map((event) => {
+    const distanceKm = userCoords ? eventDistanceKm(event, userCoords) : null;
+    return { ...event, distanceKm };
+  });
+
+  if (type && type !== "all") {
+    list = list.filter((event) => event.type === type);
+  }
+  if (city?.trim()) {
+    list = list.filter((event) => citiesMatch(event.city, city));
+  }
+  if (sport?.trim()) {
+    list = list.filter((event) => event.sport.toLowerCase() === sport.trim().toLowerCase());
+  }
+  if (dateMode === "upcoming" || dateMode === "this-week") {
+    const today = startOfTodayLocal();
+    list = list.filter((event) => {
+      const day = new Date(`${event.date}T00:00:00`);
+      if (Number.isNaN(day.getTime()) || day < today) return false;
+      if (dateMode === "this-week") return day <= endOfWeekLocal();
+      return true;
+    });
+  }
+  if (userCoords && maxDistanceKm != null && maxDistanceKm > 0) {
+    list = list.filter(
+      (event) => event.distanceKm != null && event.distanceKm <= maxDistanceKm,
+    );
+  }
+
+  if (userCoords) {
+    list.sort((a, b) => {
+      const da = a.distanceKm ?? Number.POSITIVE_INFINITY;
+      const db = b.distanceKm ?? Number.POSITIVE_INFINITY;
+      if (da !== db) return da - db;
+      return a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime);
+    });
+  } else {
+    list.sort((a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime));
+  }
+
+  return list;
+}
+
+export function listEventCities(): string[] {
+  return [...new Set(getEvents().map((event) => event.city))].sort((a, b) => a.localeCompare(b));
+}
+
+export function listEventSports(): string[] {
+  return [...new Set(getEvents().map((event) => event.sport))].sort((a, b) => a.localeCompare(b));
 }
 
 export function eventTypeLabel(type: EventTypeId): string {
