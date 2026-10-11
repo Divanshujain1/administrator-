@@ -104,7 +104,7 @@ export default function StaffPage() {
   );
 
   const selectedPermissions = permissionsId
-    ? staff.find((s) => s.id === permissionsId) ?? null
+    ? staff.find((s) => String(s.id) === String(permissionsId)) ?? null
     : null;
 
   const onShift = staff.filter((s) => s.status === "On shift" || s.status === "Active").length;
@@ -152,23 +152,23 @@ export default function StaffPage() {
 
       {/* Table */}
       <div className="rounded-lg border border-border bg-dark overflow-hidden">
-        <div className="flex items-center justify-between border-b border-border px-5 py-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-border px-5 py-4 gap-3">
           <p className="text-sm font-bold text-cream">All Team Members</p>
-          <div className="flex items-center gap-3">
-            <div className="relative">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3">
+            <div className="relative flex-1 sm:flex-initial">
               <input
                 type="text"
                 placeholder="Search staff…"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="w-52 rounded-lg border border-border bg-dark2 px-3 py-2 pl-8 text-xs text-cream placeholder:text-cream-dim outline-none focus:border-orange/50"
+                className="w-full sm:w-52 rounded-lg border border-border bg-dark2 px-3 py-2 pl-8 text-xs text-cream placeholder:text-cream-dim outline-none focus:border-orange/50 transition-colors"
               />
               <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-cream-dim text-xs">🔍</span>
             </div>
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="rounded-lg border border-border bg-dark2 px-3 py-2 text-xs text-cream-dim outline-none"
+              className="rounded-lg border border-border bg-dark2 px-3 py-2 text-xs text-cream-dim outline-none cursor-pointer"
               aria-label="Filter by status"
             >
               <option value="all">All statuses</option>
@@ -180,10 +180,21 @@ export default function StaffPage() {
         </div>
 
         {loading ? (
-          <div className="px-5 py-10 text-center text-sm text-cream-dim animate-pulse">Loading staff…</div>
+          <div className="divide-y divide-border/60">
+            {[1, 2, 3].map((idx) => (
+              <div key={idx} className="flex items-center justify-between px-5 py-4 animate-pulse">
+                <div className="flex items-center gap-3">
+                  <div className="h-9 w-9 rounded-full bg-border/60" />
+                  <div className="h-4 w-32 rounded bg-border/60" />
+                </div>
+                <div className="h-4 w-24 rounded bg-border/40 hidden sm:block" />
+                <div className="h-4 w-16 rounded bg-border/40" />
+              </div>
+            ))}
+          </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="w-full text-sm min-w-[600px]">
               <thead>
                 <tr className="border-b border-border">
                   {["STAFF", "ROLE", "VENUE ACCESS", "PHONE", "STATUS", ""].map((h) => (
@@ -216,7 +227,7 @@ export default function StaffPage() {
                       <button
                         type="button"
                         onClick={() => setPermissionsId(String(s.id))}
-                        className="rounded border border-border bg-dark2 px-3 py-1.5 text-[11px] font-semibold text-cream-dim transition-all hover:border-orange/40 hover:text-cream"
+                        className="rounded border border-border bg-dark2 px-3 py-1.5 text-[11px] font-semibold text-cream-dim transition-all hover:border-orange/40 hover:text-cream cursor-pointer"
                       >
                         Permissions
                       </button>
@@ -224,15 +235,17 @@ export default function StaffPage() {
                         type="button"
                         onClick={async () => {
                           if (!window.confirm(`Remove ${s.name}?`)) return;
+                          const prevStaff = [...staff];
+                          setStaff((prev) => prev.filter((item) => String(item.id) !== String(s.id)));
+                          setToast(`${s.name} removed`);
                           try {
                             await removeStaff(s.id);
-                            setToast(`${s.name} removed`);
-                            load();
                           } catch (e: unknown) {
-                            setToast(e instanceof Error ? e.message : "Failed");
+                            setStaff(prevStaff);
+                            setToast(e instanceof Error ? e.message : "Failed to remove staff");
                           }
                         }}
-                        className="rounded border border-border bg-dark2 px-3 py-1.5 text-[11px] font-semibold text-red-400 transition-all hover:border-red-400/40"
+                        className="rounded border border-border bg-dark2 px-3 py-1.5 text-[11px] font-semibold text-red-400 transition-all hover:border-red-400/40 cursor-pointer"
                       >
                         Remove
                       </button>
@@ -242,7 +255,7 @@ export default function StaffPage() {
                 {filtered.length === 0 && (
                   <tr>
                     <td colSpan={6} className="px-5 py-10 text-center text-sm text-cream-dim">
-                      {loading ? "Loading…" : "No staff members found"}
+                      No staff members found
                     </td>
                   </tr>
                 )}
@@ -264,10 +277,26 @@ export default function StaffPage() {
         onClose={() => setInviteOpen(false)}
         onCreate={async (draft: { name: string; role: string; phone?: string; email?: string }) => {
           try {
-            await createStaff({ name: draft.name, role: draft.role, phone: draft.phone, email: draft.email });
+            const res = (await createStaff({ name: draft.name, role: draft.role, phone: draft.phone, email: draft.email })) as any;
             setInviteOpen(false);
             setToast(`${draft.name} added`);
-            load();
+            if (res?.staff?.id) {
+              const newMember: StaffMember = {
+                id: String(res.staff.id),
+                name: res.staff.name || draft.name,
+                role: res.staff.role || draft.role,
+                phone: res.staff.phone || draft.phone,
+                email: res.staff.email || draft.email,
+                status: "Active",
+                avatar: initials(draft.name),
+                access: "This venue",
+                shift: "—",
+                permissions: defaultPermissionsForRole(draft.role),
+              };
+              setStaff((prev) => [newMember, ...prev]);
+            } else {
+              load();
+            }
           } catch (e: unknown) {
             setToast(e instanceof Error ? e.message : "Failed to add staff");
           }
@@ -277,7 +306,10 @@ export default function StaffPage() {
       <StaffPermissionsDrawer
         staff={selectedPermissions as never}
         onClose={() => setPermissionsId(null)}
-        onSave={(_id: string, _permissions: string[]) => {
+        onSave={(id: string, permissions: string[]) => {
+          setStaff((prev) =>
+            prev.map((s) => (String(s.id) === String(id) ? { ...s, permissions } : s))
+          );
           setPermissionsId(null);
           setToast("Permissions updated (local only)");
         }}

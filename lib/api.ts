@@ -105,6 +105,8 @@ async function request<T>(
 
     if (method === "GET") {
       getResponseCache.set(path, { data, expiresAt: Date.now() + CACHE_TTL_MS });
+    } else {
+      clearApiCache();
     }
 
     return data;
