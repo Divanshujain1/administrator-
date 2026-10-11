@@ -198,7 +198,7 @@ export default function PlayCallsPage() {
           ) : (
             <div className="play-calls-grid">
               <div>
-                <h2 style={{ margin: "0 0 14px", fontSize: 22, fontWeight: 800, letterSpacing: "-.03em" }}>
+                <h2 className="play-calls-heading">
                   Incoming
                 </h2>
                 {incoming.length === 0 ? (
@@ -226,7 +226,7 @@ export default function PlayCallsPage() {
                 )}
               </div>
               <div>
-                <h2 style={{ margin: "0 0 14px", fontSize: 22, fontWeight: 800, letterSpacing: "-.03em" }}>
+                <h2 className="play-calls-heading">
                   Outgoing
                 </h2>
                 {outgoing.length === 0 ? (

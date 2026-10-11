@@ -385,6 +385,22 @@ export default function SwipeDeck({
           </div>
 
           <div className="people-detail-actions">
+            <button
+              type="button"
+              className="btn btn-ghost"
+              disabled={!canUndo || locked}
+              onClick={() => void onUndo()}
+            >
+              Undo
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              disabled={locked}
+              onClick={() => void trigger("skip")}
+            >
+              Skip
+            </button>
             <Link className="btn btn-ghost" href={`/user/${detailPlayer.id}`}>
               View profile
             </Link>
@@ -400,7 +416,7 @@ export default function SwipeDeck({
         </aside>
       </div>
 
-      <div className="people-actions">
+      <div className="people-actions people-actions-mobile">
         <button
           type="button"
           className="people-action undo"

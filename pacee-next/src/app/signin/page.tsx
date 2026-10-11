@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   authMessage,
   finishSignupProfile,
@@ -44,6 +44,11 @@ export default function SigninPage() {
   const [busy, setBusy] = useState(false);
   const [signinMessage, setSigninMessage] = useState({ text: "", kind: "" });
   const [signupMessage, setSignupMessage] = useState({ text: "", kind: "" });
+
+  useEffect(() => {
+    const next = new URLSearchParams(window.location.search).get("tab");
+    if (next === "signup" || next === "signin") setTab(next);
+  }, []);
 
   async function run(
     kind: "signin" | "signup",

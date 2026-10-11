@@ -15,7 +15,7 @@ export default function BusinessPage() {
             <div className="business-grid">
               <div>
                 <div className="eyebrow">PACEE for business</div>
-                <h1 style={{ fontSize: "clamp(58px,8vw,116px)", margin: "20px 0", lineHeight: 0.86, letterSpacing: "-.07em" }}>
+                <h1>
                   Build sport with us.
                 </h1>
                 <p className="subhead" style={{ color: "rgba(255,255,255,.63)" }}>
@@ -93,7 +93,7 @@ export default function BusinessPage() {
               <h2 className="section-title">Host games. Build communities.</h2>
             </div>
             <div>
-              <p style={{ fontSize: 28, lineHeight: 1.15, maxWidth: 560 }}>
+              <p className="business-lead">
                 Power Organisers are hosts, captains, team leaders and event organisers who bring people together. PACEE plans to support great organisers with better visibility, coordination tools and an incentive model as the ecosystem grows.
               </p>
               <a className="btn btn-white" href="#contact">

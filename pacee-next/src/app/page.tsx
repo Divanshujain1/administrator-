@@ -446,7 +446,7 @@ export default function HomePage() {
           </div>
           <Reveal className="venue-feature">
             <div className="eyebrow">For venue owners</div>
-            <h2 style={{ fontSize: 48, lineHeight: 0.94, letterSpacing: "-.05em", maxWidth: 520 }}>
+            <h2 className="section-title">
               Something new is coming for sports venues.
             </h2>
             <p style={{ maxWidth: 520, color: "rgba(255,255,255,.62)" }}>

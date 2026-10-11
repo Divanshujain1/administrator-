@@ -54,7 +54,7 @@ export default function HomeMap() {
       <div id="paceeMap" ref={mapEl} />
       <div className="map-card">
         <span className="small">NOW IN</span>
-        <h3 style={{ fontSize: 24, margin: "4px 0" }}>{active.label}</h3>
+        <h3>{active.label}</h3>
         <strong>{active.games}</strong>
         <div className="small">{active.players}</div>
       </div>

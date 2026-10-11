@@ -15,7 +15,7 @@ export default function CommunitiesPage() {
           <div className="community-hero">
             <div style={{ position: "relative", zIndex: 1 }}>
               <div className="eyebrow">Community is the product</div>
-              <h1 style={{ fontSize: "clamp(62px,9vw,126px)", margin: "20px 0 26px" }}>
+              <h1>
                 Find your sports people — and where they play.
               </h1>
               <p className="subhead" style={{ color: "rgba(255,255,255,.65)" }}>
