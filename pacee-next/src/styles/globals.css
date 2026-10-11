@@ -429,8 +429,6 @@ html.pacee-welcome .event-mini:nth-of-type(2){animation-delay:1.5s}
 }
 
 .match-detail-tags span:first-child {
-  background: var(--green);
-  border-color: var(--green);
   color: #fff;
 }
 
@@ -950,5 +948,509 @@ html.pacee-welcome .event-mini:nth-of-type(2){animation-delay:1.5s}
 
   .match-detail-card {
     padding: 17px;
+  }
+}
+/* =========================================================
+   PACEE — Match Detail UI Polish
+   Scoped to match detail page only
+   ========================================================= */
+
+.match-detail-page {
+  overflow-x: clip;
+}
+
+.match-detail-hero {
+  padding-top: 30px;
+  background:
+    radial-gradient(ellipse at 85% 12%, rgba(250, 68, 2, 0.12), transparent 34%),
+    radial-gradient(ellipse at 5% 75%, rgba(201, 255, 90, 0.10), transparent 32%),
+    var(--paper);
+}
+
+.match-detail-hero-grid {
+  gap: 36px;
+  align-items: center;
+}
+
+.match-detail-hero h1 {
+  line-height: 1.02;
+  overflow-wrap: anywhere;
+}
+
+.match-detail-description {
+  margin-top: 18px;
+  margin-bottom: 22px;
+}
+
+.match-detail-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.match-detail-tags span {
+  min-height: 32px;
+  padding: 7px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid var(--line);
+  line-height: 1.3;
+  font-size: 12px;
+  font-weight: 750;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+
+
+/* Join card: clear separation between every action */
+.match-detail-join-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+  padding: 28px;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  border-radius: 26px;
+  box-shadow: 0 22px 55px rgba(17, 17, 15, 0.16);
+}
+
+.match-detail-join-card > div:first-child {
+  margin-bottom: 2px;
+}
+
+.match-detail-spots {
+  margin: 0 0 4px;
+  line-height: 1.5;
+}
+
+.match-detail-join-card .btn {
+  display: flex;
+  width: 100%;
+  min-height: 48px;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 16px;
+  border-radius: 13px;
+  line-height: 1.35;
+  white-space: normal;
+  text-align: center;
+  cursor: pointer;
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease,
+    background-color 0.2s ease;
+}
+
+.match-detail-join-card .btn:not(:disabled):hover {
+  transform: translateY(-2px);
+}
+
+.match-detail-join-card .btn:focus-visible,
+.match-detail-actions .btn:focus-visible {
+  outline: 3px solid var(--orange);
+  outline-offset: 3px;
+}
+
+.match-detail-join-card .btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* Consistent spacing between content cards */
+.match-detail-content {
+  padding-top: 8px;
+  padding-bottom: 80px;
+}
+
+.match-detail-grid {
+  gap: 24px;
+}
+
+.match-detail-main,
+.match-detail-sidebar {
+  gap: 20px;
+}
+
+.match-detail-card {
+  min-width: 0;
+  padding: 26px;
+  border-radius: 22px;
+  box-shadow: 0 8px 30px rgba(17, 17, 15, 0.04);
+  transition:
+    box-shadow 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.match-detail-card-heading {
+  align-items: center;
+  gap: 14px;
+}
+
+.match-detail-card-heading h2 {
+  overflow-wrap: anywhere;
+}
+
+.match-info-grid,
+.match-setup-grid {
+  min-width: 0;
+}
+
+.match-info-item,
+.match-setup-item {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.match-info-item strong,
+.match-setup-item strong {
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+}
+
+.match-player-list {
+  gap: 12px;
+}
+
+.match-player {
+  min-width: 0;
+  gap: 12px;
+  padding: 14px;
+  overflow-wrap: anywhere;
+}
+
+.match-player > div {
+  overflow-wrap: anywhere;
+}
+
+.match-empty-players {
+  margin-top: 14px;
+  line-height: 1.6;
+}
+
+.match-host {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.match-host > div:last-child {
+  min-width: 0;
+}
+
+.match-host strong {
+  overflow-wrap: anywhere;
+}
+
+.match-detail-note {
+  background: linear-gradient(145deg, #f0f7ee, #e7f1e8);
+}
+
+.match-detail-error {
+  margin: 0;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.match-detail-actions {
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.match-detail-actions .btn {
+  min-height: 44px;
+  justify-content: center;
+  text-align: center;
+}
+
+/* Tablet */
+@media (max-width: 980px) {
+  .match-detail-hero-grid {
+    gap: 24px;
+  }
+
+  .match-detail-join-card {
+    width: 100%;
+    max-width: none;
+  }
+
+  .match-detail-grid {
+    gap: 20px;
+  }
+
+  .match-detail-sidebar {
+    gap: 16px;
+  }
+}
+
+/* Mobile */
+@media (max-width: 680px) {
+  .match-detail-hero {
+    padding: 22px 0 34px;
+  }
+
+  .match-back-link {
+    margin-bottom: 22px;
+  }
+
+  .match-detail-hero-grid {
+    gap: 24px;
+  }
+
+  .match-detail-hero h1 {
+    font-size: clamp(36px, 10vw, 58px);
+    line-height: 1.04;
+  }
+
+  .match-detail-description {
+    margin: 16px 0 20px;
+    font-size: 15px;
+    line-height: 1.65;
+  }
+
+  .match-detail-tags {
+    gap: 8px;
+  }
+
+  .match-detail-tags span {
+    min-height: 30px;
+    padding: 7px 10px;
+  }
+
+  .match-detail-join-card {
+    gap: 12px;
+    padding: 20px;
+    border-radius: 20px;
+  }
+
+  .match-detail-join-card strong {
+    font-size: 32px;
+  }
+
+  .match-detail-join-card .btn {
+    min-height: 48px;
+  }
+
+  .match-detail-content {
+    padding-top: 0;
+    padding-bottom: 48px;
+  }
+
+  .match-detail-grid,
+  .match-detail-main,
+  .match-detail-sidebar {
+    gap: 14px;
+  }
+
+  .match-detail-card {
+    padding: 19px;
+    border-radius: 19px;
+  }
+
+  .match-detail-card-heading {
+    margin-bottom: 18px;
+  }
+
+  .match-info-grid,
+  .match-setup-grid {
+    border-radius: 14px;
+  }
+
+  .match-info-item,
+  .match-setup-item {
+    padding: 15px;
+  }
+
+  .match-player {
+    padding: 12px;
+  }
+
+  .match-detail-actions {
+    flex-direction: column;
+  }
+
+  .match-detail-actions .btn {
+    width: 100%;
+  }
+}
+
+@media (max-width: 430px) {
+  .match-detail-hero h1 {
+    font-size: clamp(34px, 10vw, 44px);
+  }
+
+  .match-detail-card {
+    padding: 16px;
+  }
+
+  .match-detail-join-card {
+    padding: 18px;
+  }
+
+  .match-detail-card-heading h2 {
+    font-size: 20px;
+  }
+
+  .match-detail-tags span {
+    font-size: 11px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .match-detail-card,
+  .match-detail-join-card .btn {
+    transition: none;
+  }
+}
+/* Fix Match Setup: Format & Sides */
+.match-setup-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--white);
+}
+
+.match-setup-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 22px 24px;
+  border: 0;
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+}
+
+.match-setup-item:nth-child(2n) {
+  border-right: 0;
+}
+
+.match-setup-item:nth-last-child(-n + 2) {
+  border-bottom: 0;
+}
+
+/* Field names: Sport, Match type, Skill level, Visibility */
+.match-setup-item > span,
+.match-setup-item > small {
+  display: block;
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.4;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* Values: Badminton, Casual, Beginner, Public */
+.match-setup-item > strong {
+  display: block;
+  margin: 0;
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 750;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+/* Mobile layout */
+@media (max-width: 680px) {
+  .match-setup-item {
+    gap: 8px;
+    padding: 17px 15px;
+  }
+
+  .match-setup-item > strong {
+    font-size: 15px;
+  }
+}
+
+@media (max-width: 360px) {
+  .match-setup-item {
+    padding: 14px 10px;
+  }
+}
+
+.match-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin-top: 10px;
+  margin-bottom: 8px;
+}
+
+.match-card-meta span {
+  display: inline;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.6;
+}
+
+.match-card-meta span + span::before {
+  content: "·";
+  margin-right: 14px;
+  color: var(--muted);
+}
+
+
+.match-detail-tags {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  margin-top: 22px;
+}
+
+.match-detail-tags span {
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.6;
+}
+
+.match-detail-tags span:first-child {
+  color: var(--ink);
+  font-weight: 750;
+}
+
+.match-detail-tags span + span::before {
+  content: "·";
+  margin-right: 18px;
+  color: var(--muted);
+  font-weight: 400;
+}
+
+@media (max-width: 600px) {
+  .match-detail-tags {
+    gap: 8px 12px;
+  }
+
+  .match-detail-tags span {
+    font-size: 15px;
+  }
+
+  .match-detail-tags span + span::before {
+    margin-right: 12px;
   }
 }

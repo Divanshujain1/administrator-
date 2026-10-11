@@ -1,3 +1,5 @@
+"use client";
+
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { api } from "@/lib/api";
@@ -43,9 +45,7 @@ type MatchResponse = {
 function formatDate(date: string) {
   const parsed = new Date(`${date}T00:00:00`);
 
-  if (Number.isNaN(parsed.getTime())) {
-    return date;
-  }
+  if (Number.isNaN(parsed.getTime())) return date;
 
   return parsed.toLocaleDateString("en-IN", {
     weekday: "long",
@@ -58,9 +58,7 @@ function formatDate(date: string) {
 function formatTime(time: string) {
   const [hours, minutes] = time.split(":").map(Number);
 
-  if (Number.isNaN(hours) || Number.isNaN(minutes)) {
-    return time;
-  }
+  if (Number.isNaN(hours) || Number.isNaN(minutes)) return time;
 
   const date = new Date();
   date.setHours(hours, minutes, 0, 0);
@@ -84,18 +82,11 @@ function formatMatchType(type: string) {
 }
 
 function getSpotsText(match: Match) {
-  const spotsLeft = Math.max(
-    match.maxPlayers - match.currentPlayers,
-    0
-  );
+  const spotsLeft = Math.max(match.maxPlayers - match.currentPlayers, 0);
 
-  if (spotsLeft === 0) {
-    return "Match is full";
-  }
+  if (spotsLeft === 0) return "Match is full";
 
-  return `${spotsLeft} ${
-    spotsLeft === 1 ? "spot" : "spots"
-  } remaining`;
+  return `${spotsLeft} ${spotsLeft === 1 ? "spot" : "spots"} remaining`;
 }
 
 function getStatusLabel(status: string) {
@@ -114,26 +105,30 @@ export default function MatchDetailClient({
   const [joining, setJoining] = useState(false);
   const [joined, setJoined] = useState(false);
   const [error, setError] = useState("");
+  const [viewerMessage, setViewerMessage] = useState("");
 
   const loadMatch = useCallback(async () => {
     try {
       setLoading(true);
       setError("");
+      setViewerMessage("");
 
       const token = await getAuthToken();
 
       if (!token) {
+        setMatch(null);
         setError("Please sign in to view this match.");
         return;
       }
 
       const data = await api<MatchResponse>(
-        `/api/v1/matches/${matchId}`,
+        `/api/v1/matches/${encodeURIComponent(matchId)}`,
         { token }
       );
 
       setMatch(data.match);
     } catch (err) {
+      setMatch(null);
       setError(
         err instanceof Error
           ? err.message
@@ -145,13 +140,14 @@ export default function MatchDetailClient({
   }, [matchId]);
 
   useEffect(() => {
-    loadMatch();
+    void loadMatch();
   }, [loadMatch]);
 
   async function handleJoin() {
     try {
       setJoining(true);
       setError("");
+      setViewerMessage("");
 
       const token = await getAuthToken();
 
@@ -160,7 +156,7 @@ export default function MatchDetailClient({
         return;
       }
 
-      await api(`/api/v1/matches/${matchId}/join`, {
+      await api(`/api/v1/matches/${encodeURIComponent(matchId)}/join`, {
         method: "POST",
         token,
       });
@@ -175,6 +171,13 @@ export default function MatchDetailClient({
     } finally {
       setJoining(false);
     }
+  }
+
+  function handleJoinAsViewer() {
+    setError("");
+    setViewerMessage(
+      "Viewer registration is not available yet. No registration has been submitted."
+    );
   }
 
   if (loading) {
@@ -201,17 +204,20 @@ export default function MatchDetailClient({
           <div className="container">
             <div className="empty-state">
               <h3>Unable to load match</h3>
-
               <p>{error}</p>
 
               <div className="match-detail-actions">
                 <button
                   type="button"
                   className="btn btn-primary"
-                  onClick={loadMatch}
+                  onClick={() => void loadMatch()}
                 >
                   Try again
                 </button>
+
+                <Link href="/login" className="btn btn-secondary">
+                  Sign in
+                </Link>
 
                 <Link href="/play" className="btn btn-secondary">
                   Back to Play
@@ -224,9 +230,7 @@ export default function MatchDetailClient({
     );
   }
 
-  if (!match) {
-    return null;
-  }
+  if (!match) return null;
 
   const isFull = match.currentPlayers >= match.maxPlayers;
 
@@ -245,24 +249,22 @@ export default function MatchDetailClient({
               <h1>{match.title}</h1>
 
               <p className="match-detail-description">
-                Join this {match.sport.toLowerCase()} game and play
-                with people matched to the game.
+                Join this {match.sport.toLowerCase()} game and play with
+                people matched to the game.
               </p>
 
-              <div className="match-detail-tags">
-                <span>{match.sport}</span>
-                <span>{formatMatchType(match.matchType)}</span>
-                <span>{formatSkillLevel(match.skillLevel)}</span>
-                <span>{getStatusLabel(match.status)}</span>
-              </div>
+
+<div className="match-detail-tags">
+  <span>{match.sport}</span>
+  <span>{formatMatchType(match.matchType)}</span>
+  <span>{formatSkillLevel(match.skillLevel)}</span>
+  <span>{getStatusLabel(match.status)}</span>
+</div>
             </div>
 
             <div className="match-detail-join-card">
               <div>
-                <span className="match-detail-price-label">
-                  Deposit
-                </span>
-
+                <span className="match-detail-price-label">Deposit</span>
                 <strong>₹{match.depositAmount}</strong>
               </div>
 
@@ -282,19 +284,33 @@ export default function MatchDetailClient({
                 <button
                   type="button"
                   className="btn btn-primary"
-                  onClick={handleJoin}
+                  onClick={() => void handleJoin()}
                   disabled={joining || isFull}
                 >
                   {joining
                     ? "Joining..."
                     : isFull
-                    ? "Match full"
-                    : "Join match →"}
+                      ? "Match full"
+                      : "Join match →"}
                 </button>
               )}
 
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={handleJoinAsViewer}
+              >
+                Join as Viewer
+              </button>
+
               {error && (
                 <p className="match-detail-error">{error}</p>
+              )}
+
+              {viewerMessage && (
+                <p className="match-detail-error" role="status">
+                  {viewerMessage}
+                </p>
               )}
             </div>
           </div>
@@ -316,9 +332,7 @@ export default function MatchDetailClient({
                 <div className="match-info-grid">
                   <div className="match-info-item">
                     <span>Date</span>
-                    <strong>
-                      {formatDate(match.matchDate)}
-                    </strong>
+                    <strong>{formatDate(match.matchDate)}</strong>
                   </div>
 
                   <div className="match-info-item">
@@ -332,16 +346,13 @@ export default function MatchDetailClient({
                   <div className="match-info-item">
                     <span>Location</span>
                     <strong>
-                      {match.locationText ||
-                        "Location to be shared"}
+                      {match.locationText || "Location to be shared"}
                     </strong>
                   </div>
 
                   <div className="match-info-item">
                     <span>Format</span>
-                    <strong>
-                      {formatMatchType(match.matchType)}
-                    </strong>
+                    <strong>{formatMatchType(match.matchType)}</strong>
                   </div>
                 </div>
               </section>
@@ -361,29 +372,23 @@ export default function MatchDetailClient({
                 <div className="match-player-list">
                   <div className="match-player">
                     <div className="match-player-avatar">
-                      {match.creator.displayName
-                        ?.charAt(0)
-                        .toUpperCase() || "P"}
+                      {match.creator.displayName?.charAt(0).toUpperCase() ||
+                        "P"}
                     </div>
 
                     <div>
                       <strong>
-                        {match.creator.displayName ||
-                          "Match creator"}
+                        {match.creator.displayName || "Match creator"}
                       </strong>
 
                       <span>
                         {match.creator.skillLevel
-                          ? formatSkillLevel(
-                              match.creator.skillLevel
-                            )
+                          ? formatSkillLevel(match.creator.skillLevel)
                           : "Creator"}
                       </span>
                     </div>
 
-                    <span className="match-player-role">
-                      Host
-                    </span>
+                    <span className="match-player-role">Host</span>
                   </div>
                 </div>
 
@@ -402,7 +407,7 @@ export default function MatchDetailClient({
                 <div className="match-detail-card-heading">
                   <div>
                     <div className="eyebrow">Match setup</div>
-                    <h2>Match setup</h2>
+                    <h2>Format & sides</h2>
                   </div>
                 </div>
 
@@ -414,23 +419,17 @@ export default function MatchDetailClient({
 
                   <div className="match-setup-item">
                     <span>Match type</span>
-                    <strong>
-                      {formatMatchType(match.matchType)}
-                    </strong>
+                    <strong>{formatMatchType(match.matchType)}</strong>
                   </div>
 
                   <div className="match-setup-item">
                     <span>Skill level</span>
-                    <strong>
-                      {formatSkillLevel(match.skillLevel)}
-                    </strong>
+                    <strong>{formatSkillLevel(match.skillLevel)}</strong>
                   </div>
 
                   <div className="match-setup-item">
                     <span>Visibility</span>
-                    <strong>
-                      {formatMatchType(match.visibility)}
-                    </strong>
+                    <strong>{formatMatchType(match.visibility)}</strong>
                   </div>
                 </div>
               </section>
@@ -442,22 +441,18 @@ export default function MatchDetailClient({
 
                 <div className="match-host">
                   <div className="match-host-avatar">
-                    {match.creator.displayName
-                      ?.charAt(0)
-                      .toUpperCase() || "P"}
+                    {match.creator.displayName?.charAt(0).toUpperCase() ||
+                      "P"}
                   </div>
 
                   <div>
                     <strong>
-                      {match.creator.displayName ||
-                        "Match creator"}
+                      {match.creator.displayName || "Match creator"}
                     </strong>
 
                     <span>
                       {match.creator.skillLevel
-                        ? formatSkillLevel(
-                            match.creator.skillLevel
-                          )
+                        ? formatSkillLevel(match.creator.skillLevel)
                         : "PACEE player"}
                     </span>
                   </div>
@@ -466,26 +461,19 @@ export default function MatchDetailClient({
 
               <section className="match-detail-card match-detail-note">
                 <div className="eyebrow">Good to know</div>
-
                 <h3>Show up ready to play.</h3>
-
                 <p>
                   Check the match time and location before joining.
-                  Match-specific attendance and result actions will
-                  appear here when available.
                 </p>
               </section>
 
               {match.groupName && (
                 <section className="match-detail-card">
                   <div className="eyebrow">Community</div>
-
                   <h3>{match.groupName}</h3>
 
                   {match.groupMemberCount !== null && (
-                    <p>
-                      {match.groupMemberCount} community members
-                    </p>
+                    <p>{match.groupMemberCount} community members</p>
                   )}
                 </section>
               )}
