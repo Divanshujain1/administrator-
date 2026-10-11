@@ -5,6 +5,7 @@ import { useVenue } from "@/components/operate/VenueContext";
 import InviteStaffDrawer from "@/components/staff/InviteStaffDrawer";
 import StaffPermissionsDrawer from "@/components/staff/StaffPermissionsDrawer";
 import { fetchStaff, createStaff, removeStaff } from "@/lib/api";
+import { defaultPermissionsForRole } from "@/components/staff/mockData";
 
 // Local-only status mapping (backend returns text role)
 const STATUS_STYLES: Record<string, string> = {
@@ -39,7 +40,7 @@ interface StaffMember {
   avatar?: string;
   access?: string;
   shift?: string;
-  permissions?: Record<string, boolean>;
+  permissions?: string[] | Record<string, boolean>;
 }
 
 function initials(name: string) {
@@ -67,6 +68,9 @@ export default function StaffPage() {
         status: s.status ?? "Active",
         access: "This venue",
         shift:  "—",
+        permissions: Array.isArray(s.permissions)
+          ? s.permissions
+          : defaultPermissionsForRole(s.role),
       }));
       setStaff(members);
     } catch {

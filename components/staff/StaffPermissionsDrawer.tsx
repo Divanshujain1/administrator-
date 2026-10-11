@@ -20,7 +20,12 @@ export default function StaffPermissionsDrawer({
 
   useEffect(() => {
     if (!staff) return;
-    setSelected([...staff.permissions]);
+    const perms = Array.isArray(staff.permissions)
+      ? staff.permissions
+      : staff.permissions && typeof staff.permissions === "object"
+      ? Object.keys(staff.permissions).filter((k) => Boolean((staff.permissions as Record<string, unknown>)[k]))
+      : defaultPermissionsForRole(staff.role);
+    setSelected([...perms]);
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
