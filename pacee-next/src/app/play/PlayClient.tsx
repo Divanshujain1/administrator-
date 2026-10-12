@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
@@ -57,9 +56,7 @@ const FILTERS = [
 function formatDate(date: string) {
   const parsed = new Date(`${date}T00:00:00`);
 
-  if (Number.isNaN(parsed.getTime())) {
-    return date;
-  }
+  if (Number.isNaN(parsed.getTime())) return date;
 
   return parsed.toLocaleDateString("en-IN", {
     weekday: "short",
@@ -71,9 +68,7 @@ function formatDate(date: string) {
 function formatTime(time: string) {
   const [hours, minutes] = time.split(":").map(Number);
 
-  if (Number.isNaN(hours) || Number.isNaN(minutes)) {
-    return time;
-  }
+  if (Number.isNaN(hours) || Number.isNaN(minutes)) return time;
 
   const date = new Date();
   date.setHours(hours, minutes, 0, 0);
@@ -94,25 +89,20 @@ function getVisualStyle(sport: string) {
   switch (sport.toLowerCase()) {
     case "football":
       return { background: "#171715", tag: "FOOTBALL" };
-
     case "badminton":
       return {
         background: "linear-gradient(135deg,#FA4402,#ff7e47)",
         tag: "BADMINTON",
       };
-
     case "pickleball":
       return { background: "#173E32", tag: "PICKLEBALL" };
-
     case "cricket":
       return { background: "#dad8cf", tag: "CRICKET" };
-
     case "basketball":
       return {
         background: "linear-gradient(135deg,#ffb38f,#FA4402)",
         tag: "BASKETBALL",
       };
-
     default:
       return { background: "#222", tag: sport.toUpperCase() };
   }
@@ -124,9 +114,7 @@ function getSpotsText(match: Match) {
     0
   );
 
-  if (spotsLeft === 0) {
-    return "Full";
-  }
+  if (spotsLeft === 0) return "Full";
 
   return `${spotsLeft} ${spotsLeft === 1 ? "spot" : "spots"} left`;
 }
@@ -159,6 +147,7 @@ export default function PlayClient() {
         if (!token) {
           setMatches([]);
           setHasMore(false);
+          setPage(1);
           setError("Please sign in to find games near you.");
           return;
         }
@@ -177,7 +166,6 @@ export default function PlayClient() {
           { token }
         );
 
-        // Display only matches returned by the backend.
         setMatches((current) =>
           append ? [...current, ...data.matches] : data.matches
         );
@@ -204,9 +192,16 @@ export default function PlayClient() {
   );
 
   useEffect(() => {
-    setPage(1);
-    loadMatches(1);
+    void loadMatches(1);
   }, [loadMatches]);
+
+  const visibleMatches = activeSport
+    ? matches.filter(
+        (match) =>
+          match.sport?.trim().toLowerCase() ===
+          activeSport.trim().toLowerCase()
+      )
+    : matches;
 
   async function handleJoin(matchId: string) {
     try {
@@ -226,9 +221,7 @@ export default function PlayClient() {
       });
 
       setJoinedIds((current) =>
-        current.includes(matchId)
-          ? current
-          : [...current, matchId]
+        current.includes(matchId) ? current : [...current, matchId]
       );
     } catch (err) {
       setError(
@@ -280,10 +273,7 @@ export default function PlayClient() {
                 >
                   <div
                     className="visual"
-                    style={{
-                      background: "#e8e6df",
-                      minHeight: 180,
-                    }}
+                    style={{ background: "#e8e6df", minHeight: 180 }}
                   />
 
                   <div className="body">
@@ -318,20 +308,36 @@ export default function PlayClient() {
                 Sign in →
               </Link>
             </div>
-          ) : matches.length === 0 ? (
+          ) : visibleMatches.length === 0 ? (
             <div className="empty-state">
               <h3>No games found</h3>
 
               <p>
-                There are no upcoming{" "}
-                {activeSport ? `${activeSport} ` : ""}
-                games available right now.
+                There are no upcoming {activeSport || ""} games available
+                right now.
               </p>
+
+              {hasMore && (
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => void loadMatches(page + 1, true)}
+                  disabled={loadingMore}
+                >
+                  {loadingMore ? "Loading..." : "Load more"}
+                </button>
+              )}
             </div>
           ) : (
             <>
+              {error && (
+                <div className="empty-state">
+                  <p>{error}</p>
+                </div>
+              )}
+
               <div className="listing-grid">
-                {matches.map((match) => {
+                {visibleMatches.map((match) => {
                   const visual = getVisualStyle(match.sport);
                   const joined = joinedIds.includes(match.id);
                   const joining = joiningId === match.id;
@@ -342,26 +348,47 @@ export default function PlayClient() {
                       className="listing-card"
                       key={match.id}
                     >
-                      <div
-                        className="visual"
-                        style={{ background: visual.background }}
+                      <Link
+                        href={`/play/${match.id}`}
+                        aria-label={`View details for ${match.title}`}
+                        style={{
+                          display: "block",
+                          color: "inherit",
+                          textDecoration: "none",
+                          cursor: "pointer",
+                        }}
                       >
-                        <div className="field-lines" />
-
-                        <span className="visual-tag">
-                          {visual.tag}
-                        </span>
-                      </div>
+                        <div
+                          className="visual"
+                          style={{ background: visual.background }}
+                        >
+                          <div className="field-lines" />
+                          <span className="visual-tag">{visual.tag}</span>
+                        </div>
+                      </Link>
 
                       <div className="body">
-                        <h3>{match.title}</h3>
-
-                        <div className="info">
-                          {formatDate(match.matchDate)} ·{" "}
-                          {formatTime(match.startTime)} ·{" "}
-                          {formatSkillLevel(match.skillLevel)} · ₹
-                          {match.depositAmount}
-                        </div>
+                        <Link
+                          href={`/play/${match.id}`}
+                          style={{
+                            color: "inherit",
+                            textDecoration: "none",
+                          }}
+                        >
+                          <h3>{match.title}</h3>
+<div className="match-card-meta">
+  <span>{match.sport}</span>
+  <span>{match.matchType.replace(/_/g, " ")}</span>
+  <span>{formatSkillLevel(match.skillLevel)}</span>
+  <span>{match.visibility}</span>
+</div>
+                          <div className="info">
+                            {formatDate(match.matchDate)} ·{" "}
+                            {formatTime(match.startTime)} ·{" "}
+                            {formatSkillLevel(match.skillLevel)} · ₹
+                            {match.depositAmount}
+                          </div>
+                        </Link>
 
                         <div className="bottom">
                           <span>
@@ -385,10 +412,17 @@ export default function PlayClient() {
                             <button
                               type="button"
                               className="btn btn-primary"
-                              onClick={() => handleJoin(match.id)}
-                              disabled={joining}
+                              onClick={() => void handleJoin(match.id)}
+                              disabled={
+                                joining ||
+                                match.currentPlayers >= match.maxPlayers
+                              }
                             >
-                              {joining ? "Joining..." : "Join →"}
+                              {joining
+                                ? "Joining..."
+                                : match.currentPlayers >= match.maxPlayers
+                                ? "Match full"
+                                : "Join →"}
                             </button>
                           )}
                         </div>
@@ -409,7 +443,7 @@ export default function PlayClient() {
                   <button
                     type="button"
                     className="btn btn-secondary"
-                    onClick={() => loadMatches(page + 1, true)}
+                    onClick={() => void loadMatches(page + 1, true)}
                     disabled={loadingMore}
                   >
                     {loadingMore ? "Loading..." : "Load more"}

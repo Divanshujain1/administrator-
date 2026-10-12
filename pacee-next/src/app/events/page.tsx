@@ -4,7 +4,7 @@ import EventsClient from "./EventsClient";
 export const metadata: Metadata = {
   title: "Events — PACEE",
   description:
-    "Discover PACEE organised matches, community tournaments, open days, city challenges, corporate leagues, and coaching sessions.",
+    "Discover PACEE events, community mixers, tournaments and upcoming matches.",
 };
 
 export default function EventsPage() {
