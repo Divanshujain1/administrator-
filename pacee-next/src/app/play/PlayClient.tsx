@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import FilterBar from "@/components/FilterBar";
-import LocationControl from "@/components/LocationControl";
 import Reveal from "@/components/Reveal";
 import { api } from "@/lib/api";
 import { getAuthToken } from "@/lib/auth";
@@ -248,7 +247,7 @@ export default function PlayClient() {
           </p>
 
           <div className="page-tools">
-            <LocationControl />
+
             <div className="page-tools-filters">
               <FilterBar
                 labels={FILTERS.map((filter) => filter.label)}

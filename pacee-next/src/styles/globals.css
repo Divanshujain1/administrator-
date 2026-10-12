@@ -1579,3 +1579,11 @@ html.pacee-welcome .event-mini:nth-of-type(2){animation-delay:1.5s}
   .page-tools{margin:22px 0 10px;gap:16px}
   .location-panel-actions{flex-direction:column}
 }
+/* PACEE Events page — reduce gap below category navigation */
+.page-hero:has(+ .section) {
+  padding-bottom: 16px;
+}
+
+.page-hero + .section {
+  padding-top: 16px;
+}

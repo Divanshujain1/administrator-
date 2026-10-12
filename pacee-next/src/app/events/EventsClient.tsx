@@ -1,4 +1,3 @@
-
 "use client";
 
 import {
@@ -10,8 +9,7 @@ import {
   type TouchEvent,
 } from "react";
 import Link from "next/link";
-import FilterBar from "@/components/FilterBar";
-import Reveal from "@/components/Reveal";
+import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { getAuthToken } from "@/lib/auth";
 
@@ -51,14 +49,17 @@ type MatchesResponse = {
   };
 };
 
-const SPORTS = [
-  "All sports",
-  "Football",
-  "Badminton",
-  "Cricket",
-  "Pickleball",
-  "Basketball",
-];
+const EVENT_TYPES = [
+  "All",
+  "Pacee Organized Match",
+  "Community Tournament",
+  "Turf Open Day",
+  "City Challenge",
+  "Corporate League",
+  "Coaching Session",
+] as const;
+
+type EventType = (typeof EVENT_TYPES)[number];
 
 const BRAND_ORANGE = "#FA4402";
 const DARK = "#171715";
@@ -67,35 +68,30 @@ const WHITE = "#FFFFFF";
 const MUTED = "rgba(255,255,255,0.68)";
 const BORDER = "rgba(255,255,255,0.12)";
 
-const filterBaseStyle = {
+const buttonStyle = {
   minHeight: 42,
   padding: "10px 17px",
   borderRadius: 999,
   fontSize: 13,
   fontWeight: 600,
-  lineHeight: 1.2,
+  lineHeight: 1.3,
   cursor: "pointer",
-  transition: "background-color 160ms ease, border-color 160ms ease",
 } as const;
 
-const inputStyle = {
-  width: "100%",
-  minWidth: 0,
-  minHeight: 44,
-  padding: "11px 14px",
+const messageStyle = {
+  padding: "14px 17px",
+  margin: "18px 0",
   borderRadius: 10,
-  border: `1px solid ${BORDER}`,
   backgroundColor: "#20201D",
+  border: `1px solid ${BORDER}`,
   color: WHITE,
-  fontSize: 13,
-  outline: "none",
-  colorScheme: "dark",
-} as const;
+  fontSize: 14,
+  lineHeight: 1.6,
+};
 
 const badgeStyle = {
   display: "inline-flex",
   alignItems: "center",
-  justifyContent: "center",
   alignSelf: "flex-start",
   width: "fit-content",
   maxWidth: "100%",
@@ -110,17 +106,6 @@ const badgeStyle = {
   textTransform: "uppercase" as const,
   position: "relative" as const,
   zIndex: 2,
-};
-
-const messageStyle = {
-  padding: "14px 17px",
-  margin: "18px 0",
-  borderRadius: 10,
-  backgroundColor: "#20201D",
-  border: `1px solid ${BORDER}`,
-  color: WHITE,
-  fontSize: 14,
-  lineHeight: 1.6,
 };
 
 function formatMatchDate(value: string) {
@@ -185,17 +170,23 @@ function getFeeLabel(amount: number) {
   return amount > 0 ? `₹${amount.toLocaleString("en-IN")}` : "Free";
 }
 
+function matchesEventType(_match: Match, eventType: EventType) {
+  if (eventType === "All") return true;
+
+  // The existing matches feed is used for Community Tournament.
+  // Other categories will be implemented later.
+  return eventType === "Community Tournament";
+}
+
 export default function EventsClient() {
+  const router = useRouter();
+
   const [matches, setMatches] = useState<Match[]>([]);
-  const [activeSport, setActiveSport] = useState("");
-  const [searchQuery, setSearchQuery] = useState("");
-  const [dateFilter, setDateFilter] = useState("");
-
-
+  const [activeEventType, setActiveEventType] =
+    useState<EventType>("All");
 
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(false);
-
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -240,10 +231,6 @@ export default function EventsClient() {
           limit: "10",
         });
 
-        if (activeSport) {
-          params.set("sport", activeSport);
-        }
-
         const data = await api<MatchesResponse>(
           `/api/v1/matches/feed?${params.toString()}`,
           { token }
@@ -256,17 +243,23 @@ export default function EventsClient() {
         setMatches((current) => {
           if (!append) return fetchedMatches;
 
-          const existingIds = new Set(current.map((match) => match.id));
-          const newMatches = fetchedMatches.filter(
-            (match) => !existingIds.has(match.id)
+          const existingIds = new Set(
+            current.map((match) => match.id)
           );
 
-          return [...current, ...newMatches];
+          return [
+            ...current,
+            ...fetchedMatches.filter(
+              (match) => !existingIds.has(match.id)
+            ),
+          ];
         });
 
         setHasMore(
-          fetchedMatches.length > 0 && Boolean(data.pagination?.hasMore)
+          fetchedMatches.length > 0 &&
+            Boolean(data.pagination?.hasMore)
         );
+
         setPage(data.pagination?.page ?? requestedPage);
       } catch (err) {
         const message =
@@ -290,60 +283,23 @@ export default function EventsClient() {
         }
       }
     },
-    [activeSport]
+    []
   );
 
   useEffect(() => {
-    setPage(1);
     void loadMatches(1);
   }, [loadMatches]);
 
-  const eventTypes = useMemo(() => {
-    return Array.from(
-      new Set(
-        matches
-          .map((match) => match.matchType?.trim())
-          .filter((value): value is string => Boolean(value))
-      )
-    ).sort((a, b) => a.localeCompare(b));
-  }, [matches]);
-
   const visibleMatches = useMemo(() => {
-  const query = searchQuery.trim().toLowerCase();
+    return matches.filter((match) => {
+      if (isCorporateLeague(match) && !isPublicMatch(match)) {
+        return false;
+      }
 
-  return matches.filter((match) => {
-    if (isCorporateLeague(match) && !isPublicMatch(match)) {
-      return false;
-    }
+      return matchesEventType(match, activeEventType);
+    });
+  }, [matches, activeEventType]);
 
-    const matchesSearch =
-      !query ||
-      [
-        match.title,
-        match.sport,
-        match.matchType,
-        match.locationText ?? "",
-        match.groupName ?? "",
-      ].some((value) => value.toLowerCase().includes(query));
-
-    const matchesDate =
-      !dateFilter || match.matchDate?.slice(0, 10) === dateFilter;
-
-    return matchesSearch && matchesDate;
-  });
-}, [matches, searchQuery, dateFilter]);
-
-
-  const hasActiveFilters = Boolean(
-  searchQuery.trim() || dateFilter
-);
-
-const clearFilters = useCallback(() => {
-  setSearchQuery("");
-  setDateFilter("");
-}, []);
-
-  // Automatically request the next page when the list's sentinel is visible.
   useEffect(() => {
     const sentinel = loadMoreRef.current;
 
@@ -351,12 +307,9 @@ const clearFilters = useCallback(() => {
 
     const observer = new IntersectionObserver(
       (entries) => {
-        const entry = entries[0];
-
         if (
-          entry?.isIntersecting &&
-          !loadingMoreRef.current &&
-          !loadingMore
+          entries[0]?.isIntersecting &&
+          !loadingMoreRef.current
         ) {
           void loadMatches(page + 1, true);
         }
@@ -371,17 +324,20 @@ const clearFilters = useCallback(() => {
     observer.observe(sentinel);
 
     return () => observer.disconnect();
-  }, [hasMore, loading, loadingMore, error, page, loadMatches]);
+  }, [hasMore, loading, error, page, loadMatches]);
 
-  const handleRefreshTouchStart = (event: TouchEvent<HTMLElement>) => {
-    if (window.scrollY <= 0 && event.touches.length > 0) {
-      touchStartY.current = event.touches[0].clientY;
-    } else {
-      touchStartY.current = null;
-    }
+  const handleRefreshTouchStart = (
+    event: TouchEvent<HTMLElement>
+  ) => {
+    touchStartY.current =
+      window.scrollY <= 0 && event.touches.length > 0
+        ? event.touches[0].clientY
+        : null;
   };
 
-  const handleRefreshTouchEnd = async (event: TouchEvent<HTMLElement>) => {
+  const handleRefreshTouchEnd = async (
+    event: TouchEvent<HTMLElement>
+  ) => {
     const startY = touchStartY.current;
     touchStartY.current = null;
 
@@ -416,17 +372,22 @@ const clearFilters = useCallback(() => {
       const token = await getAuthToken();
 
       if (!token) {
-        window.location.href = "/login";
+        router.push("/login");
         return;
       }
 
-      await api(`/api/v1/matches/${matchId}/join`, {
-        method: "POST",
-        token,
-      });
+      await api(
+        `/api/v1/matches/${encodeURIComponent(matchId)}/join`,
+        {
+          method: "POST",
+          token,
+        }
+      );
 
       setRequestedIds((current) =>
-        current.includes(matchId) ? current : [...current, matchId]
+        current.includes(matchId)
+          ? current
+          : [...current, matchId]
       );
 
       setJoinMessage("Your request was submitted successfully.");
@@ -441,9 +402,12 @@ const clearFilters = useCallback(() => {
     }
   }
 
+  const showCategoryPlaceholder =
+    activeEventType !== "All" &&
+    activeEventType !== "Community Tournament";
+
   return (
     <main style={{ overflow: "hidden" }}>
-      {/* HERO */}
       <section className="page-hero">
         <div className="container">
           <div className="eyebrow">PACEE Events</div>
@@ -451,221 +415,61 @@ const clearFilters = useCallback(() => {
           <h1>Something worth showing up for.</h1>
 
           <p className="subhead">
-            Tournaments, mixers and community events — presented with
-            the information you actually need before you commit.
+            Tournaments, social sessions, open days and community events —
+            with the information you need before you commit.
           </p>
 
-          <FilterBar
-            labels={["All", "Featured", "Socials", "Tournaments", "Beginner"]}
-          />
-        </div>
-      </section>
-
-      {/* FEATURED EVENT */}
-      <section className="section" style={{ paddingTop: 20 }}>
-        <div className="container">
-          <div className="event-grid">
-            <Link
-              className="event-large with-image"
-              href="/padel-mixer"
-              aria-label="Open Padel Mixer event details"
-              style={{
-                borderRadius: 16,
-                overflow: "hidden",
-                textDecoration: "none",
-              }}
-            >
-              <div
-                className="fill"
-                style={{
-                  color: WHITE,
-                  backgroundColor: BRAND_ORANGE,
-                  borderRadius: 999,
-                  fontWeight: 800,
-                  letterSpacing: "0.06em",
-                }}
-              >
-                16 PLAYERS
-              </div>
-
-              <img
-                className="event-cover"
-                src="/assets/padel-mixer-current.png"
-                alt="PACEE Padel Mixer"
-              />
-
-              <div className="event-content">
-                <div className="event-meta">
-                  <span>SUN 21 SEP 2026</span>
-                  <span>DEUCE&SMASH · BANER</span>
-                  <span>PADEL</span>
-                </div>
-
-                <h3>Padel Mixer</h3>
-
-                <div className="event-meta">
-                  <span>5:00 PM – 8:00 PM</span>
-                  <span>REFRESHMENTS PROVIDED</span>
-                  <span>PLAY · MEET · CONNECT</span>
-                </div>
-              </div>
-            </Link>
-
-            <div className="event-small">
-              <article
-                className="event-mini orange"
-                style={{ borderRadius: 14, overflow: "hidden" }}
-              >
-                <span
-                  className="demo-badge"
-                  style={{
-                    color: WHITE,
-                    backgroundColor: DARK,
-                    border: `1px solid ${BORDER}`,
-                    fontWeight: 800,
-                  }}
-                >
-                  DEMO
-                </span>
-
-                <span className="visual-tag" style={badgeStyle}>
-                  SOCIAL
-                </span>
-
-                <div
-                  style={{
-                    position: "absolute",
-                    bottom: 22,
-                    left: 22,
-                    right: 22,
-                    zIndex: 2,
-                  }}
-                >
-                  <h3 style={{ color: WHITE }}>Sunday Badminton Mixer</h3>
-
-                  <div className="event-meta">
-                    <span>Demo event</span>
-                    <span>Beginner friendly</span>
-                  </div>
-                </div>
-              </article>
-
-              <article
-                className="event-mini"
-                style={{
-                  borderRadius: 14,
-                  overflow: "hidden",
-                  backgroundColor: DARK_GREEN,
-                }}
-              >
-                <span
-                  className="demo-badge"
-                  style={{
-                    color: WHITE,
-                    backgroundColor: DARK,
-                    border: `1px solid ${BORDER}`,
-                    fontWeight: 800,
-                  }}
-                >
-                  DEMO
-                </span>
-
-                <span className="visual-tag" style={badgeStyle}>
-                  OPEN DAY
-                </span>
-
-                <div
-                  style={{
-                    position: "absolute",
-                    bottom: 22,
-                    left: 22,
-                    right: 22,
-                    zIndex: 2,
-                  }}
-                >
-                  <h3 style={{ color: WHITE }}>Pickleball Discovery Day</h3>
-
-                  <div className="event-meta">
-                    <span>Demo event</span>
-                    <span>Wakad</span>
-                  </div>
-                </div>
-              </article>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* FEATURED EVENT DETAILS */}
-      <section className="section">
-        <div className="container">
           <div
-            className="live-head"
+            role="group"
+            aria-label="Filter events by type"
             style={{
-              gap: 24,
-              alignItems: "center",
+              display: "flex",
+              flexWrap: "wrap",
+              gap: 10,
+              marginTop: 24,
             }}
           >
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div className="eyebrow">Featured event</div>
+            {EVENT_TYPES.map((eventType) => {
+              const selected = activeEventType === eventType;
 
-              <h2 className="section-title">
-                Padel Mixer · Play. Meet. Connect.
-              </h2>
-
-              <p className="subhead">
-                Open the featured event for its overview, schedule, rules,
-                scoring, venue map, organiser and registration information.
-              </p>
-            </div>
-
-            <Link
-              className="btn btn-primary"
-              href="/padel-mixer"
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: 8,
-                flexShrink: 0,
-                color: WHITE,
-                backgroundColor: BRAND_ORANGE,
-                border: `1px solid ${BRAND_ORANGE}`,
-                borderRadius: 999,
-                fontWeight: 700,
-                textDecoration: "none",
-              }}
-            >
-              View full event →
-            </Link>
+              return (
+                <button
+                  key={eventType}
+                  type="button"
+                  onClick={() => setActiveEventType(eventType)}
+                  aria-pressed={selected}
+                  style={{
+                    ...buttonStyle,
+                    color: WHITE,
+                    backgroundColor: selected ? BRAND_ORANGE : DARK,
+                    border: `1px solid ${
+                      selected
+                        ? BRAND_ORANGE
+                        : "rgba(255,255,255,0.18)"
+                    }`,
+                  }}
+                >
+                  {eventType}
+                </button>
+              );
+            })}
           </div>
         </div>
       </section>
 
-      {/* LIVE MATCHES / EVENT LIST */}
       <section
         className="section"
         onTouchStart={handleRefreshTouchStart}
         onTouchEnd={(event) => void handleRefreshTouchEnd(event)}
       >
         <div className="container">
-          <div className="eyebrow">Live from PACEE</div>
-
-          <h2 className="section-title">Find your next game.</h2>
-
-          <p className="subhead">
-            Discover upcoming matches and send a request to join.
-          </p>
-
-          {/* PULL-TO-REFRESH FEEDBACK */}
           {isRefreshing && (
             <div
               role="status"
               aria-live="polite"
               style={{
                 ...messageStyle,
-                marginTop: 16,
-                marginBottom: 0,
+                marginTop: 0,
                 color: MUTED,
                 textAlign: "center",
               }}
@@ -674,145 +478,6 @@ const clearFilters = useCallback(() => {
             </div>
           )}
 
-          {/* SEARCH AND EVENT FILTERS */}
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 190px), 1fr))",
-              gap: 12,
-              marginTop: 24,
-            }}
-          >
-            <div>
-              <label
-                htmlFor="event-search"
-                style={{
-                  display: "block",
-                  marginBottom: 7,
-                  color: MUTED,
-                  fontSize: 12,
-                  fontWeight: 600,
-                }}
-              >
-                Search events
-              </label>
-
-              <input
-                id="event-search"
-                type="search"
-                value={searchQuery}
-                onChange={(event) => setSearchQuery(event.target.value)}
-                placeholder="Search title, sport, venue…"
-                style={inputStyle}
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="event-date-filter"
-                style={{
-                  display: "block",
-                  marginBottom: 7,
-                  color: MUTED,
-                  fontSize: 12,
-                  fontWeight: 600,
-                }}
-              >
-                Date
-              </label>
-
-              <input
-                id="event-date-filter"
-                type="date"
-                value={dateFilter}
-                onChange={(event) => setDateFilter(event.target.value)}
-                style={inputStyle}
-              />
-            </div>
-
-
-          </div>
-
-          {/* SPORT FILTERS */}
-          <div
-            role="group"
-            aria-label="Filter matches by sport"
-            style={{
-              display: "flex",
-              flexWrap: "wrap",
-              gap: 10,
-              margin: "20px 0 28px",
-            }}
-          >
-            {SPORTS.map((sport) => {
-              const value = sport === "All sports" ? "" : sport;
-              const selected = activeSport === value;
-
-              return (
-                <button
-                  key={sport}
-                  type="button"
-                  onClick={() => setActiveSport(value)}
-                  aria-pressed={selected}
-                  className={selected ? "btn btn-primary" : "btn btn-dark"}
-                  style={{
-                    ...filterBaseStyle,
-                    color: WHITE,
-                    backgroundColor: selected ? BRAND_ORANGE : DARK,
-                    border: `1px solid ${
-                      selected ? BRAND_ORANGE : "rgba(255,255,255,0.18)"
-                    }`,
-                    boxShadow: selected
-                      ? "0 4px 14px rgba(250,68,2,0.18)"
-                      : "none",
-                  }}
-                >
-                  {sport}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* ACTIVE FILTER SUMMARY */}
-          {!loading && !error && (
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                flexWrap: "wrap",
-                gap: 12,
-                marginBottom: 18,
-                color: MUTED,
-                fontSize: 13,
-              }}
-            >
-              <span>
-                Showing {visibleMatches.length} of {matches.length} loaded{" "}
-                {matches.length === 1 ? "match" : "matches"}
-              </span>
-
-              {hasActiveFilters && (
-                <button
-                  type="button"
-                  onClick={clearFilters}
-                  style={{
-                    border: 0,
-                    padding: "6px 0",
-                    background: "transparent",
-                    color: BRAND_ORANGE,
-                    fontWeight: 700,
-                    fontSize: 13,
-                    cursor: "pointer",
-                  }}
-                >
-                  Clear filters
-                </button>
-              )}
-            </div>
-          )}
-
-          {/* JOIN FEEDBACK */}
           {joinMessage && (
             <div
               role="status"
@@ -846,8 +511,28 @@ const clearFilters = useCallback(() => {
             </div>
           )}
 
-          {/* INITIAL LOADING */}
-          {loading ? (
+          {showCategoryPlaceholder ? (
+            <div
+              className="listing-card"
+              style={{
+                padding: "36px 24px",
+                textAlign: "center",
+                borderRadius: 14,
+                border: `1px solid ${BORDER}`,
+                backgroundColor: "#1D1D1A",
+              }}
+            >
+              <p
+                style={{
+                  color: MUTED,
+                  lineHeight: 1.7,
+                  margin: 0,
+                }}
+              >
+                This category will be implemented later.
+              </p>
+            </div>
+          ) : loading ? (
             <div
               role="status"
               aria-live="polite"
@@ -858,28 +543,10 @@ const clearFilters = useCallback(() => {
                 color: MUTED,
               }}
             >
-              <span
-                style={{
-                  display: "block",
-                  color: BRAND_ORANGE,
-                  fontSize: 25,
-                  marginBottom: 10,
-                }}
-                aria-hidden="true"
-              >
-                ◌
-              </span>
-              Loading upcoming matches…
+              Loading matches…
             </div>
           ) : error ? (
-            /* ERROR STATE */
-            <div
-              role="alert"
-              style={{
-                ...messageStyle,
-                padding: 24,
-              }}
-            >
+            <div role="alert" style={{ ...messageStyle, padding: 24 }}>
               <h3 style={{ color: WHITE, marginTop: 0 }}>
                 Unable to load matches
               </h3>
@@ -890,10 +557,9 @@ const clearFilters = useCallback(() => {
 
               <button
                 type="button"
-                className="btn btn-primary"
                 onClick={() => void loadMatches(1)}
                 style={{
-                  ...filterBaseStyle,
+                  ...buttonStyle,
                   color: WHITE,
                   backgroundColor: BRAND_ORANGE,
                   border: `1px solid ${BRAND_ORANGE}`,
@@ -902,36 +568,7 @@ const clearFilters = useCallback(() => {
                 Try again
               </button>
             </div>
-          ) : matches.length === 0 ? (
-            /* NO MATCHES FROM THE API */
-            <div
-              className="listing-card"
-              style={{
-                padding: "36px 24px",
-                textAlign: "center",
-                borderRadius: 14,
-                border: `1px solid ${BORDER}`,
-                backgroundColor: "#1D1D1A",
-              }}
-            >
-              <h3 style={{ color: WHITE, marginTop: 0 }}>
-                No matches available
-              </h3>
-
-              <p
-                style={{
-                  color: MUTED,
-                  maxWidth: 420,
-                  margin: "0 auto",
-                  lineHeight: 1.7,
-                }}
-              >
-                There are no matches available right now. Please check again
-                later.
-              </p>
-            </div>
           ) : visibleMatches.length === 0 ? (
-            /* FILTERED EMPTY STATE */
             <div
               className="listing-card"
               style={{
@@ -942,38 +579,18 @@ const clearFilters = useCallback(() => {
                 backgroundColor: "#1D1D1A",
               }}
             >
-              <h3 style={{ color: WHITE, marginTop: 0 }}>
-                No matching events
-              </h3>
-
               <p
                 style={{
                   color: MUTED,
-                  maxWidth: 440,
-                  margin: "0 auto 18px",
                   lineHeight: 1.7,
+                  margin: 0,
                 }}
               >
-                Try changing your search or filters to find available matches.
+                No matches available in this category yet.
               </p>
-
-              <button
-                type="button"
-                onClick={clearFilters}
-                className="btn btn-primary"
-                style={{
-                  ...filterBaseStyle,
-                  color: WHITE,
-                  backgroundColor: BRAND_ORANGE,
-                  border: `1px solid ${BRAND_ORANGE}`,
-                }}
-              >
-                Clear filters
-              </button>
             </div>
           ) : (
             <>
-              {/* MATCH / EVENT CARDS */}
               <div className="listing-grid">
                 {visibleMatches.map((match) => {
                   const spotsLeft = getAvailableSpots(match);
@@ -998,7 +615,6 @@ const clearFilters = useCallback(() => {
                         backgroundColor: "#1D1D1A",
                       }}
                     >
-                      {/* CARD BANNER */}
                       <div
                         className="visual"
                         style={{
@@ -1055,7 +671,6 @@ const clearFilters = useCallback(() => {
                         </h3>
                       </div>
 
-                      {/* CARD DETAILS */}
                       <div
                         className="body"
                         style={{
@@ -1067,27 +682,12 @@ const clearFilters = useCallback(() => {
                           color: WHITE,
                         }}
                       >
-                        <div
-                          style={{
-                            display: "flex",
-                            alignItems: "center",
-                            gap: 8,
-                            color: WHITE,
-                            fontSize: 13,
-                            fontWeight: 600,
-                          }}
-                        >
-                          <span
-                            aria-hidden="true"
-                            style={{ color: BRAND_ORANGE }}
-                          >
-                            ▦
-                          </span>
+                        <div style={{ fontSize: 13, fontWeight: 600 }}>
+                          <span style={{ color: BRAND_ORANGE }}>▦ </span>
                           {formatMatchDate(match.matchDate)}
                         </div>
 
                         <div
-                          className="info"
                           style={{
                             color: MUTED,
                             fontSize: 13,
@@ -1100,7 +700,6 @@ const clearFilters = useCallback(() => {
                         </div>
 
                         <div
-                          className="info"
                           style={{
                             color: MUTED,
                             fontSize: 13,
@@ -1113,7 +712,6 @@ const clearFilters = useCallback(() => {
                         </div>
 
                         <div
-                          className="info"
                           style={{
                             color: MUTED,
                             fontSize: 13,
@@ -1125,7 +723,6 @@ const clearFilters = useCallback(() => {
                         </div>
 
                         <div
-                          className="info"
                           style={{
                             color: MUTED,
                             fontSize: 13,
@@ -1140,7 +737,6 @@ const clearFilters = useCallback(() => {
                         </div>
 
                         <div
-                          className="info"
                           style={{
                             color: MUTED,
                             fontSize: 13,
@@ -1153,7 +749,6 @@ const clearFilters = useCallback(() => {
 
                         {match.groupName && (
                           <div
-                            className="info"
                             style={{
                               color: MUTED,
                               fontSize: 13,
@@ -1166,7 +761,6 @@ const clearFilters = useCallback(() => {
                           </div>
                         )}
 
-                        {/* CARD ACTIONS */}
                         <div
                           className="bottom"
                           style={{
@@ -1199,7 +793,7 @@ const clearFilters = useCallback(() => {
                               whiteSpace: "nowrap",
                             }}
                           >
-                            View match →
+                            View details →
                           </Link>
 
                           <button
@@ -1232,7 +826,6 @@ const clearFilters = useCallback(() => {
                                 joining || requested || unavailable
                                   ? "not-allowed"
                                   : "pointer",
-                              opacity: 1,
                               whiteSpace: "normal",
                             }}
                           >
@@ -1253,7 +846,6 @@ const clearFilters = useCallback(() => {
                 })}
               </div>
 
-              {/* INFINITE-SCROLL SENTINEL */}
               {hasMore && (
                 <div
                   ref={loadMoreRef}
@@ -1262,7 +854,6 @@ const clearFilters = useCallback(() => {
                 />
               )}
 
-              {/* PAGINATION FALLBACK */}
               {hasMore && (
                 <div
                   style={{
@@ -1283,15 +874,22 @@ const clearFilters = useCallback(() => {
                         borderColor: "rgba(255,100,100,0.45)",
                       }}
                     >
-                      <p style={{ margin: "0 0 12px", color: "#FF9999" }}>
+                      <p
+                        style={{
+                          margin: "0 0 12px",
+                          color: "#FF9999",
+                        }}
+                      >
                         Could not load more matches: {loadMoreError}
                       </p>
 
                       <button
                         type="button"
-                        onClick={() => void loadMatches(page + 1, true)}
+                        onClick={() =>
+                          void loadMatches(page + 1, true)
+                        }
                         style={{
-                          ...filterBaseStyle,
+                          ...buttonStyle,
                           color: WHITE,
                           backgroundColor: BRAND_ORANGE,
                           border: `1px solid ${BRAND_ORANGE}`,
@@ -1304,11 +902,10 @@ const clearFilters = useCallback(() => {
 
                   <button
                     type="button"
-                    className="btn btn-dark"
                     disabled={loadingMore}
                     onClick={() => void loadMatches(page + 1, true)}
                     style={{
-                      ...filterBaseStyle,
+                      ...buttonStyle,
                       minWidth: 190,
                       color: WHITE,
                       backgroundColor: loadingMore ? "#343430" : DARK,
@@ -1335,143 +932,6 @@ const clearFilters = useCallback(() => {
               )}
             </>
           )}
-        </div>
-      </section>
-
-      {/* DEMO EXPERIENCES */}
-      <section className="section">
-        <div className="container">
-          <div className="eyebrow">More events</div>
-
-          <h2 className="section-title">Preview experiences.</h2>
-
-          <div className="listing-grid">
-            <Reveal as="article" className="listing-card">
-              <span
-                className="demo-badge"
-                style={{
-                  color: WHITE,
-                  backgroundColor: DARK,
-                  border: `1px solid ${BORDER}`,
-                  fontWeight: 800,
-                }}
-              >
-                DEMO
-              </span>
-
-              <div
-                className="visual"
-                style={{
-                  position: "relative",
-                  background: DARK_GREEN,
-                  overflow: "hidden",
-                }}
-              >
-                <span className="visual-tag" style={badgeStyle}>
-                  COMMUNITY
-                </span>
-
-                <div className="field-lines" />
-              </div>
-
-              <div className="body">
-                <h3>Evening Social</h3>
-                <div className="info">Demo event · Baner · Multi-sport</div>
-
-                <div className="bottom">
-                  <span style={{ color: MUTED, fontSize: 13 }}>
-                    Preview only
-                  </span>
-                </div>
-              </div>
-            </Reveal>
-
-            <Reveal as="article" className="listing-card">
-              <span
-                className="demo-badge"
-                style={{
-                  color: WHITE,
-                  backgroundColor: DARK,
-                  border: `1px solid ${BORDER}`,
-                  fontWeight: 800,
-                }}
-              >
-                DEMO
-              </span>
-
-              <div
-                className="visual"
-                style={{
-                  position: "relative",
-                  background: DARK,
-                  overflow: "hidden",
-                }}
-              >
-                <span className="visual-tag" style={badgeStyle}>
-                  TOURNAMENT
-                </span>
-
-                <div className="field-lines" />
-              </div>
-
-              <div className="body">
-                <h3>Pune Community Cup</h3>
-                <div className="info">Demo event · Multi-sport</div>
-
-                <div className="bottom">
-                  <span style={{ color: MUTED, fontSize: 13 }}>
-                    Preview only
-                  </span>
-                </div>
-              </div>
-            </Reveal>
-
-            <Reveal as="article" className="listing-card">
-              <span
-                className="demo-badge"
-                style={{
-                  color: WHITE,
-                  backgroundColor: DARK,
-                  border: `1px solid ${BORDER}`,
-                  fontWeight: 800,
-                }}
-              >
-                DEMO
-              </span>
-
-              <div
-                className="visual"
-                style={{
-                  position: "relative",
-                  background: BRAND_ORANGE,
-                  overflow: "hidden",
-                }}
-              >
-                <span
-                  className="visual-tag"
-                  style={{
-                    ...badgeStyle,
-                    backgroundColor: DARK,
-                  }}
-                >
-                  BEGINNER
-                </span>
-
-                <div className="field-lines" />
-              </div>
-
-              <div className="body">
-                <h3>First Game Friday</h3>
-                <div className="info">Demo event · Hinjewadi</div>
-
-                <div className="bottom">
-                  <span style={{ color: MUTED, fontSize: 13 }}>
-                    Preview only
-                  </span>
-                </div>
-              </div>
-            </Reveal>
-          </div>
         </div>
       </section>
     </main>
