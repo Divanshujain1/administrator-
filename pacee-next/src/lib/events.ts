@@ -23,7 +23,7 @@ export const EVENT_TYPE_LABELS: Record<EventTypeId, string> = {
   "coaching-session": "Coaching Session",
 };
 
-export type EventStatus = "open" | "full" | "closed";
+export type EventStatus = "open" | "full" | "closed" | "cancelled";
 
 export type PaceeEvent = {
   id: string;
@@ -460,7 +460,7 @@ export function eventTypeLabel(type: EventTypeId): string {
   return EVENT_TYPE_LABELS[type];
 }
 
-export function spotsLeft(event: PaceeEvent): number {
+export function spotsLeft(event: Pick<PaceeEvent, "capacity" | "registeredCount">): number {
   return Math.max(0, event.capacity - event.registeredCount);
 }
 
@@ -494,6 +494,7 @@ export function formatEventTime(time: string): string {
 export function formatStatus(status: EventStatus): string {
   if (status === "open") return "Open";
   if (status === "full") return "Full";
+  if (status === "cancelled") return "Cancelled";
   return "Closed";
 }
 
