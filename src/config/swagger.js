@@ -33,6 +33,7 @@ const options = {
     "./src/routes/matches.routes.js",
     "./src/routes/competitiveRating.routes.js",
     "./src/routes/playCalls.routes.js",
+    "./src/routes/events.routes.js",
     "./src/routes/blocks.routes.js",
     "./src/routes/reports.routes.js",
     "./src/routes/notifications.routes.js",

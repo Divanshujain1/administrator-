@@ -33,6 +33,30 @@ export const requireAuth = async (req, res, next) => {
 };
 
 /**
+ * Soft auth: attach user when a valid Bearer token is present; otherwise continue
+ * anonymously. Invalid/expired tokens are ignored (treated as anonymous) so public
+ * reads are not blocked by a stale client token.
+ */
+export const optionalAuth = async (req, res, next) => {
+  const authHeader = req.headers.authorization || "";
+  if (!authHeader.startsWith("Bearer ")) {
+    return next();
+  }
+
+  try {
+    const decoded = await verifyFirebaseIdToken(authHeader.slice(7));
+    const userId = await getUserIdByFirebaseUid(decoded.uid);
+    req.firebaseUid = decoded.uid;
+    req.firebaseEmail = decoded.email || null;
+    req.userId = userId;
+  } catch {
+    // anonymous
+  }
+
+  return next();
+};
+
+/**
  * Requires the authenticated user to have role 'admin'. Runs AFTER requireAuth
  * (needs req.userId). 403s otherwise.
  */

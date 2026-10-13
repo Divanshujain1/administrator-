@@ -22,6 +22,7 @@ import competitiveRatingRoutes from "./routes/competitiveRating.routes.js";
 import playCallsRoutes from "./routes/playCalls.routes.js";
 import blocksRoutes from "./routes/blocks.routes.js";
 import reportsRoutes from "./routes/reports.routes.js";
+import eventsRoutes from "./routes/events.routes.js";
 import { sql } from "./config/db.js";
 
 const app = express();
@@ -108,6 +109,7 @@ app.use("/api/v1/sports", sportsRoutes);
 // convention as paymentsRoutes above.
 app.use("/api/v1", competitiveRatingRoutes);
 app.use("/api/v1/play-calls", playCallsRoutes);
+app.use("/api/v1/events", eventsRoutes);
 app.use("/api/v1/users", blocksRoutes);
 app.use("/api/v1/reports", reportsRoutes);
 
