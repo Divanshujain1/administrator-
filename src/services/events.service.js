@@ -368,6 +368,17 @@ export const getEventById = async (eventId, viewer, { lat, lng } = {}) => {
   const callerLat = hasCoords ? latN : null;
   const callerLng = hasCoords ? lngN : null;
   const dist = distanceExpr(callerLat, callerLng);
+  const userId = viewer?.userId || null;
+  const myRoleExpr = userId
+    ? sql`(
+        SELECT er.role
+        FROM event_registrations er
+        WHERE er.event_id = e.id
+          AND er.user_id = ${userId}::uuid
+          AND er.cancelled_at IS NULL
+        LIMIT 1
+      )`
+    : sql`NULL::text`;
 
   const [row] = await sql`
     SELECT
@@ -382,6 +393,7 @@ export const getEventById = async (eventId, viewer, { lat, lng } = {}) => {
           AND er.cancelled_at IS NULL
           AND er.role = 'player'
       ) AS registered_count,
+      ${myRoleExpr} AS my_role,
       ${dist} AS distance_km
     FROM events e
     JOIN sports s ON s.id = e.sport_id
@@ -392,4 +404,599 @@ export const getEventById = async (eventId, viewer, { lat, lng } = {}) => {
   if (!row) return null;
   if (!canViewEvent(row, viewer)) return null;
   return presentEvent(row);
+};
+
+async function resolveSportId(sportName) {
+  const name = typeof sportName === "string" ? sportName.trim() : "";
+  if (!name) return null;
+  const [row] = await sql`
+    SELECT id FROM sports WHERE lower(name) = lower(${name}) LIMIT 1
+  `;
+  return row?.id ?? null;
+}
+
+function normalizeCompanyDomain(raw) {
+  if (raw == null || raw === "") return null;
+  let domain = String(raw).trim().toLowerCase();
+  domain = domain.replace(/^@+/, "");
+  if (domain.startsWith("www.")) domain = domain.slice(4);
+  return domain || null;
+}
+
+function validateEventInput(body, { partial = false } = {}) {
+  const errors = [];
+  const out = {};
+
+  if (!partial || body.title !== undefined) {
+    const title = typeof body.title === "string" ? body.title.trim() : "";
+    if (!title || title.length > 200) errors.push("title is required (max 200 chars)");
+    else out.title = title;
+  }
+
+  if (!partial || body.type !== undefined) {
+    if (!EVENT_TYPES.has(body.type)) errors.push("type is invalid");
+    else out.type = body.type;
+  }
+
+  if (!partial || body.sport !== undefined) {
+    const sport = typeof body.sport === "string" ? body.sport.trim() : "";
+    if (!sport) errors.push("sport is required");
+    else out.sport = sport;
+  }
+
+  if (!partial || body.city !== undefined) {
+    const city = typeof body.city === "string" ? body.city.trim() : "";
+    if (!city || city.length > 100) errors.push("city is required");
+    else out.city = city;
+  }
+
+  if (!partial || body.venue !== undefined) {
+    const venue = typeof body.venue === "string" ? body.venue.trim() : "";
+    if (!venue || venue.length > 200) errors.push("venue is required");
+    else out.venue = venue;
+  }
+
+  if (!partial || body.date !== undefined) {
+    const date = typeof body.date === "string" ? body.date.trim() : "";
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) errors.push("date must be YYYY-MM-DD");
+    else out.date = date;
+  }
+
+  const timeRe = /^\d{2}:\d{2}$/;
+  if (!partial || body.startTime !== undefined) {
+    const t = typeof body.startTime === "string" ? body.startTime.trim() : "";
+    if (!timeRe.test(t)) errors.push("startTime must be HH:mm");
+    else out.startTime = t;
+  }
+  if (!partial || body.endTime !== undefined) {
+    const t = typeof body.endTime === "string" ? body.endTime.trim() : "";
+    if (!timeRe.test(t)) errors.push("endTime must be HH:mm");
+    else out.endTime = t;
+  }
+
+  if (!partial || body.capacity !== undefined) {
+    const capacity = Number(body.capacity);
+    if (!Number.isInteger(capacity) || capacity < 1 || capacity > 10000) {
+      errors.push("capacity must be an integer from 1 to 10000");
+    } else out.capacity = capacity;
+  }
+
+  if (!partial || body.fee !== undefined) {
+    const fee = Number(body.fee ?? 0);
+    if (!Number.isFinite(fee) || fee < 0) errors.push("fee must be a non-negative number");
+    else out.fee = fee;
+  }
+
+  if (!partial || body.description !== undefined) {
+    out.description =
+      typeof body.description === "string" ? body.description.trim() : "";
+  }
+
+  if (!partial || body.visibility !== undefined) {
+    const visibility = body.visibility || "public";
+    if (visibility !== "public" && visibility !== "company_only") {
+      errors.push("visibility must be public or company_only");
+    } else out.visibility = visibility;
+  }
+
+  if (!partial || body.companyDomain !== undefined || body.visibility !== undefined) {
+    // resolved later with visibility
+  }
+
+  if (body.organizer !== undefined || body.organizerName !== undefined) {
+    const name = body.organizerName ?? body.organizer;
+    out.organizerName =
+      typeof name === "string" && name.trim() ? name.trim().slice(0, 120) : null;
+  }
+
+  if (body.skillLevel !== undefined) {
+    out.skillLevel =
+      typeof body.skillLevel === "string" && body.skillLevel.trim()
+        ? body.skillLevel.trim().slice(0, 60)
+        : null;
+  }
+
+  if (body.highlights !== undefined) {
+    if (body.highlights == null) out.highlights = [];
+    else if (!Array.isArray(body.highlights)) errors.push("highlights must be an array");
+    else out.highlights = body.highlights.map(String).slice(0, 20);
+  }
+
+  if (body.rules !== undefined) {
+    out.rules =
+      typeof body.rules === "string" && body.rules.trim() ? body.rules.trim() : null;
+  }
+
+  if (body.lat !== undefined || body.lng !== undefined) {
+    const lat = body.lat == null || body.lat === "" ? null : Number(body.lat);
+    const lng = body.lng == null || body.lng === "" ? null : Number(body.lng);
+    if (lat != null && (!Number.isFinite(lat) || lat < -90 || lat > 90)) {
+      errors.push("lat is invalid");
+    } else if (lng != null && (!Number.isFinite(lng) || lng < -180 || lng > 180)) {
+      errors.push("lng is invalid");
+    } else {
+      out.lat = lat;
+      out.lng = lng;
+    }
+  }
+
+  if (errors.length) {
+    const err = new Error(errors[0]);
+    err.code = "VALIDATION";
+    err.details = errors;
+    throw err;
+  }
+  return out;
+}
+
+function resolveVisibilityFields(body, existing = null) {
+  const visibility = body.visibility ?? existing?.visibility ?? "public";
+  let companyDomain = normalizeCompanyDomain(
+    body.companyDomain !== undefined ? body.companyDomain : existing?.company_domain,
+  );
+
+  if (visibility === "public") {
+    companyDomain = null;
+  } else if (visibility === "company_only") {
+    if (!companyDomain) {
+      const err = new Error("companyDomain is required for company_only events");
+      err.code = "VALIDATION";
+      throw err;
+    }
+    if (isFreeMailDomain(companyDomain)) {
+      const err = new Error(
+        "companyDomain cannot be a free-mail provider (e.g. gmail.com)",
+      );
+      err.code = "VALIDATION";
+      throw err;
+    }
+  }
+
+  return { visibility, companyDomain };
+}
+
+/**
+ * Create an event. Organizer is the authenticated user.
+ */
+export const createEvent = async (userId, body) => {
+  const input = validateEventInput(body, { partial: false });
+  const { visibility, companyDomain } = resolveVisibilityFields({
+    visibility: input.visibility || body.visibility || "public",
+    companyDomain: body.companyDomain,
+  });
+
+  const sportId = await resolveSportId(input.sport);
+  if (!sportId) {
+    const err = new Error("Unknown sport");
+    err.code = "VALIDATION";
+    throw err;
+  }
+
+  if (input.startTime >= input.endTime) {
+    const err = new Error("endTime must be after startTime");
+    err.code = "VALIDATION";
+    throw err;
+  }
+
+  const [user] = await sql`
+    SELECT display_name FROM users WHERE id = ${userId}::uuid LIMIT 1
+  `;
+  const organizerName =
+    input.organizerName || user?.display_name || "PACEE Organiser";
+  const highlights = JSON.stringify(input.highlights || []);
+
+  const [row] = await sql`
+    INSERT INTO events (
+      organizer_id, title, type, sport_id, city, venue, event_date, start_time, end_time,
+      capacity, fee_inr, description, status, visibility, company_domain, organizer_name,
+      skill_level, highlights, rules, latitude, longitude
+    ) VALUES (
+      ${userId}::uuid,
+      ${input.title},
+      ${input.type},
+      ${sportId},
+      ${input.city},
+      ${input.venue},
+      ${input.date}::date,
+      ${input.startTime}::time,
+      ${input.endTime}::time,
+      ${input.capacity},
+      ${input.fee ?? 0},
+      ${input.description || ""},
+      'open',
+      ${visibility},
+      ${companyDomain},
+      ${organizerName},
+      ${input.skillLevel ?? null},
+      ${highlights}::jsonb,
+      ${input.rules ?? null},
+      ${input.lat ?? null},
+      ${input.lng ?? null}
+    )
+    RETURNING id
+  `;
+
+  const viewer = await getViewerContext(userId);
+  return getEventById(row.id, viewer);
+};
+
+/**
+ * Patch an event. Only the organizer can edit.
+ */
+export const patchEvent = async (userId, eventId, body) => {
+  const [existing] = await sql`
+    SELECT * FROM events WHERE id = ${eventId}::uuid LIMIT 1
+  `;
+  if (!existing) {
+    const err = new Error("EVENT_NOT_FOUND");
+    err.code = "EVENT_NOT_FOUND";
+    throw err;
+  }
+  if (existing.organizer_id !== userId) {
+    const err = new Error("FORBIDDEN");
+    err.code = "FORBIDDEN";
+    throw err;
+  }
+  if (existing.status === "cancelled") {
+    const err = new Error("EVENT_CANCELLED");
+    err.code = "EVENT_CANCELLED";
+    throw err;
+  }
+
+  const input = validateEventInput(body, { partial: true });
+  const { visibility, companyDomain } = resolveVisibilityFields(
+    {
+      visibility: input.visibility,
+      companyDomain:
+        body.companyDomain !== undefined ? body.companyDomain : undefined,
+    },
+    existing,
+  );
+
+  let sportId = existing.sport_id;
+  if (input.sport) {
+    sportId = await resolveSportId(input.sport);
+    if (!sportId) {
+      const err = new Error("Unknown sport");
+      err.code = "VALIDATION";
+      throw err;
+    }
+  }
+
+  const startTime = input.startTime || formatTime(existing.start_time);
+  const endTime = input.endTime || formatTime(existing.end_time);
+  if (startTime >= endTime) {
+    const err = new Error("endTime must be after startTime");
+    err.code = "VALIDATION";
+    throw err;
+  }
+
+  const highlights =
+    input.highlights !== undefined
+      ? JSON.stringify(input.highlights)
+      : JSON.stringify(parseHighlights(existing.highlights));
+
+  await sql`
+    UPDATE events SET
+      title = ${input.title ?? existing.title},
+      type = ${input.type ?? existing.type},
+      sport_id = ${sportId},
+      city = ${input.city ?? existing.city},
+      venue = ${input.venue ?? existing.venue},
+      event_date = ${input.date ?? formatDate(existing.event_date)}::date,
+      start_time = ${startTime}::time,
+      end_time = ${endTime}::time,
+      capacity = ${input.capacity ?? existing.capacity},
+      fee_inr = ${input.fee ?? existing.fee_inr},
+      description = ${input.description !== undefined ? input.description : existing.description},
+      visibility = ${visibility},
+      company_domain = ${companyDomain},
+      organizer_name = ${
+        input.organizerName !== undefined
+          ? input.organizerName
+          : existing.organizer_name
+      },
+      skill_level = ${
+        input.skillLevel !== undefined ? input.skillLevel : existing.skill_level
+      },
+      highlights = ${highlights}::jsonb,
+      rules = ${input.rules !== undefined ? input.rules : existing.rules},
+      latitude = ${input.lat !== undefined ? input.lat : existing.latitude},
+      longitude = ${input.lng !== undefined ? input.lng : existing.longitude},
+      updated_at = NOW()
+    WHERE id = ${eventId}::uuid
+  `;
+
+  // If capacity increased and we were full, reopen when under capacity.
+  await sql`
+    UPDATE events e
+    SET status = 'open', updated_at = NOW()
+    WHERE e.id = ${eventId}::uuid
+      AND e.status = 'full'
+      AND (
+        SELECT COUNT(*)::int FROM event_registrations er
+        WHERE er.event_id = e.id AND er.cancelled_at IS NULL AND er.role = 'player'
+      ) < e.capacity
+  `;
+
+  const viewer = await getViewerContext(userId);
+  return getEventById(eventId, viewer);
+};
+
+/**
+ * Organiser cancels an event (status → cancelled).
+ */
+export const cancelEvent = async (userId, eventId) => {
+  const [existing] = await sql`
+    SELECT organizer_id, status FROM events WHERE id = ${eventId}::uuid LIMIT 1
+  `;
+  if (!existing) {
+    const err = new Error("EVENT_NOT_FOUND");
+    err.code = "EVENT_NOT_FOUND";
+    throw err;
+  }
+  if (existing.organizer_id !== userId) {
+    const err = new Error("FORBIDDEN");
+    err.code = "FORBIDDEN";
+    throw err;
+  }
+  if (existing.status === "cancelled") {
+    const viewer = await getViewerContext(userId);
+    return getEventById(eventId, viewer);
+  }
+
+  await sql`
+    UPDATE events SET status = 'cancelled', updated_at = NOW()
+    WHERE id = ${eventId}::uuid
+  `;
+
+  const viewer = await getViewerContext(userId);
+  return getEventById(eventId, viewer);
+};
+
+/**
+ * Register as player or viewer.
+ * Capacity race: lock event row (FOR UPDATE) + guarded insert/upgrade in one statement.
+ * Viewer → player: upgrade in place when a player spot is free.
+ * Player → viewer: rejected (CANNOT_DOWNGRADE).
+ */
+export const registerForEvent = async (userId, eventId, role = "player") => {
+  if (role !== "player" && role !== "viewer") {
+    const err = new Error("role must be player or viewer");
+    err.code = "VALIDATION";
+    throw err;
+  }
+
+  const viewer = await getViewerContext(userId);
+  const [raw] = await sql`
+    SELECT e.*, s.name AS sport_name
+    FROM events e
+    JOIN sports s ON s.id = e.sport_id
+    WHERE e.id = ${eventId}::uuid
+    LIMIT 1
+  `;
+  if (!raw || !canViewEvent(raw, viewer)) {
+    const err = new Error("EVENT_NOT_FOUND");
+    err.code = "EVENT_NOT_FOUND";
+    throw err;
+  }
+
+  const status = effectiveStatus(raw.status, raw.event_date);
+  if (status === "cancelled") {
+    const err = new Error("EVENT_CANCELLED");
+    err.code = "EVENT_CANCELLED";
+    throw err;
+  }
+  if (status === "closed") {
+    const err = new Error("EVENT_CLOSED");
+    err.code = "EVENT_CLOSED";
+    throw err;
+  }
+
+  const [existing] = await sql`
+    SELECT id, role FROM event_registrations
+    WHERE event_id = ${eventId}::uuid
+      AND user_id = ${userId}::uuid
+      AND cancelled_at IS NULL
+    LIMIT 1
+  `;
+
+  if (existing) {
+    if (existing.role === role) {
+      const err = new Error("ALREADY_REGISTERED");
+      err.code = "ALREADY_REGISTERED";
+      throw err;
+    }
+    if (existing.role === "player" && role === "viewer") {
+      const err = new Error("CANNOT_DOWNGRADE");
+      err.code = "CANNOT_DOWNGRADE";
+      throw err;
+    }
+    // viewer → player upgrade
+    const upgraded = await sql`
+      WITH locked AS (
+        SELECT id, capacity, status, event_date
+        FROM events
+        WHERE id = ${eventId}::uuid
+        FOR UPDATE
+      ),
+      player_count AS (
+        SELECT COUNT(*)::int AS n
+        FROM event_registrations er
+        JOIN locked l ON l.id = er.event_id
+        WHERE er.cancelled_at IS NULL AND er.role = 'player'
+      ),
+      upgraded AS (
+        UPDATE event_registrations er
+        SET role = 'player', updated_at = NOW()
+        FROM locked l, player_count pc
+        WHERE er.id = ${existing.id}::uuid
+          AND er.cancelled_at IS NULL
+          AND er.role = 'viewer'
+          AND l.status <> 'cancelled'
+          AND l.event_date >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date
+          AND pc.n < l.capacity
+        RETURNING er.id, er.role
+      ),
+      status_flip AS (
+        -- Sibling CTEs cannot see each other's row changes via COUNT(*);
+        -- use player_count + 1 from the locked snapshot instead.
+        UPDATE events e
+        SET
+          status = CASE
+            WHEN pc.n + 1 >= e.capacity THEN 'full'
+            ELSE e.status
+          END,
+          updated_at = NOW()
+        FROM player_count pc
+        WHERE e.id = ${eventId}::uuid
+          AND EXISTS (SELECT 1 FROM upgraded)
+        RETURNING e.status
+      )
+      SELECT u.role, s.status AS event_status
+      FROM upgraded u
+      LEFT JOIN status_flip s ON TRUE
+    `;
+
+    if (!upgraded.length) {
+      const err = new Error("EVENT_FULL");
+      err.code = "EVENT_FULL";
+      throw err;
+    }
+
+    const event = await getEventById(eventId, viewer);
+    return { event, role: "player", upgraded: true };
+  }
+
+  // Fresh registration
+  const inserted = await sql`
+    WITH locked AS (
+      SELECT id, capacity, status, event_date
+      FROM events
+      WHERE id = ${eventId}::uuid
+      FOR UPDATE
+    ),
+    player_count AS (
+      SELECT COUNT(*)::int AS n
+      FROM event_registrations er
+      JOIN locked l ON l.id = er.event_id
+      WHERE er.cancelled_at IS NULL AND er.role = 'player'
+    ),
+    inserted AS (
+      INSERT INTO event_registrations (event_id, user_id, role)
+      SELECT l.id, ${userId}::uuid, ${role}
+      FROM locked l, player_count pc
+      WHERE l.status <> 'cancelled'
+        AND l.event_date >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date
+        AND (${role} = 'viewer' OR pc.n < l.capacity)
+        AND NOT EXISTS (
+          SELECT 1 FROM event_registrations er
+          WHERE er.event_id = l.id
+            AND er.user_id = ${userId}::uuid
+            AND er.cancelled_at IS NULL
+        )
+      RETURNING id, role
+    ),
+    status_flip AS (
+      UPDATE events e
+      SET
+        status = CASE
+          WHEN ${role} = 'player' AND pc.n + 1 >= e.capacity THEN 'full'
+          ELSE e.status
+        END,
+        updated_at = NOW()
+      FROM player_count pc
+      WHERE e.id = ${eventId}::uuid
+        AND EXISTS (SELECT 1 FROM inserted)
+        AND ${role} = 'player'
+      RETURNING e.status
+    )
+    SELECT i.role, s.status AS event_status
+    FROM inserted i
+    LEFT JOIN status_flip s ON TRUE
+  `;
+
+  if (!inserted.length) {
+    // Distinguish full vs closed vs race on unique
+    const again = effectiveStatus(raw.status, raw.event_date);
+    if (again === "full" || role === "player") {
+      const err = new Error("EVENT_FULL");
+      err.code = "EVENT_FULL";
+      throw err;
+    }
+    const err = new Error("EVENT_CLOSED");
+    err.code = "EVENT_CLOSED";
+    throw err;
+  }
+
+  const event = await getEventById(eventId, viewer);
+  return { event, role: inserted[0].role, upgraded: false };
+};
+
+/**
+ * Soft-cancel the caller's active registration. Reopens event if a player slot frees.
+ */
+export const cancelRegistration = async (userId, eventId) => {
+  const viewer = await getViewerContext(userId);
+  const [raw] = await sql`
+    SELECT e.* FROM events e WHERE e.id = ${eventId}::uuid LIMIT 1
+  `;
+  if (!raw || !canViewEvent(raw, viewer)) {
+    const err = new Error("EVENT_NOT_FOUND");
+    err.code = "EVENT_NOT_FOUND";
+    throw err;
+  }
+
+  const cancelled = await sql`
+    WITH locked AS (
+      SELECT id FROM events WHERE id = ${eventId}::uuid FOR UPDATE
+    ),
+    cancelled AS (
+      UPDATE event_registrations er
+      SET cancelled_at = NOW(), updated_at = NOW()
+      FROM locked l
+      WHERE er.event_id = l.id
+        AND er.user_id = ${userId}::uuid
+        AND er.cancelled_at IS NULL
+      RETURNING er.id, er.role
+    ),
+    reopen AS (
+      UPDATE events e
+      SET status = 'open', updated_at = NOW()
+      WHERE e.id = ${eventId}::uuid
+        AND e.status = 'full'
+        AND EXISTS (SELECT 1 FROM cancelled c WHERE c.role = 'player')
+      RETURNING e.id
+    )
+    SELECT c.role FROM cancelled c
+  `;
+
+  if (!cancelled.length) {
+    const err = new Error("NOT_REGISTERED");
+    err.code = "NOT_REGISTERED";
+    throw err;
+  }
+
+  const event = await getEventById(eventId, viewer);
+  return { event, cancelledRole: cancelled[0].role };
 };

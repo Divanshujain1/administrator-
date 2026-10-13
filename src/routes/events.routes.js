@@ -1,9 +1,14 @@
 import { Router } from "express";
 import { optionalAuth, requireAuth } from "../middleware/auth.middleware.js";
 import {
+  cancelEventHandler,
+  cancelRegistrationHandler,
+  createEventHandler,
   getEventHandler,
   listEventsHandler,
   listMyEventsHandler,
+  patchEventHandler,
+  registerHandler,
 } from "../controllers/events.controller.js";
 
 const router = Router();
@@ -26,13 +31,6 @@ const router = Router();
  *         name: type
  *         schema:
  *           type: string
- *           enum:
- *             - pacee-organised-match
- *             - community-tournament
- *             - turf-open-day
- *             - city-challenge
- *             - corporate-league
- *             - coaching-session
  *       - in: query
  *         name: city
  *         schema:
@@ -46,7 +44,6 @@ const router = Router();
  *         schema:
  *           type: string
  *           enum: [nearest, soonest]
- *         description: nearest requires lat/lng; otherwise soonest (chronological)
  *       - in: query
  *         name: lat
  *         schema:
@@ -68,9 +65,46 @@ const router = Router();
  *       - {}
  *     responses:
  *       200:
- *         description: Paginated event list (company-only filtered by verified email domain)
+ *         description: Paginated event list
+ *   post:
+ *     summary: Create an event
+ *     tags: [Events]
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [title, type, sport, city, venue, date, startTime, endTime, capacity]
+ *             properties:
+ *               title: { type: string }
+ *               type: { type: string }
+ *               sport: { type: string }
+ *               city: { type: string }
+ *               venue: { type: string }
+ *               date: { type: string, example: "2026-11-01" }
+ *               startTime: { type: string, example: "07:30" }
+ *               endTime: { type: string, example: "09:00" }
+ *               capacity: { type: integer }
+ *               fee: { type: number }
+ *               description: { type: string }
+ *               visibility: { type: string, enum: [public, company_only] }
+ *               companyDomain: { type: string, example: "acme.in" }
+ *               skillLevel: { type: string }
+ *               highlights: { type: array, items: { type: string } }
+ *               rules: { type: string }
+ *               lat: { type: number }
+ *               lng: { type: number }
+ *     responses:
+ *       201:
+ *         description: Created
+ *       400:
+ *         description: Validation error
  */
 router.get("/", optionalAuth, listEventsHandler);
+router.post("/", requireAuth, createEventHandler);
 
 /**
  * @swagger
@@ -82,11 +116,10 @@ router.get("/", optionalAuth, listEventsHandler);
  *       - bearerAuth: []
  *     responses:
  *       200:
- *         description: Events with active registrations (visibility enforced)
+ *         description: Events with active registrations
  *       401:
  *         description: Missing or invalid token
  */
-// Registered before /:eventId so "mine" is never treated as an event UUID.
 router.get("/mine", requireAuth, listMyEventsHandler);
 
 /**
@@ -102,14 +135,6 @@ router.get("/mine", requireAuth, listMyEventsHandler);
  *         schema:
  *           type: string
  *           format: uuid
- *       - in: query
- *         name: lat
- *         schema:
- *           type: number
- *       - in: query
- *         name: lng
- *         schema:
- *           type: number
  *     security:
  *       - bearerAuth: []
  *       - {}
@@ -117,8 +142,100 @@ router.get("/mine", requireAuth, listMyEventsHandler);
  *       200:
  *         description: Event detail
  *       404:
- *         description: Missing or not visible to the caller
+ *         description: Missing or not visible
+ *   patch:
+ *     summary: Update an event (organiser only)
+ *     tags: [Events]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: eventId
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *     responses:
+ *       200:
+ *         description: Updated event
+ *       403:
+ *         description: Not the organiser
  */
 router.get("/:eventId", optionalAuth, getEventHandler);
+router.patch("/:eventId", requireAuth, patchEventHandler);
+
+/**
+ * @swagger
+ * /api/v1/events/{eventId}/cancel:
+ *   post:
+ *     summary: Cancel an event (organiser only)
+ *     tags: [Events]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: eventId
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *     responses:
+ *       200:
+ *         description: Event cancelled
+ */
+router.post("/:eventId/cancel", requireAuth, cancelEventHandler);
+
+/**
+ * @swagger
+ * /api/v1/events/{eventId}/register:
+ *   post:
+ *     summary: Register for an event as player or viewer
+ *     tags: [Events]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: eventId
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *     requestBody:
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               role:
+ *                 type: string
+ *                 enum: [player, viewer]
+ *                 default: player
+ *     responses:
+ *       201:
+ *         description: Registered
+ *       404:
+ *         description: Not found or not visible
+ *       409:
+ *         description: Full, closed, or already registered
+ *   delete:
+ *     summary: Cancel the caller's registration
+ *     tags: [Events]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: eventId
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *     responses:
+ *       200:
+ *         description: Registration cancelled
+ *       409:
+ *         description: Not registered
+ */
+router.post("/:eventId/register", requireAuth, registerHandler);
+router.delete("/:eventId/register", requireAuth, cancelRegistrationHandler);
 
 export default router;
