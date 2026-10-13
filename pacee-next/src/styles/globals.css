@@ -1587,3 +1587,131 @@ html.pacee-welcome .event-mini:nth-of-type(2){animation-delay:1.5s}
 .page-hero + .section {
   padding-top: 16px;
 }
+
+/* other registration 
+event css */
+
+.events-registration-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  overflow-y: auto;
+  background: rgba(0, 0, 0, 0.65);
+}
+
+.events-registration-modal {
+  position: relative;
+  width: 100%;
+  max-width: 560px;
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+  padding: 24px;
+  border-radius: 16px;
+  background: var(--background, #ffffff);
+  color: var(--foreground, #171717);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25);
+}
+
+.events-registration-modal form {
+  display: grid;
+  gap: 14px;
+  margin-top: 20px;
+}
+
+.events-registration-field {
+  display: grid;
+  gap: 6px;
+}
+
+.events-registration-field label {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.events-registration-modal input:not([type="checkbox"]),
+.events-registration-modal textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.events-registration-modal input:focus,
+.events-registration-modal textarea:focus {
+  outline: 2px solid #6366f1;
+  outline-offset: 2px;
+}
+
+.events-registration-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.events-registration-header h2 {
+  margin: 6px 0 0;
+}
+
+.events-registration-event-title {
+  margin-top: 12px;
+  font-weight: 600;
+}
+
+.events-registration-consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.events-registration-consent input {
+  flex-shrink: 0;
+  margin-top: 4px;
+}
+
+.events-registration-rules,
+.events-registration-summary,
+.events-registration-payment {
+  padding: 14px;
+  border-radius: 8px;
+  background: rgba(127, 127, 127, 0.1);
+}
+
+.events-registration-rules p,
+.events-registration-summary p,
+.events-registration-payment p {
+  margin-bottom: 0;
+}
+
+.events-registration-help {
+  font-size: 0.875rem;
+  opacity: 0.8;
+}
+
+.events-registration-buttons {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+@media (max-width: 480px) {
+  .events-registration-overlay {
+    align-items: flex-start;
+    padding: 10px;
+  }
+
+  .events-registration-modal {
+    max-height: calc(100dvh - 20px);
+    padding: 18px;
+  }
+}
