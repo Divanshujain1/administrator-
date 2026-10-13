@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import { getAuthToken } from "@/lib/auth";
 import {
@@ -22,6 +23,7 @@ import { formatDistanceKm, requestBrowserCoords } from "@/lib/location";
 type ApiEvent = PaceeEvent & {
   distanceKm?: number | null;
   status: EventStatus;
+  myRole?: "player" | "viewer" | null;
 };
 
 export default function EventDetailClient({
@@ -29,61 +31,52 @@ export default function EventDetailClient({
 }: {
   eventId: string;
 }) {
+  const router = useRouter();
   const [event, setEvent] = useState<ApiEvent | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notFound, setNotFound] = useState(false);
   const [toast, setToast] = useState("");
+  const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    let cancelled = false;
+  const loadEvent = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    setNotFound(false);
 
-    void (async () => {
-      setLoading(true);
-      setError("");
-      setNotFound(false);
-
-      try {
-        const token = await getAuthToken();
-        const params = new URLSearchParams();
-        const geo = await requestBrowserCoords();
-        if (geo.status === "granted" && geo.coords) {
-          params.set("lat", String(geo.coords.lat));
-          params.set("lng", String(geo.coords.lng));
-        }
-
-        const qs = params.toString();
-        const data = await api<{ event: ApiEvent }>(
-          `/api/v1/events/${encodeURIComponent(eventId)}${qs ? `?${qs}` : ""}`,
-          token ? { token } : {},
-        );
-
-        if (cancelled) return;
-        setEvent(data.event);
-      } catch (err) {
-        if (cancelled) return;
-        if (err instanceof ApiError && err.status === 404) {
-          setNotFound(true);
-          setEvent(null);
-          return;
-        }
-        setError(
-          err instanceof Error
-            ? err.message
-            : "Failed to load this event.",
-        );
-        setEvent(null);
-      } finally {
-        if (!cancelled) setLoading(false);
+    try {
+      const token = await getAuthToken();
+      const params = new URLSearchParams();
+      const geo = await requestBrowserCoords();
+      if (geo.status === "granted" && geo.coords) {
+        params.set("lat", String(geo.coords.lat));
+        params.set("lng", String(geo.coords.lng));
       }
-    })();
 
-    return () => {
-      cancelled = true;
-    };
+      const qs = params.toString();
+      const data = await api<{ event: ApiEvent }>(
+        `/api/v1/events/${encodeURIComponent(eventId)}${qs ? `?${qs}` : ""}`,
+        token ? { token } : {},
+      );
+      setEvent(data.event);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 404) {
+        setNotFound(true);
+        setEvent(null);
+        return;
+      }
+      setError(
+        err instanceof Error ? err.message : "Failed to load this event.",
+      );
+      setEvent(null);
+    } finally {
+      setLoading(false);
+    }
   }, [eventId]);
 
-  const current = useMemo(() => event, [event]);
+  useEffect(() => {
+    void loadEvent();
+  }, [loadEvent]);
 
   function showToast(message: string) {
     setToast(message);
@@ -111,13 +104,13 @@ export default function EventDetailClient({
   }
 
   async function handleShare() {
-    if (!current) return;
+    if (!event) return;
     const url = window.location.href;
     if (typeof navigator.share === "function") {
       try {
         await navigator.share({
-          title: current.title,
-          text: current.description,
+          title: event.title,
+          text: event.description,
           url,
         });
         return;
@@ -133,20 +126,76 @@ export default function EventDetailClient({
   }
 
   function handleDownloadIcs() {
-    if (!current) return;
-    const content = buildIcsContent(current);
+    if (!event) return;
+    const content = buildIcsContent(event);
     const blob = new Blob([content], {
       type: "text/calendar;charset=utf-8",
     });
     const objectUrl = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
     anchor.href = objectUrl;
-    anchor.download = `${current.id}.ics`;
+    anchor.download = `${event.id}.ics`;
     document.body.appendChild(anchor);
     anchor.click();
     anchor.remove();
     window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
     showToast("Calendar file downloaded.");
+  }
+
+  async function handleRegister(role: "player" | "viewer") {
+    if (!event || busy) return;
+    setBusy(true);
+    try {
+      const token = await getAuthToken();
+      if (!token) {
+        router.push("/login");
+        return;
+      }
+      const data = await api<{ event: ApiEvent; role: string; upgraded?: boolean }>(
+        `/api/v1/events/${encodeURIComponent(eventId)}/register`,
+        { method: "POST", token, body: { role } },
+      );
+      setEvent(data.event);
+      showToast(
+        data.upgraded
+          ? "Upgraded to player."
+          : role === "viewer"
+            ? "You’re watching this event."
+            : "You’re registered as a player.",
+      );
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : "Could not register for this event.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleCancelRegistration() {
+    if (!event || busy) return;
+    setBusy(true);
+    try {
+      const token = await getAuthToken();
+      if (!token) {
+        router.push("/login");
+        return;
+      }
+      const data = await api<{ event: ApiEvent }>(
+        `/api/v1/events/${encodeURIComponent(eventId)}/register`,
+        { method: "DELETE", token },
+      );
+      setEvent(data.event);
+      showToast("Registration cancelled.");
+    } catch (err) {
+      showToast(
+        err instanceof Error
+          ? err.message
+          : "Could not cancel your registration.",
+      );
+    } finally {
+      setBusy(false);
+    }
   }
 
   if (loading) {
@@ -182,7 +231,7 @@ export default function EventDetailClient({
     );
   }
 
-  if (error || !current) {
+  if (error || !event) {
     return (
       <main className="events-detail-page">
         <section className="events-detail-hero">
@@ -198,6 +247,7 @@ export default function EventDetailClient({
     );
   }
 
+  const current = event;
   const spots = spotsLeft(current);
   const unavailable =
     current.status === "closed" ||
@@ -207,6 +257,7 @@ export default function EventDetailClient({
   const distanceLabel = formatDistanceKm(current.distanceKm);
   const typeLabel =
     EVENT_TYPE_LABELS[current.type as EventTypeId] || current.type;
+  const myRole = current.myRole ?? null;
 
   return (
     <main className="events-detail-page">
@@ -227,6 +278,7 @@ export default function EventDetailClient({
                 <span>{formatStatus(current.status)}</span>
                 {current.skillLevel ? <span>{current.skillLevel}</span> : null}
                 {distanceLabel ? <span>{distanceLabel}</span> : null}
+                {myRole ? <span>You’re a {myRole}</span> : null}
               </div>
             </div>
 
@@ -247,18 +299,56 @@ export default function EventDetailClient({
                 </strong>
               </div>
 
-              <button
-                type="button"
-                className="btn btn-primary"
-                disabled
-                title="Server registration ships in Phase 2"
-              >
-                {unavailable
-                  ? current.status === "closed" || current.status === "cancelled"
-                    ? "Registration closed"
-                    : "Event full"
-                  : "Registration coming soon"}
-              </button>
+              {myRole ? (
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={busy}
+                  onClick={() => void handleCancelRegistration()}
+                >
+                  {busy ? "Updating…" : "Cancel registration"}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={busy || unavailable}
+                  onClick={() => void handleRegister("player")}
+                >
+                  {busy
+                    ? "Registering…"
+                    : unavailable
+                      ? current.status === "closed" ||
+                        current.status === "cancelled"
+                        ? "Registration closed"
+                        : "Event full"
+                      : "Register as player"}
+                </button>
+              )}
+
+              {!myRole && !unavailable ? (
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  disabled={busy}
+                  onClick={() => void handleRegister("viewer")}
+                  style={{ marginTop: 8 }}
+                >
+                  Watch as viewer
+                </button>
+              ) : null}
+
+              {myRole === "viewer" && !unavailable ? (
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  disabled={busy}
+                  onClick={() => void handleRegister("player")}
+                  style={{ marginTop: 8 }}
+                >
+                  Upgrade to player
+                </button>
+              ) : null}
 
               <div className="events-detail-actions">
                 <button
@@ -297,7 +387,7 @@ export default function EventDetailClient({
 
               <p className="events-calendar-note">
                 Calendar times use Asia/Kolkata wall-clock values from the event
-                listing.
+                listing. Payments are not collected yet.
               </p>
             </aside>
           </div>
