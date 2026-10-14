@@ -312,15 +312,25 @@ export const uploadProfilePhoto = async (req, res) => {
     return res.status(400).json({ error: "No image file provided." });
   }
 
+  if (
+    !process.env.CLOUDINARY_CLOUD_NAME ||
+    !process.env.CLOUDINARY_API_KEY ||
+    !process.env.CLOUDINARY_API_SECRET
+  ) {
+    return res.status(503).json({
+      error: "Photo upload is not configured. Set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET.",
+    });
+  }
+
   try {
     const existingUrl = await getProfilePhotoUrl(userId);
 
     const result = await new Promise((resolve, reject) => {
       const stream = cloudinary.uploader.upload_stream(
         { folder: "pacee/profile_photos", resource_type: "image" },
-        (error, result) => {
+        (error, uploadResult) => {
           if (error) reject(error);
-          else resolve(result);
+          else resolve(uploadResult);
         },
       );
       stream.end(req.file.buffer);
@@ -334,6 +344,13 @@ export const uploadProfilePhoto = async (req, res) => {
     const photoUrl = await updateProfilePhotoUrl(userId, result.secure_url);
     return res.json({ photoUrl });
   } catch (err) {
+    const cloudCode = err?.http_code || err?.error?.http_code;
+    if (cloudCode === 401 || cloudCode === 403) {
+      return res.status(503).json({ error: "Photo upload failed: invalid Cloudinary credentials." });
+    }
+    if (cloudCode === 409) {
+      return res.status(409).json({ error: "Photo upload conflicted. Please try again." });
+    }
     return sendUnexpectedError(res, "Upload profile photo error", err, "Failed to upload photo");
   }
 };

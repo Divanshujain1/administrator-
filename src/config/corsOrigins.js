@@ -1,4 +1,4 @@
-export const ALLOWED_ORIGINS = [
+const STATIC_ORIGINS = [
   "https://pacee.in",
   "https://www.pacee.in",
   "http://localhost:3000",
@@ -8,6 +8,23 @@ export const ALLOWED_ORIGINS = [
   "http://127.0.0.1:5500",
 ];
 
+function originsFromEnv() {
+  const fromList = (process.env.CORS_ORIGINS || "")
+    .split(",")
+    .map((o) => o.trim())
+    .filter(Boolean);
+  const single = process.env.FRONTEND_ORIGIN?.trim();
+  return single ? [single, ...fromList] : fromList;
+}
+
+/** Deduped allowlist: static demo origins + FRONTEND_ORIGIN + CORS_ORIGINS. */
+export function getAllowedOrigins() {
+  return [...new Set([...STATIC_ORIGINS, ...originsFromEnv()])];
+}
+
+/** Snapshot for introspection; prefer getAllowedOrigins() after env is loaded. */
+export const ALLOWED_ORIGINS = getAllowedOrigins();
+
 /**
  * Shared origin check for both the REST `cors` middleware and the Socket.IO
  * server. Requests with no Origin header (native/mobile apps, curl,
@@ -16,6 +33,6 @@ export const ALLOWED_ORIGINS = [
  * the allowlist exactly.
  */
 export const checkOrigin = (origin, callback) => {
-  if (!origin || ALLOWED_ORIGINS.includes(origin)) return callback(null, true);
+  if (!origin || getAllowedOrigins().includes(origin)) return callback(null, true);
   return callback(new Error("Not allowed by CORS"), false);
 };

@@ -39,7 +39,7 @@ const upload = multer({
   limits: { fileSize: 5 * 1024 * 1024 },
   fileFilter: (_req, file, cb) => {
     if (file.mimetype.startsWith("image/")) cb(null, true);
-    else cb(new Error("Only image files are allowed."));
+    else cb(new Error("Only image uploads are allowed"));
   },
 });
 
@@ -423,6 +423,8 @@ router.post("/bio", requireAuth, updateBio);
  *         description: Server error
  */
 router.put("/photo", requireAuth, upload.single("photo"), uploadProfilePhoto);
+// POST alias — multipart uploads are more reliable than PUT through some proxies
+router.post("/photo", requireAuth, upload.single("photo"), uploadProfilePhoto);
 
 /**
  * @swagger
