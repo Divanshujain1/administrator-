@@ -116,9 +116,9 @@ export function isUpcomingEvent(event: Pick<PaceeEvent, "date" | "status">): boo
   return event.date >= todayIstDateString();
 }
 
-export function partitionMyEvents<T extends Pick<PaceeEvent, "date" | "status">>(
-  events: T[],
-): { upcoming: T[]; past: T[] } {
+export function partitionMyEvents<
+  T extends Pick<PaceeEvent, "date" | "status"> & { startTime?: string },
+>(events: T[]): { upcoming: T[]; past: T[] } {
   const upcoming: T[] = [];
   const past: T[] = [];
   for (const event of events) {
@@ -126,10 +126,14 @@ export function partitionMyEvents<T extends Pick<PaceeEvent, "date" | "status">>
     else past.push(event);
   }
   upcoming.sort(
-    (a, b) => a.date.localeCompare(b.date) || String((a as PaceeEvent).startTime || "").localeCompare(String((b as PaceeEvent).startTime || "")),
+    (a, b) =>
+      a.date.localeCompare(b.date) ||
+      String(a.startTime || "").localeCompare(String(b.startTime || "")),
   );
   past.sort(
-    (a, b) => b.date.localeCompare(a.date) || String((b as PaceeEvent).startTime || "").localeCompare(String((a as PaceeEvent).startTime || "")),
+    (a, b) =>
+      b.date.localeCompare(a.date) ||
+      String(b.startTime || "").localeCompare(String(a.startTime || "")),
   );
   return { upcoming, past };
 }
