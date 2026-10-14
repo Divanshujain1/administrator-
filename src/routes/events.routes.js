@@ -110,13 +110,13 @@ router.post("/", requireAuth, createEventHandler);
  * @swagger
  * /api/v1/events/mine:
  *   get:
- *     summary: List events the caller is registered for
+ *     summary: List the caller's registered and hosted events
  *     tags: [Events]
  *     security:
  *       - bearerAuth: []
  *     responses:
  *       200:
- *         description: Events with active registrations
+ *         description: events (registrations) and hostedEvents (organizer_id)
  *       401:
  *         description: Missing or invalid token
  */

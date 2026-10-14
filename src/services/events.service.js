@@ -324,7 +324,7 @@ export const listEvents = async (filters = {}, viewer = null) => {
  * Events the user has an active registration for (player or viewer).
  * Visibility still enforced — company-only leaks are blocked even via /mine.
  */
-export const listMyEvents = async (userId, viewer) => {
+export const listRegisteredEvents = async (userId, viewer) => {
   const vis = visibilityClause(viewer);
   const rows = await sql`
     SELECT
@@ -350,6 +350,52 @@ export const listMyEvents = async (userId, viewer) => {
     ORDER BY e.event_date ASC, e.start_time ASC
   `;
   return rows.map((row) => presentEvent(row, { includeDistance: false }));
+};
+
+/**
+ * Events the authenticated user hosts (organizer_id).
+ * No registration visibility filter — hosts always see their own events.
+ */
+export const listHostedEvents = async (userId) => {
+  const rows = await sql`
+    SELECT
+      e.id, e.title, e.type, e.city, e.venue, e.event_date::text AS event_date, e.start_time, e.end_time,
+      e.capacity, e.fee_inr, e.description, e.status, e.visibility, e.company_domain,
+      e.organizer_name, e.skill_level, e.highlights, e.rules, e.latitude, e.longitude,
+      s.name AS sport_name,
+      (
+        SELECT COUNT(*)::int
+        FROM event_registrations er2
+        WHERE er2.event_id = e.id
+          AND er2.cancelled_at IS NULL
+          AND er2.role = 'player'
+      ) AS registered_count,
+      (
+        SELECT er.role
+        FROM event_registrations er
+        WHERE er.event_id = e.id
+          AND er.user_id = ${userId}::uuid
+          AND er.cancelled_at IS NULL
+        LIMIT 1
+      ) AS my_role,
+      NULL::float8 AS distance_km
+    FROM events e
+    JOIN sports s ON s.id = e.sport_id
+    WHERE e.organizer_id = ${userId}::uuid
+    ORDER BY e.event_date ASC, e.start_time ASC
+  `;
+  return rows.map((row) => presentEvent(row, { includeDistance: false }));
+};
+
+/**
+ * Combined /mine payload: registered (`events`) + hosted (`hostedEvents`).
+ */
+export const listMyEvents = async (userId, viewer) => {
+  const [events, hostedEvents] = await Promise.all([
+    listRegisteredEvents(userId, viewer),
+    listHostedEvents(userId),
+  ]);
+  return { events, hostedEvents };
 };
 
 /**

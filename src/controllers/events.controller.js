@@ -70,8 +70,11 @@ export const listEventsHandler = async (req, res) => {
 export const listMyEventsHandler = async (req, res) => {
   try {
     const viewer = await getViewerContext(req.userId);
-    const events = await listMyEvents(req.userId, viewer);
-    res.json({ events });
+    const { events, hostedEvents } = await listMyEvents(req.userId, viewer);
+    res.json({
+      events: Array.isArray(events) ? events : [],
+      hostedEvents: Array.isArray(hostedEvents) ? hostedEvents : [],
+    });
   } catch (err) {
     sendUnexpectedError(res, "listMyEvents error", err, "Failed to fetch your events");
   }
