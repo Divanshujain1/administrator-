@@ -8,14 +8,13 @@ import { getAuthToken } from "@/lib/auth";
 import {
   buildGoogleCalendarUrl,
   buildIcsContent,
-  EVENT_TYPE_LABELS,
+  eventTypeLabel,
   formatEventDate,
   formatEventTime,
   formatFee,
   formatStatus,
   spotsLeft,
   type EventStatus,
-  type EventTypeId,
   type PaceeEvent,
 } from "@/lib/events";
 import { formatDistanceKm, requestBrowserCoords } from "@/lib/location";
@@ -255,8 +254,7 @@ export default function EventDetailClient({
     current.status === "full" ||
     spots === 0;
   const distanceLabel = formatDistanceKm(current.distanceKm);
-  const typeLabel =
-    EVENT_TYPE_LABELS[current.type as EventTypeId] || current.type;
+  const typeLabel = eventTypeLabel(String(current.type));
   const myRole = current.myRole ?? null;
 
   return (

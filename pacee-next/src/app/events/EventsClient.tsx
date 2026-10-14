@@ -9,6 +9,7 @@ import {
   type TouchEvent,
 } from "react";
 import Link from "next/link";
+import { useAuth } from "@/components/AuthProvider";
 import { api } from "@/lib/api";
 import { getAuthToken } from "@/lib/auth";
 import {
@@ -118,6 +119,7 @@ const badgeStyle = {
 };
 
 export default function EventsClient() {
+  const { user } = useAuth();
   const [events, setEvents] = useState<ApiEvent[]>([]);
   const [activeFilter, setActiveFilter] = useState<FilterValue>("all");
   const [page, setPage] = useState(1);
@@ -297,6 +299,62 @@ export default function EventsClient() {
             Tournaments, social sessions, open days and community events —
             with the information you need before you commit.
           </p>
+
+          <div
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              gap: 10,
+              marginTop: 20,
+              alignItems: "center",
+            }}
+          >
+            {user ? (
+              <Link
+                href="/events/new"
+                style={{
+                  ...buttonStyle,
+                  display: "inline-flex",
+                  alignItems: "center",
+                  textDecoration: "none",
+                  color: WHITE,
+                  backgroundColor: BRAND_ORANGE,
+                  border: `1px solid ${BRAND_ORANGE}`,
+                }}
+              >
+                Host an event
+              </Link>
+            ) : (
+              <Link
+                href="/signin"
+                style={{
+                  ...buttonStyle,
+                  display: "inline-flex",
+                  alignItems: "center",
+                  textDecoration: "none",
+                  color: WHITE,
+                  backgroundColor: DARK,
+                  border: `1px solid rgba(255,255,255,0.18)`,
+                }}
+              >
+                Sign in to host
+              </Link>
+            )}
+            <Link
+              href="/my-activity#events"
+              style={{
+                ...buttonStyle,
+                display: "inline-flex",
+                alignItems: "center",
+                textDecoration: "none",
+                color: WHITE,
+                backgroundColor: "transparent",
+                border: `1px solid rgba(255,255,255,0.18)`,
+              }}
+            >
+              My events
+            </Link>
+          </div>
 
           <div
             role="group"
