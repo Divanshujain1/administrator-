@@ -153,17 +153,62 @@ export function looksLikeEmail(value: string) {
   return value.includes("@");
 }
 
-export function authMessage(err: unknown) {
-  if (err instanceof ApiError) return err.message;
+export const EMAIL_ALREADY_EXISTS_MESSAGE =
+  "An account with this email already exists. Please log in instead.";
 
-  const code = typeof err === "object" && err && "code" in err ? String((err as { code: string }).code) : "";
+export const PHONE_ALREADY_EXISTS_MESSAGE =
+  "An account with this phone number already exists. Please log in instead.";
+
+export function authErrorCode(err: unknown): string {
+  if (typeof err === "object" && err && "code" in err) {
+    return String((err as { code: string }).code);
+  }
+  return "";
+}
+
+/** Firebase email/provider conflicts that mean an account already exists. */
+export function isDuplicateEmailAuthError(err: unknown): boolean {
+  const code = authErrorCode(err);
+  return (
+    code === "auth/email-already-in-use" ||
+    code === "auth/account-exists-with-different-credential" ||
+    code === "auth/credential-already-in-use"
+  );
+}
+
+/** Backend save-phone / check-phone style conflicts (no private enumeration beyond existing API). */
+export function isDuplicatePhoneError(err: unknown): boolean {
+  if (!(err instanceof ApiError)) return false;
+  if (err.status === 409) return true;
+  const message = err.message.toLowerCase();
+  return message.includes("phone") && (message.includes("already") || message.includes("registered"));
+}
+
+/** Uses the existing public POST /api/v1/auth/check-phone endpoint. */
+export async function checkPhoneExists(phone: string): Promise<boolean> {
+  const data = await api<{ exists: boolean }>("/api/v1/auth/check-phone", {
+    method: "POST",
+    body: { phone },
+  });
+  return Boolean(data.exists);
+}
+
+export function authMessage(err: unknown) {
+  if (err instanceof ApiError) {
+    if (isDuplicatePhoneError(err)) return PHONE_ALREADY_EXISTS_MESSAGE;
+    return err.message;
+  }
+
+  const code = authErrorCode(err);
   switch (code) {
     case "auth/invalid-credential":
     case "auth/wrong-password":
     case "auth/user-not-found":
       return "Invalid email or password.";
     case "auth/email-already-in-use":
-      return "This email is already registered. Please sign in instead.";
+    case "auth/account-exists-with-different-credential":
+    case "auth/credential-already-in-use":
+      return EMAIL_ALREADY_EXISTS_MESSAGE;
     case "auth/weak-password":
       return "Password should be at least 6 characters.";
     case "auth/invalid-email":

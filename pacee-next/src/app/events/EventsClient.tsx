@@ -290,98 +290,44 @@ export default function EventsClient() {
   const visibleEvents = useMemo(() => events, [events]);
 
   return (
-    <main style={{ overflow: "hidden" }}>
-      <section className="page-hero">
+    <main className="events-page" style={{ overflow: "hidden" }}>
+      <section className="page-hero events-hero">
         <div className="container">
           <div className="eyebrow">PACEE Events</div>
           <h1>Something worth showing up for.</h1>
           <p className="subhead">
-            Tournaments, social sessions, open days and community events —
-            with the information you need before you commit.
+            Tournaments, social sessions, open days and community events — with the information you
+            need before you commit.
           </p>
 
-          <div
-            style={{
-              display: "flex",
-              flexWrap: "wrap",
-              gap: 10,
-              marginTop: 20,
-              alignItems: "center",
-            }}
-          >
+          <div className="events-hero-actions">
             {user ? (
-              <Link
-                href="/events/new"
-                style={{
-                  ...buttonStyle,
-                  display: "inline-flex",
-                  alignItems: "center",
-                  textDecoration: "none",
-                  color: WHITE,
-                  backgroundColor: BRAND_ORANGE,
-                  border: `1px solid ${BRAND_ORANGE}`,
-                }}
-              >
+              <Link className="btn btn-primary" href="/events/new">
                 Host an event
               </Link>
             ) : (
-              <Link
-                href="/signin"
-                style={{
-                  ...buttonStyle,
-                  display: "inline-flex",
-                  alignItems: "center",
-                  textDecoration: "none",
-                  color: WHITE,
-                  backgroundColor: DARK,
-                  border: `1px solid rgba(255,255,255,0.18)`,
-                }}
-              >
+              <Link className="btn btn-primary" href="/signin">
                 Sign in to host
               </Link>
             )}
-            <Link
-              href="/my-activity#events"
-              style={{
-                ...buttonStyle,
-                display: "inline-flex",
-                alignItems: "center",
-                textDecoration: "none",
-                color: WHITE,
-                backgroundColor: "transparent",
-                border: `1px solid rgba(255,255,255,0.18)`,
-              }}
-            >
+            <Link className="btn btn-ghost" href="/my-activity#events">
               My events
+            </Link>
+            <Link className="btn btn-ghost" href="/venues">
+              Find a venue
             </Link>
           </div>
 
-          <div
-            role="group"
-            aria-label="Filter events by type"
-            style={{
-              display: "flex",
-              flexWrap: "wrap",
-              gap: 10,
-              marginTop: 24,
-            }}
-          >
+          <div className="filters events-hero-filters" role="group" aria-label="Filter events by type">
             {FILTERS.map((filter) => {
               const selected = activeFilter === filter.value;
               return (
                 <button
                   key={filter.value}
                   type="button"
+                  className={`filter${selected ? " active" : ""}`}
                   onClick={() => setActiveFilter(filter.value)}
                   aria-pressed={selected}
-                  style={{
-                    ...buttonStyle,
-                    color: WHITE,
-                    backgroundColor: selected ? BRAND_ORANGE : DARK,
-                    border: `1px solid ${
-                      selected ? BRAND_ORANGE : "rgba(255,255,255,0.18)"
-                    }`,
-                  }}
                 >
                   {filter.label}
                 </button>
@@ -389,18 +335,7 @@ export default function EventsClient() {
             })}
           </div>
 
-          {locationNote && (
-            <p
-              style={{
-                marginTop: 16,
-                color: MUTED,
-                fontSize: 13,
-                lineHeight: 1.5,
-              }}
-            >
-              {locationNote}
-            </p>
-          )}
+          {locationNote ? <p className="events-location-note">{locationNote}</p> : null}
         </div>
       </section>
 
@@ -458,19 +393,18 @@ export default function EventsClient() {
               </button>
             </div>
           ) : visibleEvents.length === 0 ? (
-            <div
-              className="listing-card"
-              style={{
-                padding: "36px 24px",
-                textAlign: "center",
-                borderRadius: 14,
-                border: `1px solid ${BORDER}`,
-                backgroundColor: "#1D1D1A",
-              }}
-            >
-              <p style={{ color: MUTED, lineHeight: 1.7, margin: 0 }}>
-                No events available in this category yet.
-              </p>
+            <div className="events-empty">
+              <h3>No events in this category yet</h3>
+              <p>Host one for your city, or check another filter.</p>
+              {user ? (
+                <Link className="btn btn-primary" href="/events/new">
+                  Host an event
+                </Link>
+              ) : (
+                <Link className="btn btn-primary" href="/signin">
+                  Sign in to host
+                </Link>
+              )}
             </div>
           ) : (
             <>
