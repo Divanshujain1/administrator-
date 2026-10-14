@@ -46,7 +46,8 @@ export default function MyActivityPage() {
   const [recent, setRecent] = useState<MatchPreview[]>([]);
   const [connections, setConnections] = useState<Connection[]>([]);
   const [bookings, setBookings] = useState<Booking[]>([]);
-  const [myEvents, setMyEvents] = useState<MyEvent[]>([]);
+  const [registeredEvents, setRegisteredEvents] = useState<MyEvent[]>([]);
+  const [hostedEvents, setHostedEvents] = useState<MyEvent[]>([]);
   const [error, setError] = useState("");
   const [prefs, setPrefs] = useState<Prefs>(defaultPrefs);
 
@@ -74,7 +75,8 @@ export default function MyActivityPage() {
         setRecent(matches.recent);
         setConnections(people.connections);
         setBookings(mine.bookings);
-        setMyEvents(Array.isArray(events.events) ? events.events : []);
+        setRegisteredEvents(Array.isArray(events.events) ? events.events : []);
+        setHostedEvents(Array.isArray(events.hostedEvents) ? events.hostedEvents : []);
       } catch (err) {
         if (!cancelled) setError(authMessage(err));
       }
@@ -84,9 +86,13 @@ export default function MyActivityPage() {
     };
   }, [ready, user, token, router]);
 
-  const { upcoming: upcomingEvents, past: pastEvents } = useMemo(
-    () => partitionMyEvents(myEvents),
-    [myEvents],
+  const { upcoming: upcomingRegistrations, past: pastRegistrations } = useMemo(
+    () => partitionMyEvents(registeredEvents),
+    [registeredEvents],
+  );
+  const { upcoming: upcomingHosted, past: pastHosted } = useMemo(
+    () => partitionMyEvents(hostedEvents),
+    [hostedEvents],
   );
 
   function toggle(key: keyof Prefs) {
@@ -135,18 +141,18 @@ export default function MyActivityPage() {
           ) : null}
 
           <section className="product-card" id="events">
-            <h2>My events</h2>
-            {!myEvents.length ? (
+            <h2>My registrations</h2>
+            {!registeredEvents.length ? (
               <p className="notice">
-                No event registrations yet.{" "}
+                You haven&apos;t registered for any events yet.{" "}
                 <Link href="/events">Browse events →</Link>
               </p>
             ) : (
               <>
                 <h3 style={{ marginTop: 0, fontSize: 15 }}>Upcoming</h3>
-                {upcomingEvents.length ? (
+                {upcomingRegistrations.length ? (
                   <div className="match-list">
-                    {upcomingEvents.map((event) => (
+                    {upcomingRegistrations.map((event) => (
                       <EventRow key={event.id} event={event} />
                     ))}
                   </div>
@@ -155,14 +161,62 @@ export default function MyActivityPage() {
                 )}
 
                 <h3 style={{ marginTop: 22, fontSize: 15 }}>Past / closed</h3>
-                {pastEvents.length ? (
+                {pastRegistrations.length ? (
                   <div className="match-list">
-                    {pastEvents.map((event) => (
+                    {pastRegistrations.map((event) => (
                       <EventRow key={event.id} event={event} />
                     ))}
                   </div>
                 ) : (
                   <p className="notice">No past events yet.</p>
+                )}
+              </>
+            )}
+          </section>
+
+          <section className="product-card" id="hosted-events">
+            <div
+              style={{
+                display: "flex",
+                flexWrap: "wrap",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 12,
+                marginBottom: 8,
+              }}
+            >
+              <h2 style={{ margin: 0 }}>My events</h2>
+              <Link className="btn btn-ghost" href="/events/new">
+                Host an event
+              </Link>
+            </div>
+            {!hostedEvents.length ? (
+              <p className="notice">
+                You haven&apos;t hosted any events yet.{" "}
+                <Link href="/events/new">Create one →</Link>
+              </p>
+            ) : (
+              <>
+                <h3 style={{ marginTop: 12, fontSize: 15 }}>Upcoming</h3>
+                {upcomingHosted.length ? (
+                  <div className="match-list">
+                    {upcomingHosted.map((event) => (
+                      <EventRow key={event.id} event={event} hosted />
+                    ))}
+                  </div>
+                ) : (
+                  <p className="notice">No upcoming hosted events.</p>
+                )}
+
+                <h3 style={{ marginTop: 22, fontSize: 15 }}>Past / closed</h3>
+                {pastHosted.length ? (
+                  <div className="match-list">
+                    {pastHosted.map((event) => (
+                      <EventRow key={event.id} event={event} hosted />
+                    ))}
+                  </div>
+                ) : (
+                  <p className="notice">No past hosted events yet.</p>
                 )}
               </>
             )}
@@ -291,7 +345,7 @@ export default function MyActivityPage() {
   );
 }
 
-function EventRow({ event }: { event: MyEvent }) {
+function EventRow({ event, hosted = false }: { event: MyEvent; hosted?: boolean }) {
   return (
     <Link
       className="match-line"
@@ -306,7 +360,7 @@ function EventRow({ event }: { event: MyEvent }) {
             formatEventDate(event.date),
             formatEventTime(event.startTime),
             `${event.venue}, ${event.city}`,
-            event.myRole ? `You’re a ${event.myRole}` : null,
+            hosted ? "You’re hosting" : event.myRole ? `You’re a ${event.myRole}` : null,
           ]
             .filter(Boolean)
             .join(" · ")}

@@ -294,7 +294,9 @@ export type MyEvent = {
 };
 
 export function fetchMyEvents(token: string) {
-  return api<{ events: MyEvent[] }>("/api/v1/events/mine", { token });
+  return api<{ events: MyEvent[]; hostedEvents: MyEvent[] }>("/api/v1/events/mine", {
+    token,
+  });
 }
 
 export type CreateEventBody = {
