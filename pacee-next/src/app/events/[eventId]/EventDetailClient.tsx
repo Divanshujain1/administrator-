@@ -147,7 +147,7 @@ export default function EventDetailClient({
     try {
       const token = await getAuthToken();
       if (!token) {
-        router.push("/login");
+        router.push("/signin");
         return;
       }
       const data = await api<{ event: ApiEvent; role: string; upgraded?: boolean }>(
@@ -177,7 +177,7 @@ export default function EventDetailClient({
     try {
       const token = await getAuthToken();
       if (!token) {
-        router.push("/login");
+        router.push("/signin");
         return;
       }
       const data = await api<{ event: ApiEvent }>(

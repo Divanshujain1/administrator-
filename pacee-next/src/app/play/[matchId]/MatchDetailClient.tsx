@@ -152,7 +152,7 @@ export default function MatchDetailClient({
       const token = await getAuthToken();
 
       if (!token) {
-        window.location.href = "/login";
+        window.location.href = "/signin";
         return;
       }
 
@@ -215,7 +215,7 @@ export default function MatchDetailClient({
                   Try again
                 </button>
 
-                <Link href="/login" className="btn btn-secondary">
+                <Link href="/signin" className="btn btn-secondary">
                   Sign in
                 </Link>
 
