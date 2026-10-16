@@ -201,18 +201,34 @@ router.post("/:eventId/cancel", requireAuth, cancelEventHandler);
  *           type: string
  *           format: uuid
  *     requestBody:
+ *       required: true
  *       content:
  *         application/json:
  *           schema:
  *             type: object
+ *             required: [fullName, phone, consentAccepted]
  *             properties:
  *               role:
  *                 type: string
  *                 enum: [player, viewer]
  *                 default: player
+ *               fullName:
+ *                 type: string
+ *               phone:
+ *                 type: string
+ *               email:
+ *                 type: string
+ *               emergencyContact:
+ *                 type: string
+ *               notes:
+ *                 type: string
+ *               consentAccepted:
+ *                 type: boolean
  *     responses:
  *       201:
  *         description: Registered
+ *       400:
+ *         description: Validation error
  *       404:
  *         description: Not found or not visible
  *       409:

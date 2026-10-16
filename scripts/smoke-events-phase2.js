@@ -60,7 +60,16 @@ const event = await createEvent(userId, {
 });
 console.log("created", event.id, event.capacity);
 
-const reg = await registerForEvent(userId, event.id, "player");
+const regDetails = {
+  role: "player",
+  fullName: "Smoke Tester",
+  phone: "+919876543210",
+  email: "smoke@example.com",
+  emergencyContact: "Parent · +919811122233",
+  notes: "smoke",
+  consentAccepted: true,
+};
+const reg = await registerForEvent(userId, event.id, regDetails);
 assert(reg.event.registeredCount === 1, "count 1");
 assert(reg.event.myRole === "player", "myRole player");
 assert(reg.event.status === "full", "full after capacity 1");
@@ -68,7 +77,7 @@ console.log("registered player, status", reg.event.status);
 
 let already = false;
 try {
-  await registerForEvent(userId, event.id, "player");
+  await registerForEvent(userId, event.id, regDetails);
 } catch (e) {
   already = e.code === "ALREADY_REGISTERED";
 }
@@ -79,9 +88,15 @@ assert(cancelled.event.registeredCount === 0, "count 0");
 assert(cancelled.event.status === "open", "reopened");
 console.log("cancelled, status", cancelled.event.status);
 
-const viewerReg = await registerForEvent(userId, event.id, "viewer");
+const viewerReg = await registerForEvent(userId, event.id, {
+  ...regDetails,
+  role: "viewer",
+});
 assert(viewerReg.event.myRole === "viewer", "viewer");
-const upgraded = await registerForEvent(userId, event.id, "player");
+const upgraded = await registerForEvent(userId, event.id, {
+  ...regDetails,
+  role: "player",
+});
 assert(upgraded.upgraded === true, "upgraded");
 assert(upgraded.event.myRole === "player", "player after upgrade");
 assert(upgraded.event.status === "full", "full again");
