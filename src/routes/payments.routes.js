@@ -3,6 +3,8 @@ import {
   postCreatePaymentOrder,
   postVerifyPayment,
   postRazorpayWebhook,
+  postCreateEventPaymentOrder,
+  postVerifyEventPayment,
 } from "../controllers/payments.controller.js";
 import { requireAuth } from "../middleware/auth.middleware.js";
 import {
@@ -121,5 +123,37 @@ router.post("/bookings/:id/verify-payment", requireAuth, verifyPaymentLimiter, p
  *         description: Server error or webhook not configured
  */
 router.post("/payments/webhook", webhookLimiter, postRazorpayWebhook);
+
+/**
+ * @swagger
+ * /api/v1/events/{eventId}/create-payment-order:
+ *   post:
+ *     summary: Create a Razorpay order for the caller's event registration fee
+ *     tags: [Payments]
+ *     security:
+ *       - bearerAuth: []
+ */
+router.post(
+  "/events/:eventId/create-payment-order",
+  requireAuth,
+  createPaymentOrderLimiter,
+  postCreateEventPaymentOrder,
+);
+
+/**
+ * @swagger
+ * /api/v1/events/{eventId}/verify-payment:
+ *   post:
+ *     summary: Verify Razorpay checkout for an event registration
+ *     tags: [Payments]
+ *     security:
+ *       - bearerAuth: []
+ */
+router.post(
+  "/events/:eventId/verify-payment",
+  requireAuth,
+  verifyPaymentLimiter,
+  postVerifyEventPayment,
+);
 
 export default router;

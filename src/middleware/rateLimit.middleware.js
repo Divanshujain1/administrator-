@@ -124,6 +124,20 @@ export const bookingWriteLimiter = rateLimit({
 });
 
 /**
+ * Event create / patch / cancel / register writes — same abuse class as bookings.
+ * Loose enough for normal host/player flows; bounds spam create/register.
+ */
+export const eventWriteLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (req, res) => {
+    res.status(429).json({ error: "Too many event requests. Please try again later." });
+  },
+});
+
+/**
  * Chat message sending over the REST fallback endpoint (the primary path is
  * Socket.IO, which isn't covered by HTTP rate limiting). Generous enough for
  * normal conversation pace while bounding a spam/flood script.

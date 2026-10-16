@@ -3,10 +3,13 @@ import {
   verifyPayment,
   verifyWebhookSignature,
   markOrderPaidFromWebhook,
+  createEventPaymentOrder,
+  verifyEventPayment,
 } from "../services/payments.service.js";
 import { sendUnexpectedError } from "../utils/errorResponse.js";
 
 const BOOKING_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UUID_RE = BOOKING_ID_RE;
 
 export const postCreatePaymentOrder = async (req, res) => {
   try {
@@ -142,5 +145,87 @@ export const postRazorpayWebhook = async (req, res) => {
     return res.status(200).json({ received: true });
   } catch (err) {
     return sendUnexpectedError(res, "Razorpay webhook error", err, "Webhook processing failed");
+  }
+};
+
+export const postCreateEventPaymentOrder = async (req, res) => {
+  try {
+    const userId = req.userId;
+    if (!userId) return res.status(401).json({ error: "Unauthorized" });
+
+    const { eventId } = req.params;
+    if (!UUID_RE.test(eventId || "")) {
+      return res.status(400).json({ error: "Invalid event ID" });
+    }
+
+    const order = await createEventPaymentOrder(eventId, userId);
+    return res.status(201).json({ order });
+  } catch (err) {
+    if (err.message === "REGISTRATION_NOT_FOUND") {
+      return res.status(404).json({ error: "Register for this event before paying" });
+    }
+    if (err.message === "PAYMENT_NOT_REQUIRED") {
+      return res.status(400).json({ error: "No payment is required for this registration" });
+    }
+    if (err.message === "ALREADY_PAID") {
+      return res.status(409).json({ error: "This registration has already been paid for" });
+    }
+    if (err.message === "Razorpay is not configured") {
+      console.error("Create event payment order error: Razorpay is not configured");
+      return res.status(500).json({ error: "Payment gateway is not configured" });
+    }
+    return sendUnexpectedError(
+      res,
+      "Create event payment order error",
+      err,
+      "Failed to create payment order",
+    );
+  }
+};
+
+export const postVerifyEventPayment = async (req, res) => {
+  try {
+    const userId = req.userId;
+    if (!userId) return res.status(401).json({ error: "Unauthorized" });
+
+    const { eventId } = req.params;
+    if (!UUID_RE.test(eventId || "")) {
+      return res.status(400).json({ error: "Invalid event ID" });
+    }
+
+    const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body;
+    if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
+      return res.status(400).json({
+        error: "razorpay_order_id, razorpay_payment_id, and razorpay_signature are required",
+      });
+    }
+
+    const result = await verifyEventPayment(eventId, userId, {
+      razorpayOrderId: razorpay_order_id,
+      razorpayPaymentId: razorpay_payment_id,
+      razorpaySignature: razorpay_signature,
+    });
+
+    return res.json({ payment: result });
+  } catch (err) {
+    if (err.message === "REGISTRATION_NOT_FOUND") {
+      return res.status(404).json({ error: "Registration not found" });
+    }
+    if (err.message === "PAYMENT_ORDER_NOT_FOUND") {
+      return res.status(400).json({ error: "No matching payment order found for this registration" });
+    }
+    if (err.message === "INVALID_SIGNATURE") {
+      return res.status(400).json({ error: "Payment verification failed" });
+    }
+    if (err.message === "RAZORPAY_NOT_CONFIGURED") {
+      console.error("Verify event payment error: Razorpay is not configured");
+      return res.status(500).json({ error: "Payment gateway is not configured" });
+    }
+    return sendUnexpectedError(
+      res,
+      "Verify event payment error",
+      err,
+      "Failed to verify payment",
+    );
   }
 };

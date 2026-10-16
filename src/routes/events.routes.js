@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { optionalAuth, requireAuth } from "../middleware/auth.middleware.js";
+import { eventWriteLimiter } from "../middleware/rateLimit.middleware.js";
 import {
   cancelEventHandler,
   cancelRegistrationHandler,
@@ -104,7 +105,7 @@ const router = Router();
  *         description: Validation error
  */
 router.get("/", optionalAuth, listEventsHandler);
-router.post("/", requireAuth, createEventHandler);
+router.post("/", requireAuth, eventWriteLimiter, createEventHandler);
 
 /**
  * @swagger
@@ -162,7 +163,7 @@ router.get("/mine", requireAuth, listMyEventsHandler);
  *         description: Not the organiser
  */
 router.get("/:eventId", optionalAuth, getEventHandler);
-router.patch("/:eventId", requireAuth, patchEventHandler);
+router.patch("/:eventId", requireAuth, eventWriteLimiter, patchEventHandler);
 
 /**
  * @swagger
@@ -183,7 +184,7 @@ router.patch("/:eventId", requireAuth, patchEventHandler);
  *       200:
  *         description: Event cancelled
  */
-router.post("/:eventId/cancel", requireAuth, cancelEventHandler);
+router.post("/:eventId/cancel", requireAuth, eventWriteLimiter, cancelEventHandler);
 
 /**
  * @swagger
@@ -251,7 +252,7 @@ router.post("/:eventId/cancel", requireAuth, cancelEventHandler);
  *       409:
  *         description: Not registered
  */
-router.post("/:eventId/register", requireAuth, registerHandler);
-router.delete("/:eventId/register", requireAuth, cancelRegistrationHandler);
+router.post("/:eventId/register", requireAuth, eventWriteLimiter, registerHandler);
+router.delete("/:eventId/register", requireAuth, eventWriteLimiter, cancelRegistrationHandler);
 
 export default router;

@@ -64,8 +64,15 @@ app.use(
   }),
 );
 
-app.use("/api/docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
-app.get("/api/docs.json", (_req, res) => res.json(swaggerSpec));
+// Swagger: always on in non-production. In production, set ENABLE_SWAGGER=true
+// to expose docs, or ENABLE_SWAGGER=false to force off. Default in production
+// stays ON when unset so existing deploys keep working (opt-out via false).
+const swaggerEnabled =
+  process.env.NODE_ENV !== "production" || process.env.ENABLE_SWAGGER !== "false";
+if (swaggerEnabled) {
+  app.use("/api/docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+  app.get("/api/docs.json", (_req, res) => res.json(swaggerSpec));
+}
 
 // Root route — liveness, readiness & database connectivity
 app.get("/", async (req, res) => {
