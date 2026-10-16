@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import ActivityTabs from "@/components/ActivityTabs";
 import FindGameLink from "@/components/FindGameLink";
+import HeroNote from "@/components/HeroNote";
+import HeroStage from "@/components/HeroStage";
 import HomeMapClient from "@/components/HomeMapClient";
 import Reveal from "@/components/Reveal";
 import RevealLink from "@/components/RevealLink";
@@ -29,75 +31,17 @@ export default function HomePage() {
                 Your level. Your people. Your next game.
               </Reveal>
               <Reveal className="hero-actions">
-                <FindGameLink className="btn btn-primary">
-                  Find a game <span className="arrow">→</span>
-                </FindGameLink>
+                <FindGameLink className="btn btn-primary">Find a game</FindGameLink>
                 <a className="btn btn-ghost" href="#how">
                   See how PACEE works
                 </a>
               </Reveal>
-              <Reveal className="hero-note">
-                <div className="dots">
-                  <i className="dot"></i>
-                  <i className="dot"></i>
-                  <i className="dot"></i>
-                </div>
-                <span>Built for people who want to keep playing — even when friends are busy.</span>
+              <Reveal>
+                <HeroNote />
               </Reveal>
             </div>
-            <Reveal className="hero-stage">
-              <div className="court-lines"></div>
-              <div className="stage-label">
-                <span className="pulse"></span>Live in Pune
-              </div>
-              <div className="floating-badge">DEMO · 43 players looking tonight</div>
-              <div className="floating-badge two">DEMO · 3 games just confirmed</div>
-              <article className="match-card a">
-                <span className="demo-badge">DEMO</span>
-                <div className="card-top">
-                  <span className="sport-chip">FOOTBALL</span>
-                  <span className="small">2.4 km</span>
-                </div>
-                <h3 className="match-title">Friday 5v5 · Hinjewadi</h3>
-                <div className="match-meta">Tonight · 8:00 PM · Intermediate</div>
-                <div className="join-row">
-                  <div className="avatars">
-                    <i className="avatar"></i>
-                    <i className="avatar"></i>
-                    <i className="avatar"></i>
-                    <i className="avatar more">+7</i>
-                  </div>
-                  <span className="mini-btn">2 spots left →</span>
-                </div>
-              </article>
-              <article className="match-card b">
-                <span className="demo-badge">DEMO</span>
-                <div className="card-top">
-                  <span className="sport-chip">BADMINTON</span>
-                  <span className="small">4.8★ venue</span>
-                </div>
-                <h3 className="match-title">Evening Social · Baner</h3>
-                <div className="match-meta">Tomorrow · 7:00 PM · Beginner friendly</div>
-                <div className="join-row">
-                  <div className="avatars">
-                    <i className="avatar"></i>
-                    <i className="avatar"></i>
-                    <i className="avatar more">+4</i>
-                  </div>
-                  <span className="mini-btn">Join →</span>
-                </div>
-              </article>
-              <Link aria-label="View Padel Mixer event details" className="match-card c" href="/padel-mixer">
-                <div className="card-top">
-                  <span className="sport-chip">PADEL MIXER</span>
-                </div>
-                <h3 className="match-title">Sunday · Deuce&SmasH, Baner</h3>
-                <div className="match-meta">21 Sep · 5:00–8:00 PM · 16 players</div>
-                <div className="join-row">
-                  <span>Refreshments included</span>
-                  <span className="mini-btn">View event →</span>
-                </div>
-              </Link>
+            <Reveal>
+              <HeroStage />
             </Reveal>
           </div>
         </div>

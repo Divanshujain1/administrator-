@@ -615,7 +615,7 @@ export default function PlayClient() {
 
       if (!user) {
         setShowCreateMatch(false);
-        window.location.href = "/login";
+        window.location.href = "/signin";
         return;
       }
 
@@ -707,7 +707,7 @@ export default function PlayClient() {
       const user = await waitForAuthUser();
 
       if (!user) {
-        window.location.href = "/login";
+        window.location.href = "/signin";
         return;
       }
 

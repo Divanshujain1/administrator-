@@ -1,8 +1,8 @@
 "use client";
 
-import { onAuthStateChanged, type User } from "firebase/auth";
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
-import { ApiError } from "@/lib/api";
+import { onAuthStateChanged, signOut, type User } from "firebase/auth";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { ApiError, setUnauthorizedHandler } from "@/lib/api";
 import { authMessage } from "@/lib/auth";
 import { getFirebaseClient } from "@/lib/firebase";
 import { fetchMyProfile, type Profile } from "@/lib/profile";
@@ -24,6 +24,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState<string | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [profileError, setProfileError] = useState<string | null>(null);
+  const clearingRef = useRef(false);
+
+  const clearSession = useCallback(async (alsoFirebaseSignOut: boolean) => {
+    if (clearingRef.current) return;
+    clearingRef.current = true;
+    try {
+      setUser(null);
+      setToken(null);
+      setProfile(null);
+      setProfileError(null);
+      if (alsoFirebaseSignOut) {
+        try {
+          const { auth } = await getFirebaseClient();
+          await signOut(auth);
+        } catch {
+          // ignore sign-out failures; local state already cleared
+        }
+      }
+    } finally {
+      clearingRef.current = false;
+    }
+  }, []);
 
   const refreshProfile = useCallback(async () => {
     const { auth } = await getFirebaseClient();
@@ -35,6 +57,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setProfile(data.profile);
     setProfileError(null);
   }, []);
+
+  // Any api()/apiForm() 401 clears the session (not only profile fetch).
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      void clearSession(true);
+    });
+    return () => setUnauthorizedHandler(null);
+  }, [clearSession]);
 
   useEffect(() => {
     let unsub = () => {};
@@ -65,10 +95,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               setProfileError(null);
             } catch (err) {
               if (err instanceof ApiError && err.status === 401) {
-                setUser(null);
-                setToken(null);
-                setProfile(null);
-                setProfileError(null);
+                // Handler may also fire; clearSession is idempotent via clearingRef.
+                await clearSession(true);
               } else {
                 setProfile(null);
                 setProfileError(authMessage(err));
@@ -90,7 +118,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       cancelled = true;
       unsub();
     };
-  }, []);
+  }, [clearSession]);
 
   return (
     <AuthContext.Provider value={{ ready, user, token, profile, profileError, refreshProfile }}>
