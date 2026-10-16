@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import ActivityTabs from "@/components/ActivityTabs";
+import FindGameLink from "@/components/FindGameLink";
 import HomeMapClient from "@/components/HomeMapClient";
 import Reveal from "@/components/Reveal";
 import RevealLink from "@/components/RevealLink";
@@ -28,9 +29,9 @@ export default function HomePage() {
                 Your level. Your people. Your next game.
               </Reveal>
               <Reveal className="hero-actions">
-                <Link className="btn btn-primary" href="/play">
+                <FindGameLink className="btn btn-primary">
                   Find a game <span className="arrow">→</span>
-                </Link>
+                </FindGameLink>
                 <a className="btn btn-ghost" href="#how">
                   See how PACEE works
                 </a>
@@ -549,9 +550,9 @@ export default function HomePage() {
             <h2>Go play.</h2>
           </div>
           <div className="actions">
-            <Link className="btn btn-white" href="/play">
+            <FindGameLink className="btn btn-white">
               Find a game →
-            </Link>
+            </FindGameLink>
             <a className="btn btn-dark" href="#">
               Get the PACEE app ↗
             </a>

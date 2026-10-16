@@ -110,7 +110,7 @@ export default function PublicUserPage() {
       <main className="people-page">
         <section className="people-hero">
           <div className="container">
-            <Link href="/discover" className="player-card-link">
+            <Link href="/discover" className="page-back-link">
               ← Back to Discover
             </Link>
             <h1 style={{ marginTop: 16 }}>Profile unavailable</h1>
@@ -127,7 +127,7 @@ export default function PublicUserPage() {
     <main className="people-page">
       <section className="people-hero">
         <div className="container">
-          <Link href="/discover" className="player-card-link">
+          <Link href="/discover" className="page-back-link">
             ← Back to Discover
           </Link>
         </div>

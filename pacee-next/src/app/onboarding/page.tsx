@@ -500,8 +500,8 @@ export default function OnboardingPage() {
       <div className="onboard-stage">
         <section className={`onboard-card${leaving ? " leaving" : ""}${step === QUESTION_COUNT ? " bare" : ""}`}>
           {step > 0 && step < QUESTION_COUNT ? (
-            <button type="button" className="onboard-back" aria-label="Back" onClick={() => setStep((current) => current - 1)}>
-              ←
+            <button type="button" className="page-back-link onboard-back" onClick={() => setStep((current) => current - 1)}>
+              ← Back
             </button>
           ) : null}
           {step < QUESTION_COUNT ? (

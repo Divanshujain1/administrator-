@@ -1,6 +1,7 @@
 import {
   createUserWithEmailAndPassword,
   EmailAuthProvider,
+  getAdditionalUserInfo,
   linkWithCredential,
   onAuthStateChanged,
   sendPasswordResetEmail,
@@ -53,9 +54,30 @@ export async function loginWithPhone(phone: string, password: string) {
   return syncWithBackend(cred.user, { provider: "email" });
 }
 
-export async function loginWithGoogle() {
+/** Thrown when Google is used on Sign in for an email that has no PACEE account yet. */
+export const ACCOUNT_DOES_NOT_EXIST_CODE = "ACCOUNT_DOES_NOT_EXIST";
+
+export const ACCOUNT_DOES_NOT_EXIST_MESSAGE =
+  "No PACEE account was found for the given gmail.";
+
+export async function loginWithGoogle(options: { allowCreate?: boolean } = {}) {
+  const allowCreate = options.allowCreate === true;
   const { auth, googleProvider } = await getFirebaseClient();
   const cred = await signInWithPopup(auth, googleProvider);
+  const isNewFirebaseUser = getAdditionalUserInfo(cred)?.isNewUser === true;
+
+  // Sign-in tab must not auto-create accounts via Google.
+  if (!allowCreate && isNewFirebaseUser) {
+    try {
+      await cred.user.delete();
+    } catch {
+      await signOut(auth).catch(() => undefined);
+    }
+    const err = new Error(ACCOUNT_DOES_NOT_EXIST_MESSAGE) as Error & { code: string };
+    err.code = ACCOUNT_DOES_NOT_EXIST_CODE;
+    throw err;
+  }
+
   return syncWithBackend(cred.user, { provider: "google" });
 }
 
@@ -193,6 +215,10 @@ export async function checkPhoneExists(phone: string): Promise<boolean> {
   return Boolean(data.exists);
 }
 
+export function isAccountDoesNotExistError(err: unknown): boolean {
+  return authErrorCode(err) === ACCOUNT_DOES_NOT_EXIST_CODE;
+}
+
 export function authMessage(err: unknown) {
   if (err instanceof ApiError) {
     if (isDuplicatePhoneError(err)) return PHONE_ALREADY_EXISTS_MESSAGE;
@@ -201,6 +227,8 @@ export function authMessage(err: unknown) {
 
   const code = authErrorCode(err);
   switch (code) {
+    case ACCOUNT_DOES_NOT_EXIST_CODE:
+      return ACCOUNT_DOES_NOT_EXIST_MESSAGE;
     case "auth/invalid-credential":
     case "auth/wrong-password":
     case "auth/user-not-found":

@@ -6,11 +6,11 @@ export default function EventNotFound() {
       <section className="section">
         <div className="container">
           <div className="empty-state events-empty">
+            <Link className="page-back-link" href="/events">
+              ← Back to Events
+            </Link>
             <h3>Event not found</h3>
             <p>That event doesn’t exist in the demo catalog, or the link may be outdated.</p>
-            <Link className="btn btn-primary" href="/events">
-              Back to Events
-            </Link>
           </div>
         </div>
       </section>

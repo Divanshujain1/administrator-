@@ -184,6 +184,9 @@ export default function CreateEventClient() {
   return (
     <main className="event-create">
       <div className="container event-create-shell">
+        <Link className="page-back-link" href="/events">
+          ← Back to Events
+        </Link>
         <header className="event-create-hero">
           <div className="event-create-hero-copy">
             <p className="eyebrow">Host</p>
@@ -192,9 +195,6 @@ export default function CreateEventClient() {
               Public listings go live immediately. Payments come later.
             </p>
           </div>
-          <Link className="btn btn-ghost" href="/events">
-            ← Back to events
-          </Link>
         </header>
 
         <form className="event-create-form" onSubmit={(e) => void handleSubmit(e)}>
