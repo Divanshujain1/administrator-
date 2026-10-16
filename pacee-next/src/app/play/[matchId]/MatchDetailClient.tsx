@@ -3,6 +3,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import "./MatchDetail.css";
 import { api } from "@/lib/api";
 import { getAuthToken } from "@/lib/auth";
 import { fetchMyProfile } from "@/lib/profile";
