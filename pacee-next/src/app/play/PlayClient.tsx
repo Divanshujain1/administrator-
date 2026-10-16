@@ -1,6 +1,6 @@
+
 "use client";
 
-import GroupManagement from "@/app/play/GroupManagement";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import FilterBar from "@/components/FilterBar";
@@ -203,10 +203,6 @@ function getSpotsText(match: Match) {
   return `${spotsLeft} ${spotsLeft === 1 ? "spot" : "spots"} left`;
 }
 
-/**
- * Normalizes text so capitalization and extra whitespace do not
- * cause otherwise identical match details to be treated differently.
- */
 function normalizeMatchValue(value: unknown) {
   return String(value ?? "")
     .trim()
@@ -214,12 +210,6 @@ function normalizeMatchValue(value: unknown) {
     .replace(/\s+/g, " ");
 }
 
-/**
- * Creates a fingerprint from the match's meaningful details.
- *
- * Match IDs alone cannot detect duplicate records when identical
- * matches were saved with different UUIDs.
- */
 function getMatchFingerprint(match: Match) {
   return JSON.stringify([
     normalizeMatchValue(match.title),
@@ -237,9 +227,6 @@ function getMatchFingerprint(match: Match) {
   ]);
 }
 
-/**
- * Safely extracts a complete match from supported response wrappers.
- */
 function extractMatch(value: unknown): Match | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     return null;
@@ -410,21 +397,10 @@ export default function PlayClient() {
           limit: "10",
         });
 
-        if (activeSport) {
-          params.set("sport", activeSport);
-        }
-
-        if (activeSkillLevel) {
-          params.set("skill_level", activeSkillLevel);
-        }
-
-        if (activeMatchType) {
-          params.set("match_type", activeMatchType);
-        }
-
-        if (activeVisibility) {
-          params.set("visibility", activeVisibility);
-        }
+        if (activeSport) params.set("sport", activeSport);
+        if (activeSkillLevel) params.set("skill_level", activeSkillLevel);
+        if (activeMatchType) params.set("match_type", activeMatchType);
+        if (activeVisibility) params.set("visibility", activeVisibility);
 
         const data = await api<MatchesResponse>(
           `/api/v1/matches/feed?${params.toString()}`,
@@ -820,14 +796,6 @@ export default function PlayClient() {
     }
   }
 
-  /**
-   * Remove current-user-created matches from discovery.
-   * Deduplicate both repeated IDs and different IDs whose match
-   * details are identical.
-   *
-   * The first occurrence is retained, so the feed remains the
-   * primary source and recovered requested matches fill gaps.
-   */
   const ownMatchIds = new Set(
     createdMatches.map((match) => String(match.id))
   );
@@ -838,9 +806,7 @@ export default function PlayClient() {
   for (const match of [...matches, ...requestedMatches]) {
     const matchId = String(match.id);
 
-    if (ownMatchIds.has(matchId)) {
-      continue;
-    }
+    if (ownMatchIds.has(matchId)) continue;
 
     const fingerprint = getMatchFingerprint(match);
 
@@ -902,11 +868,6 @@ export default function PlayClient() {
     <main>
       <section className="page-hero">
         <div className="container">
-          <GroupManagement
-            matches={visibleMatches}
-            createdMatches={createdMatches}
-          />
-
           <div className="eyebrow">Play on PACEE</div>
 
           <h1>Find something to play.</h1>
@@ -998,28 +959,8 @@ export default function PlayClient() {
               </p>
             ) : visibleCreatedMatches.length === 0 ? (
               !createdMatchesError && (
-                <div
-                  style={{
-                    padding: "24px",
-                    border: "1px dashed #d8d8d3",
-                    borderRadius: 12,
-                    textAlign: "center",
-                    color: "#666",
-                  }}
-                >
-                  <p style={{ margin: "0 0 12px" }}>
-                    {activeSport
-                      ? `You haven't created any ${activeSport} matches yet.`
-                      : "You haven't created any matches yet."}
-                  </p>
-
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    onClick={() => void openCreateMatch()}
-                  >
-                    + Create a Match
-                  </button>
+                <div className="empty-state">
+                  <p>You haven't created any matches yet.</p>
                 </div>
               )
             ) : (
@@ -1064,9 +1005,7 @@ export default function PlayClient() {
 
                           <div className="match-card-meta">
                             <span>{match.sport}</span>
-                            <span>
-                              {match.matchType.replace(/_/g, " ")}
-                            </span>
+                            <span>{match.matchType.replace(/_/g, " ")}</span>
                             <span>{formatSkillLevel(match.skillLevel)}</span>
                             <span>{match.visibility}</span>
                           </div>
@@ -1084,8 +1023,7 @@ export default function PlayClient() {
                             <b>{getSpotsText(match)}</b>
                             <br />
                             <small>
-                              {match.locationText ||
-                                "Location to be shared"}
+                              {match.locationText || "Location to be shared"}
                             </small>
                             <br />
                             <small>
@@ -1151,9 +1089,7 @@ export default function PlayClient() {
             <select
               aria-label="Filter by skill level"
               value={activeSkillLevel}
-              onChange={(event) =>
-                setActiveSkillLevel(event.target.value)
-              }
+              onChange={(event) => setActiveSkillLevel(event.target.value)}
               style={filterSelectStyle}
             >
               {SKILL_LEVEL_FILTERS.map((filter) => (
@@ -1166,9 +1102,7 @@ export default function PlayClient() {
             <select
               aria-label="Filter by match type"
               value={activeMatchType}
-              onChange={(event) =>
-                setActiveMatchType(event.target.value)
-              }
+              onChange={(event) => setActiveMatchType(event.target.value)}
               style={filterSelectStyle}
             >
               {MATCH_TYPE_FILTERS.map((filter) => (
@@ -1181,9 +1115,7 @@ export default function PlayClient() {
             <select
               aria-label="Filter by visibility"
               value={activeVisibility}
-              onChange={(event) =>
-                setActiveVisibility(event.target.value)
-              }
+              onChange={(event) => setActiveVisibility(event.target.value)}
               style={filterSelectStyle}
             >
               {VISIBILITY_FILTERS.map((filter) => (
@@ -1194,7 +1126,6 @@ export default function PlayClient() {
             </select>
           </div>
 
-          {/* Wait for the created-match list before displaying discovery. */}
           {loading || loadingCreatedMatches ? (
             <div className="listing-grid">
               {Array.from({ length: 6 }).map((_, index) => (
@@ -1323,9 +1254,7 @@ export default function PlayClient() {
 
                           <div className="match-card-meta">
                             <span>{match.sport}</span>
-                            <span>
-                              {match.matchType.replace(/_/g, " ")}
-                            </span>
+                            <span>{match.matchType.replace(/_/g, " ")}</span>
                             <span>{formatSkillLevel(match.skillLevel)}</span>
                             <span>{match.visibility}</span>
                           </div>
@@ -1343,8 +1272,7 @@ export default function PlayClient() {
                             <b>{getSpotsText(match)}</b>
                             <br />
                             <small>
-                              {match.locationText ||
-                                "Location to be shared"}
+                              {match.locationText || "Location to be shared"}
                             </small>
                           </span>
 
@@ -1402,23 +1330,50 @@ export default function PlayClient() {
           )}
         </div>
 
-        <button
-          type="button"
-          className="btn btn-primary"
-          onClick={() => void openCreateMatch()}
-          aria-label="Create a Match"
+        {/* Single floating action group; independent of match-list state. */}
+        <div
           style={{
             position: "fixed",
             right: 24,
             bottom: 24,
             zIndex: 1000,
-            borderRadius: 999,
-            padding: "14px 22px",
-            boxShadow: "0 6px 20px rgba(0, 0, 0, 0.2)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "flex-end",
+            flexWrap: "wrap",
+            gap: 10,
           }}
         >
-          + Create a Match
-        </button>
+          <Link
+            href="/groups"
+            className="btn btn-secondary"
+            style={{
+              borderRadius: 999,
+              padding: "14px 20px",
+              background: "#fff",
+              color: "#171715",
+              boxShadow: "0 6px 20px rgba(0, 0, 0, 0.12)",
+              textDecoration: "none",
+            }}
+          >
+            <span aria-hidden="true">👥 </span>
+            Groups
+          </Link>
+
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => void openCreateMatch()}
+            aria-label="Create a Match"
+            style={{
+              borderRadius: 999,
+              padding: "14px 22px",
+              boxShadow: "0 6px 20px rgba(0, 0, 0, 0.2)",
+            }}
+          >
+            + Create a Match
+          </button>
+        </div>
       </section>
 
       {showCreateMatch && (
