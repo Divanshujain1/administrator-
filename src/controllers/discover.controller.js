@@ -10,7 +10,11 @@ import { sendUnexpectedError } from "../utils/errorResponse.js";
 
 export const listPlayers = async (req, res) => {
   try {
-    const players = await getDiscoverPlayers(req.userId);
+    const city =
+      typeof req.query.city === "string" && req.query.city.trim()
+        ? req.query.city.trim()
+        : null;
+    const players = await getDiscoverPlayers(req.userId, { city });
     res.json({ players });
   } catch (err) {
     sendUnexpectedError(res, "listPlayers error", err, "Failed to fetch players");

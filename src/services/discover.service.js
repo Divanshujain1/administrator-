@@ -27,7 +27,7 @@ const firstNameOf = async (userId) => {
   return row?.first_name || "Someone";
 };
 
-export const getDiscoverPlayers = async (userId, limit = 30) => {
+export const getDiscoverPlayers = async (userId, { limit = 30, city = null } = {}) => {
   const [caller] = await sql`
     SELECT latitude, longitude FROM profiles WHERE user_id = ${userId}::uuid
   `;
@@ -35,6 +35,8 @@ export const getDiscoverPlayers = async (userId, limit = 30) => {
   // BOTH the caller and the candidate have coordinates.
   const callerLat = caller?.latitude ?? null;
   const callerLon = caller?.longitude ?? null;
+  const cityFilter =
+    typeof city === "string" && city.trim() ? city.trim().toLowerCase() : null;
 
   // Discover is ranked by the two signals that matter for finding someone to play
   // with: LOCATION and SPORTS.
@@ -97,6 +99,10 @@ export const getDiscoverPlayers = async (userId, limit = 30) => {
         SELECT blocker_id FROM user_blocks WHERE blocked_id = ${userId}::uuid
       )
       AND p.first_name IS NOT NULL
+      AND (
+        ${cityFilter}::text IS NULL
+        OR lower(trim(coalesce(p.city, ''))) = ${cityFilter}::text
+      )
     GROUP BY u.id, p.first_name, p.last_name, p.age, p.city, p.latitude, p.longitude,
              p.bio, p.skill_level, p.reliability_score, p.respect_score, p.matches_played
     HAVING COUNT(s.id) > 0
