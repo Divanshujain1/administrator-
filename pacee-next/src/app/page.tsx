@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import ActivityTabs from "@/components/ActivityTabs";
+import CityPulse from "@/components/CityPulse";
 import FindGameLink from "@/components/FindGameLink";
 import HeroNote from "@/components/HeroNote";
 import HeroStage from "@/components/HeroStage";
-import HomeMapClient from "@/components/HomeMapClient";
+import HomeEventsGrid from "@/components/HomeEventsGrid";
+import HomeVenueList from "@/components/HomeVenueList";
 import Reveal from "@/components/Reveal";
 import RevealLink from "@/components/RevealLink";
 import Ticker from "@/components/Ticker";
@@ -152,7 +154,7 @@ export default function HomePage() {
             </Reveal>
             <Reveal className="hero-actions">
               <Link className="btn btn-primary" href="/play">
-                Explore players →
+                Explore players
               </Link>
               <Link className="btn btn-white" href="/communities">
                 Explore squads
@@ -208,36 +210,7 @@ export default function HomePage() {
       </section>
 
       <section className="section">
-        <div className="container city-grid">
-          <div>
-            <Reveal className="eyebrow">Local by design</Reveal>
-            <Reveal as="h2" className="section-title">
-              See your city playing.
-            </Reveal>
-            <Reveal as="p" className="subhead">
-              PACEE turns a city into a live sports map — games, people, communities, venues and events in one place.
-            </Reveal>
-            <Reveal className="city-list">
-              <div className="city-item">
-                <b>Hinjewadi</b>
-                <span>14 games tonight</span>
-              </div>
-              <div className="city-item">
-                <b>Baner</b>
-                <span>9 games · 3 events</span>
-              </div>
-              <div className="city-item">
-                <b>Wakad</b>
-                <span>11 games · 82 active players</span>
-              </div>
-              <div className="city-item">
-                <b>Kothrud</b>
-                <span>7 games · 6 venues</span>
-              </div>
-            </Reveal>
-          </div>
-          <HomeMapClient />
-        </div>
+        <CityPulse />
       </section>
 
       <section className="section">
@@ -300,52 +273,10 @@ export default function HomePage() {
               </Reveal>
             </div>
             <RevealLink className="btn btn-dark" href="/events">
-              Explore events →
+              Explore events
             </RevealLink>
           </div>
-          <div className="event-grid">
-            <RevealLink aria-label="Open Padel Mixer event details" className="event-large with-image" href="/padel-mixer">
-              <img alt="PACEE Padel Mixer" className="event-cover" src="/assets/padel-mixer-current.png" />
-              <div className="fill">16 players</div>
-              <div className="event-content">
-                <div className="event-meta">
-                  <span>SUN 21 SEP 2026</span>
-                  <span>DEUCE&SMASH · BANER</span>
-                  <span>PADEL</span>
-                </div>
-                <h3>Padel Mixer</h3>
-                <div className="event-meta">
-                  <span>5:00 PM – 8:00 PM</span>
-                  <span>Refreshments provided</span>
-                  <span>Play · Meet · Connect</span>
-                </div>
-              </div>
-            </RevealLink>
-            <div className="event-small">
-              <Reveal as="article" className="event-mini orange">
-                <span className="visual-tag">SOCIAL</span>
-                <div style={{ position: "absolute", bottom: 22 }}>
-                  <h3>Sunday Badminton Mixer</h3>
-                  <div className="event-meta">
-                    <span>48 players</span>
-                    <span>Beginner friendly</span>
-                  </div>
-                </div>
-                <span className="demo-badge">DEMO</span>
-              </Reveal>
-              <Reveal as="article" className="event-mini">
-                <span className="visual-tag">OPEN DAY</span>
-                <div style={{ position: "absolute", bottom: 22 }}>
-                  <h3>Pickleball Discovery Day</h3>
-                  <div className="event-meta">
-                    <span>Free entry</span>
-                    <span>Wakad</span>
-                  </div>
-                </div>
-                <span className="demo-badge">DEMO</span>
-              </Reveal>
-            </div>
-          </div>
+          <HomeEventsGrid />
         </div>
       </section>
 
@@ -359,35 +290,7 @@ export default function HomePage() {
             <Reveal as="p" className="subhead">
               Browse venues around the same way you browse games — by sport, distance, availability and real player activity.
             </Reveal>
-            <Reveal className="venue-list">
-              <article className="venue-row">
-                <span className="demo-badge">DEMO</span>
-                <div className="venue-thumb"></div>
-                <div>
-                  <h3>Arena 45</h3>
-                  <p>Football · Box Cricket · Hinjewadi · 4.8★</p>
-                </div>
-                <span className="price">₹900/hr</span>
-              </article>
-              <article className="venue-row">
-                <span className="demo-badge">DEMO</span>
-                <div className="venue-thumb" style={{ background: "linear-gradient(135deg,#FA4402,#ff9568)" }}></div>
-                <div>
-                  <h3>Shuttle House</h3>
-                  <p>6 badminton courts · Baner · Available tonight</p>
-                </div>
-                <span className="price">₹450/hr</span>
-              </article>
-              <article className="venue-row">
-                <span className="demo-badge">DEMO</span>
-                <div className="venue-thumb" style={{ background: "linear-gradient(135deg,#173E32,#5f9d80)" }}></div>
-                <div>
-                  <h3>Pickle District</h3>
-                  <p>Pickleball · Café · Parking · Wakad</p>
-                </div>
-                <span className="price">₹600/hr</span>
-              </article>
-            </Reveal>
+            <HomeVenueList />
           </div>
           <Reveal className="venue-feature">
             <div className="eyebrow">For venue owners</div>
@@ -422,66 +325,6 @@ export default function HomePage() {
               <div className="screen-chart"></div>
             </div>
           </Reveal>
-        </div>
-      </section>
-
-      <section className="section stories">
-        <div className="container">
-          <Reveal className="eyebrow">Proof should look like behaviour</Reveal>
-          <Reveal as="h2" className="section-title">
-            Community stories, not generic testimonials.
-          </Reveal>
-          <div className="story-grid">
-            <Reveal as="article" className="story">
-              <span className="demo-badge">DEMO</span>
-              <div className="quote">“Moved to Pune. Played three days later.”</div>
-              <div className="result">
-                <div>
-                  <strong>7</strong>
-                  <span>Games</span>
-                </div>
-                <div>
-                  <strong>12</strong>
-                  <span>Teammates</span>
-                </div>
-                <div>
-                  <strong>1</strong>
-                  <span>Squad</span>
-                </div>
-              </div>
-              <div className="who">Rahul · Football</div>
-            </Reveal>
-            <Reveal as="article" className="story">
-              <span className="demo-badge">DEMO</span>
-              <div className="quote">“Our Friday football stopped getting cancelled.”</div>
-              <div className="result">
-                <div>
-                  <strong>31</strong>
-                  <span>Matches</span>
-                </div>
-                <div>
-                  <strong>88%</strong>
-                  <span>Attendance</span>
-                </div>
-              </div>
-              <div className="who">Weekend Ballers · Hinjewadi</div>
-            </Reveal>
-            <Reveal as="article" className="story">
-              <span className="demo-badge">DEMO</span>
-              <div className="quote">“One game turned into a regular group.”</div>
-              <div className="result">
-                <div>
-                  <strong>16</strong>
-                  <span>Players</span>
-                </div>
-                <div>
-                  <strong>3</strong>
-                  <span>Repeat sessions</span>
-                </div>
-              </div>
-              <div className="who">PACEE Community · DEMO</div>
-            </Reveal>
-          </div>
         </div>
       </section>
 

@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import {
-  eventTypeLabel,
   formatEventTime,
   spotsLeft,
   type PaceeEvent,
@@ -189,25 +188,24 @@ export default function HeroStage() {
           href={`/events/${featured.id}`}
         >
           <div className="card-top">
-            <span className="sport-chip">
-              {eventTypeLabel(featured.type).toUpperCase()}
-            </span>
+            <span className="sport-chip">{featured.sport.toUpperCase()}</span>
+            <span className="small">{featured.city}</span>
           </div>
           <h3 className="match-title">
             {featured.title} · {featured.venue}
           </h3>
           <div className="match-meta">
-            {relativeWhen(featured.date, featured.startTime, featured.endTime)} ·{" "}
-            {featured.registeredCount}/{featured.capacity} players
+            {relativeWhen(featured.date, featured.startTime, featured.endTime)}
+            {featured.skillLevel ? ` · ${featured.skillLevel}` : ""}
           </div>
           <div className="join-row">
-            <span>
-              {featured.fee > 0
-                ? `From ₹${featured.fee.toLocaleString("en-IN")}`
-                : featured.highlights?.[0] || "Free entry"}
+            <span className="small">
+              {featured.registeredCount}/{featured.capacity} registered
             </span>
             <span className="mini-btn">
-              {spotsLeft(featured) > 0 ? "View event" : "Full"}
+              {spotsLeft(featured) > 0
+                ? `${spotsLeft(featured)} spots left`
+                : "Full"}
             </span>
           </div>
         </Link>
