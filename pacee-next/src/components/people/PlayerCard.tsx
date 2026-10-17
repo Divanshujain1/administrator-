@@ -45,7 +45,9 @@ export default function PlayerCard({
       <div className="player-card-body">
         <div className="player-card-name">
           <h3>{name}</h3>
-          {player.age ? <span>{player.age}</span> : null}
+          {player.age != null && player.age > 0 && player.age < 120 ? (
+            <span>{player.age}</span>
+          ) : null}
         </div>
         {location ? <div className="player-card-meta">{location}</div> : null}
         {player.sports?.length ? (

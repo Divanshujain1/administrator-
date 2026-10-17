@@ -1,0 +1,262 @@
+"use client";
+
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import { avatarGradient, initialsFromName, type DiscoverPlayer } from "@/lib/people";
+import type { Connection } from "@/lib/profile";
+
+type CardPerson = {
+  id: string;
+  name: string;
+  city: string | null;
+  sports: string[];
+  respectScore?: number;
+  reliabilityScore?: number;
+  matchesPlayed?: number;
+  subtitle: string;
+  isNew?: boolean;
+  cta: string;
+};
+
+function toConnectionCard(connection: Connection): CardPerson {
+  const { partner } = connection;
+  const sports = partner.sports || [];
+  return {
+    id: partner.id,
+    name: partner.displayName || "Player",
+    city: partner.city,
+    sports,
+    respectScore: partner.respectScore,
+    reliabilityScore: partner.reliabilityScore,
+    matchesPlayed: partner.matchesPlayed,
+    subtitle: partner.city?.trim() || "Connected on PACEE",
+    isNew: connection.isNew,
+    cta: "View profile",
+  };
+}
+
+function toSuggestionCard(player: DiscoverPlayer): CardPerson {
+  const sports = player.sports || [];
+  return {
+    id: player.id,
+    name: player.displayName || "Player",
+    city: player.city || null,
+    sports,
+    respectScore: player.respectScore,
+    reliabilityScore: player.reliabilityScore,
+    matchesPlayed: player.matchesPlayed,
+    subtitle: player.skillLevel?.trim() || player.city?.trim() || "On PACEE",
+    cta: "Say hello",
+  };
+}
+
+function matchesQuery(person: CardPerson, query: string) {
+  if (!query) return true;
+  const haystack = [person.name, person.city || "", person.subtitle, ...person.sports]
+    .join(" ")
+    .toLowerCase();
+  return haystack.includes(query);
+}
+
+function scoreTone(score: number | undefined) {
+  if (score == null || !Number.isFinite(score)) return "muted";
+  if (score >= 4.5) return "high";
+  if (score >= 3.5) return "mid";
+  return "low";
+}
+
+function PersonCard({ person }: { person: CardPerson }) {
+  const visibleSports = person.sports.slice(0, 3);
+  const extraSports = Math.max(0, person.sports.length - visibleSports.length);
+  const respect = person.respectScore;
+  const tone = scoreTone(respect);
+
+  return (
+    <article className="conn-card">
+      <div className="conn-card-top">
+        <div className="conn-card-avatar" style={{ background: avatarGradient(person.id) }}>
+          {initialsFromName(person.name)}
+        </div>
+        <div className="conn-card-identity">
+          <div className="conn-card-name-row">
+            <h3>{person.name}</h3>
+            {person.isNew ? <span className="conn-card-new">New</span> : null}
+          </div>
+          <p className="conn-card-sub">{person.subtitle}</p>
+        </div>
+      </div>
+
+      <div className="conn-card-meta">
+        {respect != null ? (
+          <span className={`conn-card-score ${tone}`} title="Respect score">
+            ★ {Number(respect).toFixed(1)}
+          </span>
+        ) : null}
+        {person.city ? (
+          <span className="conn-card-city">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path
+                d="M12 21s7-5.4 7-11.2A7 7 0 1 0 5 9.8C5 15.6 12 21 12 21Z"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinejoin="round"
+              />
+              <circle cx="12" cy="9.5" r="2.2" fill="currentColor" />
+            </svg>
+            {person.city}
+          </span>
+        ) : null}
+      </div>
+
+      {(person.matchesPlayed != null || person.reliabilityScore != null) && (
+        <div className="conn-card-stats">
+          {person.matchesPlayed != null ? (
+            <span>{person.matchesPlayed} matches played</span>
+          ) : null}
+          {person.reliabilityScore != null ? (
+            <span>{Math.round(Number(person.reliabilityScore))}% reliable</span>
+          ) : null}
+        </div>
+      )}
+
+      {visibleSports.length ? (
+        <div className="conn-card-tags">
+          {visibleSports.map((sport) => (
+            <span key={sport} className="conn-card-tag">
+              {sport}
+            </span>
+          ))}
+          {extraSports > 0 ? <span className="conn-card-tag muted">+{extraSports}</span> : null}
+        </div>
+      ) : null}
+
+      <div className="conn-card-foot">
+        <span className="conn-card-foot-note">Ready to play</span>
+        <Link className="btn btn-primary conn-card-cta" href={`/user/${person.id}`}>
+          {person.cta}
+        </Link>
+      </div>
+    </article>
+  );
+}
+
+type ConnectionsPaneProps = {
+  connections: Connection[];
+  suggestions: DiscoverPlayer[];
+  loading?: boolean;
+};
+
+export default function ConnectionsPane({
+  connections,
+  suggestions,
+  loading = false,
+}: ConnectionsPaneProps) {
+  const [query, setQuery] = useState("");
+  const normalized = query.trim().toLowerCase();
+
+  const connectionCards = useMemo(
+    () => connections.map(toConnectionCard).filter((person) => matchesQuery(person, normalized)),
+    [connections, normalized],
+  );
+
+  const suggestionCards = useMemo(() => {
+    const connectedIds = new Set(connections.map((row) => row.partner.id));
+    return suggestions
+      .filter((player) => !connectedIds.has(player.id))
+      .map(toSuggestionCard)
+      .filter((person) => matchesQuery(person, normalized))
+      .slice(0, 12);
+  }, [connections, suggestions, normalized]);
+
+  const emptyConnections = connections.length === 0;
+  const showSuggestions = emptyConnections;
+
+  if (loading) {
+    return <div className="people-loading">Loading connections…</div>;
+  }
+
+  return (
+    <div className="connections-pane">
+      <div className="connections-search-wrap">
+        <label className="connections-search">
+          <svg
+            className="connections-search-icon"
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            aria-hidden="true"
+          >
+            <circle cx="11" cy="11" r="7" stroke="currentColor" strokeWidth="1.8" />
+            <path
+              d="M20 20l-3.5-3.5"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+            />
+          </svg>
+          <input
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Find friends or make new ones"
+            aria-label="Find friends or make new ones"
+            autoComplete="off"
+          />
+        </label>
+      </div>
+
+      {!emptyConnections ? (
+        <div className="connections-section">
+          <div className="connections-section-head">
+            <h2 className="connections-section-title">Your connections</h2>
+            <span className="connections-count">{connections.length}</span>
+          </div>
+          {connectionCards.length ? (
+            <div className="connections-grid">
+              {connectionCards.map((person) => (
+                <PersonCard key={person.id} person={person} />
+              ))}
+            </div>
+          ) : (
+            <p className="connections-empty-copy">No connections match “{query.trim()}”.</p>
+          )}
+        </div>
+      ) : (
+        <div className="connections-section">
+          <div className="connections-section-head">
+            <h2 className="connections-section-title">No connections yet</h2>
+          </div>
+          <p className="connections-empty-copy">
+            When someone accepts your Play Call, they’ll show up here. Meanwhile, meet a few people
+            nearby.
+          </p>
+        </div>
+      )}
+
+      {showSuggestions ? (
+        <div className="connections-section">
+          <div className="connections-section-head">
+            <h2 className="connections-section-title">Best for you</h2>
+            {suggestionCards.length ? (
+              <span className="connections-count">{suggestionCards.length}</span>
+            ) : null}
+          </div>
+          {suggestionCards.length ? (
+            <div className="connections-grid">
+              {suggestionCards.map((person) => (
+                <PersonCard key={person.id} person={person} />
+              ))}
+            </div>
+          ) : (
+            <p className="connections-empty-copy">
+              {normalized
+                ? `No suggestions match “${query.trim()}”.`
+                : "No suggestions right now — try Discover."}
+            </p>
+          )}
+        </div>
+      ) : null}
+    </div>
+  );
+}

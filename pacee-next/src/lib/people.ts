@@ -136,8 +136,14 @@ export function avatarGradient(seed: string) {
   return AVATAR_GRADIENTS[Math.abs(hash) % AVATAR_GRADIENTS.length];
 }
 
-export function fetchDiscoverPlayers(token: string) {
-  return api<{ players: DiscoverPlayer[] }>("/api/v1/discover/players", { token }).then((data) => data.players);
+export function fetchDiscoverPlayers(token: string, opts?: { city?: string }) {
+  const params = new URLSearchParams();
+  if (opts?.city?.trim()) params.set("city", opts.city.trim());
+  const qs = params.toString();
+  return api<{ players: DiscoverPlayer[] }>(
+    `/api/v1/discover/players${qs ? `?${qs}` : ""}`,
+    { token },
+  ).then((data) => data.players);
 }
 
 export function swipePass(token: string, swipeeId: string) {

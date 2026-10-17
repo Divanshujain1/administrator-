@@ -23,6 +23,7 @@ import {
 type LocationContextValue = {
   city: string;
   setCity: (city: string) => void;
+  clearCity: () => void;
   coords: Coords | null;
   clearCoords: () => void;
   geoStatus: GeoStatus;
@@ -66,7 +67,8 @@ export function LocationProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const stored = readStoredCity();
-    if (stored) {
+    // null = first visit (keep default / profile). "" = user cleared to All cities.
+    if (stored !== null) {
       setCityState(stored);
       return;
     }
@@ -100,10 +102,15 @@ export function LocationProvider({ children }: { children: ReactNode }) {
   }, [reloadCities]);
 
   const setCity = useCallback((next: string) => {
-    const trimmed = next.trim() || DEFAULT_CITY;
+    const trimmed = next.trim();
     setCityState(trimmed);
     writeStoredCity(trimmed);
     // Manual city choice does not clear GPS; they remain independent.
+  }, []);
+
+  const clearCity = useCallback(() => {
+    setCityState("");
+    writeStoredCity("");
   }, []);
 
   const clearCoords = useCallback(() => {
@@ -123,6 +130,7 @@ export function LocationProvider({ children }: { children: ReactNode }) {
     () => ({
       city,
       setCity,
+      clearCity,
       coords,
       clearCoords,
       geoStatus,
@@ -136,6 +144,7 @@ export function LocationProvider({ children }: { children: ReactNode }) {
     [
       city,
       setCity,
+      clearCity,
       coords,
       clearCoords,
       geoStatus,

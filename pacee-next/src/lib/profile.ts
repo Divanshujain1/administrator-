@@ -126,7 +126,17 @@ export function fetchMyGroups(token: string) {
 export type SportOption = { id: number; name: string };
 export type Connection = {
   connectionId: string;
-  partner: { id: string; displayName: string; city: string | null; sports: string[] };
+  connectedAt?: string;
+  isNew?: boolean;
+  partner: {
+    id: string;
+    displayName: string;
+    city: string | null;
+    sports: string[];
+    reliabilityScore?: number;
+    respectScore?: number;
+    matchesPlayed?: number;
+  };
 };
 export type Booking = {
   id: string;

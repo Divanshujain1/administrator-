@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import LocationControl from "@/components/LocationControl";
-import ConnectionRow from "@/components/people/ConnectionRow";
+import { useLocationPreference } from "@/components/LocationProvider";
+import ConnectionsPane from "@/components/people/ConnectionsPane";
 import SwipeDeck from "@/components/people/SwipeDeck";
 import { ApiError } from "@/lib/api";
 import { authMessage } from "@/lib/auth";
@@ -24,6 +25,7 @@ type Decision = { type: "skip"; playerId: string };
 
 export default function DiscoverPage() {
   const { ready, token, profile } = useAuth();
+  const { city } = useLocationPreference();
   const [tab, setTab] = useState<Tab>("discover");
   const [players, setPlayers] = useState<DiscoverPlayer[]>([]);
   const [index, setIndex] = useState(0);
@@ -51,7 +53,10 @@ export default function DiscoverPage() {
     setLoadingPlayers(true);
     setError("");
     try {
-      const [list, sports] = await Promise.all([fetchDiscoverPlayers(token), fetchSports(token)]);
+      const [list, sports] = await Promise.all([
+        fetchDiscoverPlayers(token, city.trim() ? { city: city.trim() } : undefined),
+        fetchSports(token),
+      ]);
       setPlayers(list);
       setCatalog(sports.sports || []);
       setIndex(0);
@@ -61,7 +66,7 @@ export default function DiscoverPage() {
     } finally {
       setLoadingPlayers(false);
     }
-  }, [token]);
+  }, [token, city]);
 
   const loadConnections = useCallback(async () => {
     if (!token) return;
@@ -85,17 +90,27 @@ export default function DiscoverPage() {
   }, [tab, token, loadConnections]);
 
   useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [tab]);
+
+  useEffect(() => {
     const html = document.documentElement;
     const body = document.body;
     const prevHtml = html.style.overflow;
     const prevBody = body.style.overflow;
-    html.style.overflow = "hidden";
-    body.style.overflow = "hidden";
+    // Discover deck needs a locked viewport; Connections scrolls like other pages.
+    if (tab === "discover") {
+      html.style.overflow = "hidden";
+      body.style.overflow = "hidden";
+    } else {
+      html.style.overflow = "";
+      body.style.overflow = "";
+    }
     return () => {
       html.style.overflow = prevHtml;
       body.style.overflow = prevBody;
     };
-  }, []);
+  }, [tab]);
 
   const sportIdFor = useCallback(
     (player: DiscoverPlayer) => {
@@ -165,32 +180,32 @@ export default function DiscoverPage() {
             <div className="eyebrow">People on PACEE</div>
             <h1>Find someone to play with.</h1>
             <p className="subhead">Skip who isn’t a fit. Send a Play Call when you want a game.</p>
-            <div className="people-hero-tools">
-              <LocationControl />
-            </div>
           </div>
-          {ready && token ? (
-            <div className="people-tabs" role="tablist">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={tab === "discover"}
-                className={`people-tab${tab === "discover" ? " on" : ""}`}
-                onClick={() => setTab("discover")}
-              >
-                Discover
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={tab === "connections"}
-                className={`people-tab${tab === "connections" ? " on" : ""}`}
-                onClick={() => setTab("connections")}
-              >
-                Connections
-              </button>
-            </div>
-          ) : null}
+          <div className="people-hero-aside">
+            <LocationControl />
+            {ready && token ? (
+              <div className="people-tabs" role="tablist">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === "discover"}
+                  className={`people-tab${tab === "discover" ? " on" : ""}`}
+                  onClick={() => setTab("discover")}
+                >
+                  Discover
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === "connections"}
+                  className={`people-tab${tab === "connections" ? " on" : ""}`}
+                  onClick={() => setTab("connections")}
+                >
+                  Connections
+                </button>
+              </div>
+            ) : null}
+          </div>
         </div>
       </section>
     ),
@@ -228,7 +243,9 @@ export default function DiscoverPage() {
   }
 
   return (
-    <main className="people-page people-page-fit">
+    <main
+      className={`people-page people-page-fit${tab === "connections" ? " people-page-connections" : ""}`}
+    >
       {hero}
       <section className="people-body">
         <div className="container people-body-inner">
@@ -257,19 +274,12 @@ export default function DiscoverPage() {
                 onBlockedPlay={() => showToast("No shared sport — skip or open their profile")}
               />
             )
-          ) : loadingConnections ? (
-            <div className="people-loading">Loading connections…</div>
-          ) : connections.length === 0 ? (
-            <div className="people-deck-empty" style={{ margin: "0 auto" }}>
-              <h3>No connections yet</h3>
-              <p>When someone accepts your Play Call, they’ll show up here.</p>
-            </div>
           ) : (
-            <div className="connections-list">
-              {connections.map((connection) => (
-                <ConnectionRow key={connection.connectionId} connection={connection} />
-              ))}
-            </div>
+            <ConnectionsPane
+              connections={connections}
+              suggestions={players}
+              loading={loadingConnections}
+            />
           )}
         </div>
       </section>
