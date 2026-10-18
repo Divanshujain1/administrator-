@@ -20,15 +20,15 @@ export default function Footer() {
           </div>
           <div>
             <h4>For business</h4>
-            <Link href="/business">Venue Partners</Link>
-            <Link href="/business#venueos">VenueOS</Link>
-            <Link href="/business#organizers">Power Organisers</Link>
+            <Link href="/business">VenueOS</Link>
+            <Link href="/business#capabilities">Capabilities</Link>
+            <Link href="/business#enquire">Enquire</Link>
           </div>
           <div>
             <h4>PACEE</h4>
             <Link href="/about">About</Link>
             <a href="#">Safety</a>
-            <Link href="/business#join">Careers</Link>
+            <a href="mailto:hello@pacee.in?subject=PACEE%20careers">Careers</a>
             <a href="mailto:hello@pacee.in">Contact</a>
           </div>
           <div>

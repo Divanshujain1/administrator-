@@ -1,136 +1,159 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import Reveal from "@/components/Reveal";
+import VenueOsHeroDemo from "@/app/business/VenueOsHeroDemo";
+import {
+  venueOsCapabilities,
+  venueOsEnquire,
+  venueOsSections,
+} from "@/data/venueos";
 
 export const metadata: Metadata = {
-  title: "For Business — PACEE",
-  description: "PACEE for venues, organisers and people building sport.",
+  title: "VenueOS — For Business",
+  description:
+    "VenueOS is the beta operations workspace for sports venues — bookings, memberships, events, staff, and more. Enquire about early access.",
 };
+
+const featured = venueOsCapabilities.filter((c) => c.featured);
+const rest = venueOsCapabilities.filter((c) => !c.featured);
 
 export default function BusinessPage() {
   return (
-    <main>
-      <section className="page-hero">
+    <main className="venueos-page">
+      <section className="page-hero venueos-hero">
         <div className="container">
-          <div className="business-hero">
-            <div className="business-grid">
-              <div>
-                <div className="eyebrow">PACEE for business</div>
-                <h1>
-                  Build sport with us.
-                </h1>
-                <p className="subhead" style={{ color: "rgba(255,255,255,.63)" }}>
-                  For venues, organisers and people who want to help build better sports communities. We’re opening early conversations before the full business platform launches.
-                </p>
-                <div className="hero-actions">
-                  <a className="btn btn-primary" href="#contact">
-                    Partner with PACEE →
-                  </a>
-                  <a className="btn btn-white" href="#organizers">
-                    Power Organisers
-                  </a>
-                </div>
-              </div>
-              <div className="business-visual">
-                <div className="screen venue-teaser-screen">
-                  <div className="screen-top">
-                    <span>PACEE BUSINESS</span>
-                    <span>EARLY ACCESS</span>
-                  </div>
-                  <div className="screen-kpis">
-                    <div className="screen-kpi">
-                      <b>VENUE</b>
-                      <span>PARTNERS</span>
-                    </div>
-                    <div className="screen-kpi">
-                      <b>PO</b>
-                      <span>ORGANISERS</span>
-                    </div>
-                    <div className="screen-kpi">
-                      <b>TEAM</b>
-                      <span>JOIN US</span>
-                    </div>
-                  </div>
-                  <div className="screen-chart"></div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section className="section" id="venueos">
-        <div className="container">
-          <div className="eyebrow">Coming for venue partners</div>
-          <h2 className="section-title">A better way to run and grow a sports venue.</h2>
-          <p className="subhead">
-            VenueOS is coming. We’re keeping the public story simple for now: better operations, stronger community connection and a more useful relationship between venues and players.
-          </p>
-          <div className="numbers">
-            <Reveal as="article" className="number-card">
-              <strong>01</strong>
-              <h3>Venue Partners</h3>
-              <p>Join PACEE early and help shape the venue-side experience before launch.</p>
-            </Reveal>
-            <Reveal as="article" className="number-card">
-              <strong>02</strong>
-              <h3>Early Access</h3>
-              <p>Get updates and be considered for pilot launches and venue collaborations.</p>
-            </Reveal>
-            <Reveal as="article" className="number-card">
-              <strong>03</strong>
-              <h3>Community-led Growth</h3>
-              <p>Connect the places people play with the people and events that keep them active.</p>
-            </Reveal>
-          </div>
-        </div>
-      </section>
-
-      <section className="section" id="organizers" style={{ background: "#FA4402", color: "#fff" }}>
-        <div className="container">
-          <div className="problem-grid">
+          <div className="venueos-hero-grid">
             <div>
-              <div className="eyebrow">Power Organisers</div>
-              <h2 className="section-title">Host games. Build communities.</h2>
-            </div>
-            <div>
-              <p className="business-lead">
-                Power Organisers are hosts, captains, team leaders and event organisers who bring people together. PACEE plans to support great organisers with better visibility, coordination tools and an incentive model as the ecosystem grows.
+              <div className="venueos-badge-row">
+                <span className="eyebrow">VenueOS</span>
+                <span className="venueos-beta">Beta</span>
+              </div>
+              <h1>Your venue. Every operation. One system.</h1>
+              <p className="venueos-hero-copy">
+                From bookings and facilities to memberships, academies, events, and staff
+                permissions, VenueOS brings your sports business together in one workspace.
               </p>
-              <a className="btn btn-white" href="#contact">
-                Register interest →
-              </a>
+              <div className="hero-actions">
+                <a className="btn btn-primary" href={`#${venueOsSections.capabilities}`}>
+                  Explore VenueOS
+                </a>
+                <a className="btn btn-dark" href={venueOsEnquire.href}>
+                  {venueOsEnquire.label}
+                </a>
+              </div>
+              <p className="venueos-enquire-note">{venueOsEnquire.note}</p>
             </div>
+
+            <VenueOsHeroDemo />
           </div>
         </div>
       </section>
 
-      <section className="section" id="join">
+      <section className="section venueos-capabilities" id={venueOsSections.capabilities}>
         <div className="container">
-          <div className="eyebrow">Join our startup</div>
-          <h2 className="section-title">Want to build PACEE with us?</h2>
-          <p className="subhead">
-            We’re interested in people who care about sport, product, design, community and operations. If that sounds like you, start a conversation with the team.
-          </p>
-          <a className="btn btn-dark" href="#contact">
-            I’m interested →
-          </a>
+          <div className="venueos-section-head">
+            <div className="eyebrow">Capabilities</div>
+            <h2 className="section-title">What VenueOS covers today</h2>
+            <p className="subhead">
+              Built for turf and court operators, multi-sport clubs, academies, and organisations
+              running one or many venues — with honest scope on what is ready versus still growing.
+            </p>
+          </div>
+
+          <div className="venueos-feature-strip">
+            {featured.map((item) => (
+              <Reveal as="article" key={item.id} className="venueos-feature">
+                <h3>{item.title}</h3>
+                <p>{item.body}</p>
+              </Reveal>
+            ))}
+          </div>
+
+          <div className="venueos-cap-list">
+            {rest.map((item, index) => (
+              <Reveal as="article" key={item.id} className="venueos-cap-row">
+                <span className="venueos-cap-index">{String(index + 1).padStart(2, "0")}</span>
+                <div>
+                  <h3>{item.title}</h3>
+                  <p>{item.body}</p>
+                </div>
+              </Reveal>
+            ))}
+          </div>
         </div>
       </section>
 
-      <section className="section identity" id="contact">
-        <div className="container">
-          <div className="eyebrow">Contact PACEE</div>
-          <h2 className="section-title">Venue partner, organiser or future teammate?</h2>
-          <p className="subhead">
-            Use PACEE’s official contact details here for venue partnerships, Power Organiser interest, hiring and general business conversations.
-          </p>
-          <div className="hero-actions">
-            <a className="btn btn-primary" href="#">
-              Business enquiry →
+      <section className="section venueos-multi" id={venueOsSections.multiVenue}>
+        <div className="container venueos-multi-grid">
+          <div>
+            <div className="eyebrow">Multi-venue</div>
+            <h2 className="section-title">One organisation. Many venues. Clear access.</h2>
+            <p className="subhead">
+              Manage your organisation&apos;s venues while giving every team member access
+              appropriate to their responsibilities. Staff invitations specify a venue and role;
+              active assignments determine what they can see and do.
+            </p>
+          </div>
+          <figure className="venueos-tree-figure">
+            <figcaption className="venueos-diagram-label">
+              Access model diagram — organisation → venues → roles
+            </figcaption>
+            <div
+              className="venueos-tree venueos-diagram"
+              role="img"
+              aria-label="Diagram: one organisation contains multiple venues; staff roles such as owner, manager, staff, and finance team are assigned per venue."
+            >
+              <div className="venueos-tree-node root">Organisation</div>
+              <div className="venueos-tree-connector" aria-hidden="true" />
+              <div className="venueos-tree-branches">
+                <div className="venueos-tree-node">Venue A</div>
+                <div className="venueos-tree-node">Venue B</div>
+                <div className="venueos-tree-node">Venue C</div>
+              </div>
+              <div className="venueos-tree-connector short" aria-hidden="true" />
+              <div className="venueos-tree-staff">
+                <span>Owner</span>
+                <span>Manager</span>
+                <span>Staff</span>
+                <span>Finance team</span>
+              </div>
+            </div>
+          </figure>
+        </div>
+      </section>
+
+      <section className="section venueos-pacee" id={venueOsSections.pacee}>
+        <div className="container venueos-pacee-grid">
+          <div>
+            <div className="eyebrow">PACEE + VenueOS</div>
+            <h2 className="section-title">Players on PACEE. Operations on VenueOS.</h2>
+            <p className="subhead">
+              PACEE is the player-facing experience for finding games and community. VenueOS is the
+              operational workspace for the business running the venue. Together they connect the
+              places people play with the people who run them.
+            </p>
+            <Link className="btn btn-white" href="/">
+              Explore PACEE for players
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      <section className="section venueos-enquire" id={venueOsSections.enquire}>
+        <div className="container venueos-enquire-wrap">
+          <div>
+            <div className="eyebrow">Early access</div>
+            <h2 className="section-title">Bring your venue operations together.</h2>
+            <p className="subhead">
+              Discover how VenueOS can help you manage your sports business from one workspace.
+              We&apos;re in beta and taking early conversations with venue owners and operators.
+            </p>
+          </div>
+          <div className="venueos-enquire-actions">
+            <a className="btn btn-primary" href={venueOsEnquire.href}>
+              {venueOsEnquire.label}
             </a>
-            <a className="btn btn-white" href="#">
-              Join PACEE →
-            </a>
+            <p className="venueos-enquire-note">{venueOsEnquire.note}</p>
           </div>
         </div>
       </section>

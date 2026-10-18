@@ -55,7 +55,7 @@
 .people-detail-shared{display:flex;align-items:center;gap:6px;width:100%;box-sizing:border-box;padding:10px 14px;border-radius:14px;background:#fff3e8;color:var(--ink);font-size:var(--text-meta);font-weight:700;margin-bottom:14px}
 .people-detail-shared strong{color:var(--orange)}
 .people-detail-shared.muted{background:var(--soft);color:var(--muted)}
-.people-detail-bio{margin:0 0 14px;font-size:var(--text-title);line-height:var(--lh-title);letter-spacing:var(--track-title);font-weight:400;color:var(--muted);max-width:none}
+.people-detail-bio{margin:0 0 14px;font-size:var(--text-meta);line-height:1.4;letter-spacing:normal;font-weight:700;color:var(--muted);max-width:none}
 .people-detail-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:auto;padding-top:16px;align-items:center}
 .people-detail-actions .btn{height:44px;padding:0 16px;font-size:13px}
 .people-detail .player-kpis{margin-top:4px;margin-bottom:4px}
