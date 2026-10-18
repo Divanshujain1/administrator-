@@ -413,7 +413,7 @@ export default function MatchDetailClient({
       const token = await getAuthToken();
 
       if (!token) {
-        window.location.href = "/login";
+        window.location.href = "/signin";
         return;
       }
 
@@ -666,6 +666,9 @@ export default function MatchDetailClient({
         <section className="section">
           <div className="container">
             <div className="empty-state">
+              <Link href="/play" className="page-back-link">
+                ← Back to Play
+              </Link>
               <h3>Unable to load match</h3>
               <p>{error}</p>
 
@@ -678,12 +681,8 @@ export default function MatchDetailClient({
                   Try again
                 </button>
 
-                <Link href="/login" className="btn btn-secondary">
+                <Link href="/signin" className="btn btn-secondary">
                   Sign in
-                </Link>
-
-                <Link href="/play" className="btn btn-secondary">
-                  Back to Play
                 </Link>
               </div>
             </div>
@@ -715,7 +714,7 @@ export default function MatchDetailClient({
     <main className="match-detail-page">
       <section className="match-detail-hero">
         <div className="container">
-          <Link href="/play" className="match-back-link">
+          <Link href="/play" className="page-back-link match-back-link">
             ← Back to Play
           </Link>
 

@@ -1,6 +1,7 @@
 import {
   createUserWithEmailAndPassword,
   EmailAuthProvider,
+  getAdditionalUserInfo,
   linkWithCredential,
   onAuthStateChanged,
   sendPasswordResetEmail,
@@ -53,9 +54,30 @@ export async function loginWithPhone(phone: string, password: string) {
   return syncWithBackend(cred.user, { provider: "email" });
 }
 
-export async function loginWithGoogle() {
+/** Thrown when Google is used on Sign in for an email that has no PACEE account yet. */
+export const ACCOUNT_DOES_NOT_EXIST_CODE = "ACCOUNT_DOES_NOT_EXIST";
+
+export const ACCOUNT_DOES_NOT_EXIST_MESSAGE =
+  "No PACEE account was found for the given gmail.";
+
+export async function loginWithGoogle(options: { allowCreate?: boolean } = {}) {
+  const allowCreate = options.allowCreate === true;
   const { auth, googleProvider } = await getFirebaseClient();
   const cred = await signInWithPopup(auth, googleProvider);
+  const isNewFirebaseUser = getAdditionalUserInfo(cred)?.isNewUser === true;
+
+  // Sign-in tab must not auto-create accounts via Google.
+  if (!allowCreate && isNewFirebaseUser) {
+    try {
+      await cred.user.delete();
+    } catch {
+      await signOut(auth).catch(() => undefined);
+    }
+    const err = new Error(ACCOUNT_DOES_NOT_EXIST_MESSAGE) as Error & { code: string };
+    err.code = ACCOUNT_DOES_NOT_EXIST_CODE;
+    throw err;
+  }
+
   return syncWithBackend(cred.user, { provider: "google" });
 }
 
@@ -153,17 +175,68 @@ export function looksLikeEmail(value: string) {
   return value.includes("@");
 }
 
-export function authMessage(err: unknown) {
-  if (err instanceof ApiError) return err.message;
+export const EMAIL_ALREADY_EXISTS_MESSAGE =
+  "An account with this email already exists. Please log in instead.";
 
-  const code = typeof err === "object" && err && "code" in err ? String((err as { code: string }).code) : "";
+export const PHONE_ALREADY_EXISTS_MESSAGE =
+  "An account with this phone number already exists. Please log in instead.";
+
+export function authErrorCode(err: unknown): string {
+  if (typeof err === "object" && err && "code" in err) {
+    return String((err as { code: string }).code);
+  }
+  return "";
+}
+
+/** Firebase email/provider conflicts that mean an account already exists. */
+export function isDuplicateEmailAuthError(err: unknown): boolean {
+  const code = authErrorCode(err);
+  return (
+    code === "auth/email-already-in-use" ||
+    code === "auth/account-exists-with-different-credential" ||
+    code === "auth/credential-already-in-use"
+  );
+}
+
+/** Backend save-phone / check-phone style conflicts (no private enumeration beyond existing API). */
+export function isDuplicatePhoneError(err: unknown): boolean {
+  if (!(err instanceof ApiError)) return false;
+  if (err.status === 409) return true;
+  const message = err.message.toLowerCase();
+  return message.includes("phone") && (message.includes("already") || message.includes("registered"));
+}
+
+/** Uses the existing public POST /api/v1/auth/check-phone endpoint. */
+export async function checkPhoneExists(phone: string): Promise<boolean> {
+  const data = await api<{ exists: boolean }>("/api/v1/auth/check-phone", {
+    method: "POST",
+    body: { phone },
+  });
+  return Boolean(data.exists);
+}
+
+export function isAccountDoesNotExistError(err: unknown): boolean {
+  return authErrorCode(err) === ACCOUNT_DOES_NOT_EXIST_CODE;
+}
+
+export function authMessage(err: unknown) {
+  if (err instanceof ApiError) {
+    if (isDuplicatePhoneError(err)) return PHONE_ALREADY_EXISTS_MESSAGE;
+    return err.message;
+  }
+
+  const code = authErrorCode(err);
   switch (code) {
+    case ACCOUNT_DOES_NOT_EXIST_CODE:
+      return ACCOUNT_DOES_NOT_EXIST_MESSAGE;
     case "auth/invalid-credential":
     case "auth/wrong-password":
     case "auth/user-not-found":
       return "Invalid email or password.";
     case "auth/email-already-in-use":
-      return "This email is already registered. Please sign in instead.";
+    case "auth/account-exists-with-different-credential":
+    case "auth/credential-already-in-use":
+      return EMAIL_ALREADY_EXISTS_MESSAGE;
     case "auth/weak-password":
       return "Password should be at least 6 characters.";
     case "auth/invalid-email":

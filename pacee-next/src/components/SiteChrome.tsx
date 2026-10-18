@@ -10,7 +10,7 @@ import Header from "@/components/Header";
 export default function SiteChrome({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   if (pathname === "/signin") {
-    return children;
+    return <AuthProvider>{children}</AuthProvider>;
   }
 
   if (pathname === "/onboarding") {

@@ -1,9 +1,16 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import type { CityAreaPulse } from "@/lib/cityPulse";
 
 const HomeMap = dynamic(() => import("@/components/HomeMap"), { ssr: false });
 
-export default function HomeMapClient() {
-  return <HomeMap />;
+type Props = {
+  areas: CityAreaPulse[];
+  activeId: string;
+  onSelect: (id: string) => void;
+};
+
+export default function HomeMapClient({ areas, activeId, onSelect }: Props) {
+  return <HomeMap areas={areas} activeId={activeId} onSelect={onSelect} />;
 }

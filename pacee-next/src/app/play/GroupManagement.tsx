@@ -182,7 +182,7 @@ export default function GroupManagement({
       const token = await getAuthToken();
 
       if (!token) {
-        window.location.href = "/login";
+        window.location.href = "/signin";
         return;
       }
 
@@ -241,7 +241,7 @@ export default function GroupManagement({
       const token = await getAuthToken();
 
       if (!token) {
-        window.location.href = "/login";
+        window.location.href = "/signin";
         return;
       }
 
@@ -286,7 +286,7 @@ export default function GroupManagement({
       const token = await getAuthToken();
 
       if (!token) {
-        window.location.href = "/login";
+        window.location.href = "/signin";
         return;
       }
 
@@ -321,7 +321,7 @@ export default function GroupManagement({
       const token = await getAuthToken();
 
       if (!token) {
-        window.location.href = "/login";
+        window.location.href = "/signin";
         return;
       }
 

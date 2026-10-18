@@ -1,46 +1,356 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
-import { activityData, type ActivityItem } from "@/data/activity";
+import { useEffect, useState, type ReactNode } from "react";
+import { api } from "@/lib/api";
+import { getAuthToken } from "@/lib/auth";
+import {
+  formatEventDate,
+  formatEventTime,
+  spotsLeft,
+  type PaceeEvent,
+} from "@/lib/events";
+import { fetchVenues, venueSportLabel, type Venue } from "@/lib/venues";
+
+type TabId = "games" | "communities" | "events" | "venues";
+
+type ActivityItem = {
+  id: string;
+  tone: "" | "orange" | "green" | "light";
+  tag: string;
+  title: string;
+  meta: string;
+  foot: string;
+  action: string;
+  href: string;
+  imageUrl?: string | null;
+};
+
+function venueTypeLabel(type: string | null | undefined): string {
+  const value = (type || "").toLowerCase();
+  if (value === "indoor") return "Indoor";
+  if (value === "outdoor") return "Outdoor";
+  if (value === "both") return "Indoor & outdoor";
+  return "Venue";
+}
+
+type MatchFeedItem = {
+  id: string;
+  title: string;
+  sport: string;
+  matchDate: string;
+  startTime: string;
+  maxPlayers: number;
+  currentPlayers: number;
+  skillLevel: string;
+  locationText: string | null;
+  status: string;
+};
+
+type GroupItem = {
+  id: string;
+  name: string;
+  sportName?: string | null;
+  memberCount?: number | null;
+};
 
 const tabs = [
-  { id: "games", label: "Games" },
-  { id: "communities", label: "Communities" },
-  { id: "events", label: "Events" },
-  { id: "venues", label: "Venues" },
-] as const;
+  { id: "games" as const, label: "Games" },
+  { id: "communities" as const, label: "Communities" },
+  { id: "events" as const, label: "Events" },
+  { id: "venues" as const, label: "Venues" },
+];
+
+const TONES: ActivityItem["tone"][] = ["orange", "green", "light", ""];
+
+function dayTag(date: string): string {
+  const today = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+  const tomorrowDate = new Date(`${today}T12:00:00`);
+  tomorrowDate.setDate(tomorrowDate.getDate() + 1);
+  const tomorrow = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(tomorrowDate);
+  if (date === today) return "Tonight";
+  if (date === tomorrow) return "Tomorrow";
+  return formatEventDate(date);
+}
+
+function mapEvent(event: PaceeEvent, index: number): ActivityItem {
+  const left = spotsLeft(event);
+  return {
+    id: event.id,
+    tone: TONES[index % TONES.length],
+    tag: dayTag(event.date),
+    title: `${event.title} · ${event.venue}`,
+    meta: [
+      formatEventTime(event.startTime),
+      event.skillLevel,
+      event.city,
+    ]
+      .filter(Boolean)
+      .join(" · "),
+    foot:
+      left > 0
+        ? `${event.registeredCount} / ${event.capacity} joined`
+        : "Full",
+    action: left > 0 ? "View event" : "Full",
+    href: `/events/${event.id}`,
+  };
+}
+
+function mapMatch(match: MatchFeedItem, index: number): ActivityItem {
+  const left = Math.max(0, match.maxPlayers - match.currentPlayers);
+  return {
+    id: match.id,
+    tone: TONES[index % TONES.length],
+    tag: dayTag(match.matchDate),
+    title: `${match.title} · ${match.locationText || match.sport}`,
+    meta: [
+      formatEventTime(match.startTime),
+      match.skillLevel,
+      match.sport,
+    ]
+      .filter(Boolean)
+      .join(" · "),
+    foot:
+      left > 0
+        ? `${match.currentPlayers} / ${match.maxPlayers} joined`
+        : "Full",
+    action: left > 0 ? "Join game" : "Full",
+    href: `/play/${match.id}`,
+  };
+}
+
+function mapVenue(venue: Venue): ActivityItem {
+  const sports = venueSportLabel(venue);
+  const price =
+    venue.price != null && venue.price > 0
+      ? `From ₹${venue.price.toLocaleString("en-IN")}/hr`
+      : "See pricing";
+  const primarySport = sports.split(",")[0]?.trim() || "Venue";
+  const imageUrl =
+    Array.isArray(venue.images) && venue.images[0] ? venue.images[0] : null;
+  return {
+    id: String(venue.id),
+    tone: imageUrl ? "" : "light",
+    tag: primarySport.toUpperCase(),
+    title: `${venue.name}${venue.city ? ` · ${venue.city}` : ""}`,
+    meta: [
+      sports,
+      venueTypeLabel(venue.venueType),
+      venue.rating != null ? `${venue.rating.toFixed(1)}★` : null,
+      venue.distance != null ? `${venue.distance.toFixed(1)} km` : null,
+    ]
+      .filter(Boolean)
+      .join(" · "),
+    foot: price,
+    action: "View venue",
+    href: `/venues`,
+    imageUrl,
+  };
+}
+
+function mapGroup(group: GroupItem, index: number): ActivityItem {
+  const members =
+    group.memberCount != null ? `${group.memberCount} members` : "Squad";
+  return {
+    id: group.id,
+    tone: TONES[index % TONES.length],
+    tag: "Squad",
+    title: group.name,
+    meta: [group.sportName, members].filter(Boolean).join(" · "),
+    foot: members,
+    action: "View squad",
+    href: `/groups`,
+  };
+}
 
 function Card({ item }: { item: ActivityItem }) {
-  const inner = (
-    <>
-      {item.demo ? <span className="demo-badge">DEMO</span> : null}
-      <div className={`activity-visual ${item.tone}`}>
-        <div className="field-lines"></div>
+  const hasImage = Boolean(item.imageUrl);
+  return (
+    <Link className="activity-card reveal visible" href={item.href}>
+      <div
+        className={`activity-visual ${hasImage ? "has-photo" : item.tone}`}
+        style={
+          hasImage
+            ? {
+                backgroundImage: `url(${item.imageUrl})`,
+                backgroundSize: "cover",
+                backgroundPosition: "center",
+              }
+            : undefined
+        }
+      >
+        {hasImage ? null : <div className="field-lines" />}
         <span className="visual-tag">{item.tag}</span>
       </div>
       <h3>{item.title}</h3>
       <div className="meta">{item.meta}</div>
       <div className="card-foot">
         <span className="spots">{item.foot}</span>
-        <span>{item.action} →</span>
+        <span>{item.action}</span>
       </div>
-    </>
+    </Link>
   );
+}
 
-  if (item.href) {
-    return (
-      <Link className="activity-card reveal visible" href={item.href}>
-        {inner}
+function EmptyTab({
+  message,
+  href,
+  cta,
+}: {
+  message: string;
+  href: string;
+  cta: string;
+}) {
+  return (
+    <div className="activity-empty">
+      <p>{message}</p>
+      <Link className="btn btn-primary" href={href}>
+        {cta}
       </Link>
-    );
-  }
-
-  return <article className="activity-card reveal visible">{inner}</article>;
+    </div>
+  );
 }
 
 export default function ActivityTabs({ children }: { children: ReactNode }) {
-  const [tab, setTab] = useState<(typeof tabs)[number]["id"]>("games");
+  const [tab, setTab] = useState<TabId>("events");
+  const [ready, setReady] = useState(false);
+  const [games, setGames] = useState<ActivityItem[]>([]);
+  const [communities, setCommunities] = useState<ActivityItem[]>([]);
+  const [events, setEvents] = useState<ActivityItem[]>([]);
+  const [venues, setVenues] = useState<ActivityItem[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const token = await getAuthToken();
+
+        const eventsPromise = api<{ events?: PaceeEvent[] }>(
+          `/api/v1/events?${new URLSearchParams({
+            sort: "soonest",
+            limit: "8",
+            city: "Pune",
+          }).toString()}`,
+        ).then((data) =>
+          (Array.isArray(data.events) ? data.events : [])
+            .filter((e) => e.status === "open" || e.status === "full")
+            .slice(0, 4)
+            .map(mapEvent),
+        );
+
+        const venuesPromise = fetchVenues({ city: "Pune" }).then((list) =>
+          list.slice(0, 4).map((venue) => mapVenue(venue)),
+        );
+
+        const gamesPromise = (async () => {
+          if (!token) return [] as ActivityItem[];
+          try {
+            const data = await api<{ matches?: MatchFeedItem[] }>(
+              "/api/v1/matches/feed?page=1&limit=4",
+              { token },
+            );
+            return (Array.isArray(data.matches) ? data.matches : [])
+              .filter((m) => m.status === "open" || m.status === "full")
+              .slice(0, 4)
+              .map(mapMatch);
+          } catch {
+            return [];
+          }
+        })();
+
+        const communitiesPromise = (async () => {
+          if (!token) return [] as ActivityItem[];
+          try {
+            const data = await api<{ groups?: GroupItem[] }>("/api/v1/groups/mine", {
+              token,
+            });
+            return (Array.isArray(data.groups) ? data.groups : [])
+              .slice(0, 4)
+              .map(mapGroup);
+          } catch {
+            return [];
+          }
+        })();
+
+        const [liveEvents, liveVenues, liveGames, liveCommunities] =
+          await Promise.all([
+            eventsPromise,
+            venuesPromise,
+            gamesPromise,
+            communitiesPromise,
+          ]);
+
+        if (cancelled) return;
+        setEvents(liveEvents);
+        setVenues(liveVenues);
+        // Logged-out / empty match feed: reuse open events so Games stays live
+        setGames(
+          liveGames.length > 0
+            ? liveGames
+            : liveEvents.map((item) => ({
+                ...item,
+                id: `game-${item.id}`,
+                action: item.action === "Full" ? "Full" : "Join game",
+              })),
+        );
+        setCommunities(liveCommunities);
+      } catch {
+        if (!cancelled) {
+          setEvents([]);
+          setVenues([]);
+          setGames([]);
+          setCommunities([]);
+        }
+      } finally {
+        if (!cancelled) setReady(true);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const itemsByTab: Record<TabId, ActivityItem[]> = {
+    games,
+    communities,
+    events,
+    venues,
+  };
+
+  const emptyByTab: Record<TabId, { message: string; href: string; cta: string }> = {
+    games: {
+      message: "No open games near you yet.",
+      href: "/play",
+      cta: "Find a game",
+    },
+    communities: {
+      message: "Join or create a squad to see communities here.",
+      href: "/communities",
+      cta: "Explore communities",
+    },
+    events: {
+      message: "No open events in Pune yet.",
+      href: "/events",
+      cta: "Browse events",
+    },
+    venues: {
+      message: "No venues listed for Pune yet.",
+      href: "/venues",
+      cta: "Browse venues",
+    },
+  };
+
+  const items = itemsByTab[tab];
 
   return (
     <>
@@ -61,9 +371,17 @@ export default function ActivityTabs({ children }: { children: ReactNode }) {
         </div>
       </div>
       <div className="activity-grid" id="activityGrid">
-        {activityData[tab].map((item) => (
-          <Card key={item.title} item={item} />
-        ))}
+        {!ready ? (
+          <div className="activity-empty">
+            <p>Loading what’s happening…</p>
+          </div>
+        ) : null}
+        {ready && items.length === 0 ? (
+          <EmptyTab {...emptyByTab[tab]} />
+        ) : null}
+        {ready
+          ? items.map((item) => <Card key={`${tab}-${item.id}`} item={item} />)
+          : null}
       </div>
     </>
   );

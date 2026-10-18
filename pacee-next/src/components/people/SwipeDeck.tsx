@@ -291,10 +291,11 @@ export default function SwipeDeck({
             if (isTop) flipY = exiting ? 0 : topFlipY;
             else flipY = 180;
 
-            const rise = isTop && (revealing || topFlipY === 0) && !exiting ? 1 : 0;
-            const depthScale = 1 - visualDepth * 0.035 + (isTop ? 0 : 0);
-            const depthY = visualDepth * 12;
-            const depthX = visualDepth * 5;
+              const rise = isTop && (revealing || topFlipY === 0) && !exiting ? 1 : 0;
+            // Keep stacked cards inside the deck column (no sideways bleed into detail)
+            const depthScale = 1 - visualDepth * 0.04;
+            const depthY = visualDepth * 10;
+            const depthX = 0;
 
             const slotTransform = isTop
               ? exiting || dragging || offset.x !== 0 || offset.y !== 0
@@ -343,10 +344,12 @@ export default function SwipeDeck({
 
         <aside className="people-detail">
           <div className="people-detail-kicker">Now viewing</div>
-          <h2>
-            {name}
-            {detailPlayer.age ? <span> · {detailPlayer.age}</span> : null}
-          </h2>
+          <div className="player-card-name people-detail-name">
+            <h2>{name}</h2>
+            {detailPlayer.age != null && detailPlayer.age > 0 && detailPlayer.age < 120 ? (
+              <span>{detailPlayer.age}</span>
+            ) : null}
+          </div>
           {location ? <p className="people-detail-meta">{location}</p> : null}
 
           {sharedSport ? (

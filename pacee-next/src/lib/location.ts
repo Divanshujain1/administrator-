@@ -7,11 +7,13 @@ export type GeoStatus = "idle" | "pending" | "granted" | "denied" | "unavailable
 
 export type Coords = { lat: number; lng: number };
 
+/** null = never chosen; "" = explicit "All cities". */
 export function readStoredCity(): string | null {
   if (typeof window === "undefined") return null;
   try {
-    const value = window.localStorage.getItem(LOCATION_CITY_KEY);
-    return value?.trim() || null;
+    const raw = window.localStorage.getItem(LOCATION_CITY_KEY);
+    if (raw === null) return null;
+    return raw.trim();
   } catch {
     return null;
   }
@@ -20,6 +22,7 @@ export function readStoredCity(): string | null {
 export function writeStoredCity(city: string) {
   if (typeof window === "undefined") return;
   try {
+    // Persist empty string so "All cities" survives refresh (vs never-set → default Pune).
     window.localStorage.setItem(LOCATION_CITY_KEY, city.trim());
   } catch {
     // ignore quota / private mode

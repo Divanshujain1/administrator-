@@ -72,6 +72,7 @@ export default function LocationControl({
   const {
     city,
     setCity,
+    clearCity,
     coords,
     clearCoords,
     geoStatus,
@@ -90,7 +91,11 @@ export default function LocationControl({
   const panelRef = useRef<HTMLDivElement>(null);
   const panelId = useId();
 
-  const cityOptions = cities.includes(city) ? cities : [city, ...cities];
+  const cityOptions = cities.includes(city) || !city
+    ? cities
+    : [city, ...cities];
+
+  const hasCityFilter = Boolean(city.trim());
 
   useLayoutEffect(() => {
     if (!open || !triggerRef.current) {
@@ -109,11 +114,15 @@ export default function LocationControl({
         Math.min(rect.left, window.innerWidth - width - 16)
       );
 
-      // Always open below the trigger; never flip above it.
+      // Keep the panel below the trigger.
       const top = rect.bottom + 8;
 
-
-      setPanelPos({ top, left, width, maxHeight: window.innerHeight - top - 16 });
+      setPanelPos({
+        top,
+        left,
+        width,
+        maxHeight: Math.max(0, window.innerHeight - top - 16),
+      });
     }
 
     placePanel();
@@ -179,7 +188,9 @@ export default function LocationControl({
       ref={rootRef}
       className={`location-bar${open ? " is-open" : ""}${
         coords ? " has-gps" : ""
-      }${className ? ` ${className}` : ""}`}
+      }${hasCityFilter ? " has-city" : ""}${
+        className ? ` ${className}` : ""
+      }`}
     >
       <div className="location-trigger-wrap">
         <button
@@ -194,12 +205,32 @@ export default function LocationControl({
           <span className="location-trigger-icon" aria-hidden="true">
             <PinIcon />
           </span>
-          <span className="location-trigger-city">{city}</span>
+          <span className="location-trigger-city">
+            {hasCityFilter ? city : "All cities"}
+          </span>
           <ChevronIcon open={open} />
         </button>
 
+        {hasCityFilter ? (
+          <button
+            type="button"
+            className="location-clear"
+            aria-label={`Clear ${city} filter`}
+            title="Clear city filter"
+            onClick={(event) => {
+              event.stopPropagation();
+              clearCity();
+            }}
+          >
+            ×
+          </button>
+        ) : null}
+
         {coords ? (
-          <span className="location-nearby" title="Browser location is active">
+          <span
+            className="location-nearby"
+            title="Browser location is active"
+          >
             Nearby
           </span>
         ) : null}
@@ -223,26 +254,63 @@ export default function LocationControl({
             zIndex: 200,
           }}
         >
+          <div className="location-panel-head">
+            <div>
+              <p className="location-panel-title">Location</p>
+              <p className="location-panel-copy">
+                {hasCityFilter
+                  ? `Showing people in ${city}`
+                  : "Showing people in every city"}
+              </p>
+            </div>
+
+            {hasCityFilter ? (
+              <button
+                type="button"
+                className="location-panel-clear"
+                onClick={() => {
+                  clearCity();
+                  setOpen(false);
+                }}
+              >
+                Clear filter
+              </button>
+            ) : null}
+          </div>
+
           <div className="location-panel-section">
             <div className="location-panel-field">
               <span className="location-panel-label">City</span>
               <FilterDropdown
                 label="City"
                 value={city}
-                options={cityOptions.map((name) => ({
-                  label: name,
-                  value: name,
-                }))}
+                options={[
+                  { label: "All cities", value: "" },
+                  ...cityOptions.map((name) => ({
+                    label: name,
+                    value: name,
+                  })),
+                ]}
                 disabled={citiesLoading && cities.length === 0}
-                onChange={setCity}
+                onChange={(value) => {
+                  setCity(value);
+                  setOpen(false);
+                }}
               />
             </div>
+
+            {citiesLoading ? (
+              <p className="location-panel-hint">Loading cities…</p>
+            ) : null}
           </div>
 
           <div className="location-panel-divider" role="separator" />
 
           <div className="location-panel-section">
             <p className="location-panel-label">Device location</p>
+            <p className="location-panel-hint">
+              Nearby ranks by distance. It doesn’t replace your city filter.
+            </p>
 
             <div className="location-panel-actions">
               <button

@@ -644,7 +644,7 @@ export default function PlayClient() {
 
       if (!user) {
         setShowCreateMatch(false);
-        window.location.href = "/login";
+        window.location.href = "/signin";
         return;
       }
 
@@ -798,7 +798,7 @@ export default function PlayClient() {
       const user = await waitForAuthUser();
 
       if (!user) {
-        window.location.href = "/login";
+        window.location.href = "/signin";
         return;
       }
 
@@ -867,7 +867,7 @@ export default function PlayClient() {
       const token = await getAuthToken();
 
       if (!token) {
-        window.location.href = "/login";
+        window.location.href = "/signin";
         return;
       }
 
@@ -1397,7 +1397,7 @@ export default function PlayClient() {
               <h3>Unable to load games</h3>
               <p>{error}</p>
 
-              <Link href="/login" className="btn btn-primary">
+              <Link href="/signin" className="btn btn-primary">
                 Sign in →
               </Link>
 

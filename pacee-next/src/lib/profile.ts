@@ -126,7 +126,17 @@ export function fetchMyGroups(token: string) {
 export type SportOption = { id: number; name: string };
 export type Connection = {
   connectionId: string;
-  partner: { id: string; displayName: string; city: string | null; sports: string[] };
+  connectedAt?: string;
+  isNew?: boolean;
+  partner: {
+    id: string;
+    displayName: string;
+    city: string | null;
+    sports: string[];
+    reliabilityScore?: number;
+    respectScore?: number;
+    matchesPlayed?: number;
+  };
 };
 export type Booking = {
   id: string;
@@ -270,6 +280,59 @@ export function fetchConnections(token: string) {
 
 export function fetchMyBookings(token: string) {
   return api<{ bookings: Booking[] }>("/api/v1/bookings/me", { token });
+}
+
+export type MyEvent = {
+  id: string;
+  title: string;
+  type: string;
+  sport: string;
+  city: string;
+  venue: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  capacity: number;
+  registeredCount: number;
+  fee: number;
+  description: string;
+  status: "open" | "full" | "closed" | "cancelled";
+  organizer?: string | null;
+  skillLevel?: string | null;
+  myRole?: "player" | "viewer" | null;
+  distanceKm?: number | null;
+};
+
+export function fetchMyEvents(token: string) {
+  return api<{ events: MyEvent[]; hostedEvents: MyEvent[] }>("/api/v1/events/mine", {
+    token,
+  });
+}
+
+export type CreateEventBody = {
+  title: string;
+  type: string;
+  sport: string;
+  city: string;
+  venue: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  capacity: number;
+  fee?: number;
+  description?: string;
+  visibility?: "public" | "company_only";
+  companyDomain?: string | null;
+  skillLevel?: string | null;
+  highlights?: string[];
+  rules?: string | null;
+  lat?: number | null;
+  lng?: number | null;
+  organizerName?: string | null;
+};
+
+export function createEvent(token: string, body: CreateEventBody) {
+  return api<{ event: MyEvent }>("/api/v1/events", { method: "POST", token, body });
 }
 
 export function deleteMyAccount(token: string) {

@@ -13,8 +13,8 @@ export default function PadelMixerPage() {
     <main>
       <section className="event-detail-hero">
         <div className="container">
-          <Link className="event-back" href="/events">
-            ← Back to events
+          <Link className="page-back-link event-back" href="/events">
+            ← Back to Events
           </Link>
           <div className="event-detail-layout">
             <div className="event-detail-main">

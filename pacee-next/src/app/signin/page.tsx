@@ -3,12 +3,21 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
+import { useAuth } from "@/components/AuthProvider";
 import {
+  ACCOUNT_DOES_NOT_EXIST_MESSAGE,
+  EMAIL_ALREADY_EXISTS_MESSAGE,
+  PHONE_ALREADY_EXISTS_MESSAGE,
   authMessage,
+  checkPhoneExists,
   finishSignupProfile,
+  isAccountDoesNotExistError,
+  isDuplicateEmailAuthError,
+  isDuplicatePhoneError,
   loginWithEmail,
   loginWithGoogle,
   loginWithPhone,
+  logout,
   looksLikeEmail,
   registerWithEmail,
   resetPassword,
@@ -39,20 +48,65 @@ function GoogleMark() {
 
 export default function SigninPage() {
   const router = useRouter();
+  const { ready, user } = useAuth();
   const [tab, setTab] = useState<"signin" | "signup">("signin");
   const [resetOpen, setResetOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [identity, setIdentity] = useState("");
+  const [signupEmail, setSignupEmail] = useState("");
   const [signinMessage, setSigninMessage] = useState({ text: "", kind: "" });
   const [signupMessage, setSignupMessage] = useState({ text: "", kind: "" });
+  const [authPrompt, setAuthPrompt] = useState<null | {
+    type: "missing" | "exists";
+    body: string;
+  }>(null);
+  /** Prevents the guest guard from racing post-signup navigation (e.g. onboarding). */
+  const [suppressGuestRedirect, setSuppressGuestRedirect] = useState(false);
+
+  function postLoginDestination() {
+    const next = new URLSearchParams(window.location.search).get("next");
+    if (next && next.startsWith("/") && !next.startsWith("//")) return next;
+    return "/profile";
+  }
 
   useEffect(() => {
-    const next = new URLSearchParams(window.location.search).get("tab");
-    if (next === "signup" || next === "signin") setTab(next);
+    const params = new URLSearchParams(window.location.search);
+    const nextTab = params.get("tab");
+    if (nextTab === "signup" || nextTab === "signin") setTab(nextTab);
+    const prompt = params.get("message")?.trim();
+    if (prompt) {
+      setSigninMessage({ text: prompt, kind: "ok" });
+    }
   }, []);
+
+  useEffect(() => {
+    if (!ready || !user || busy || suppressGuestRedirect) return;
+    router.replace(postLoginDestination());
+  }, [ready, user, busy, suppressGuestRedirect, router]);
+
+  function showLoginInstead(message: string, emailToPreserve?: string) {
+    setSuppressGuestRedirect(false);
+    setTab("signin");
+    setResetOpen(false);
+    setAuthPrompt(null);
+    setSignupMessage({ text: "", kind: "" });
+    setSigninMessage({ text: message, kind: "error" });
+    setIdentity(emailToPreserve ?? "");
+    router.replace("/signin?tab=signin");
+  }
+
+  function showAccountExistsPrompt(body: string, emailToPreserve?: string) {
+    setSuppressGuestRedirect(true);
+    setAuthPrompt({ type: "exists", body });
+    setSignupMessage({ text: body, kind: "error" });
+    if (emailToPreserve) setSignupEmail(emailToPreserve);
+  }
+
+  const blockAuthForm = !ready || (Boolean(user) && !busy && !suppressGuestRedirect);
 
   async function run(
     kind: "signin" | "signup",
-    work: () => Promise<{ text: string; destination?: "/profile" | "/onboarding" }>,
+    work: () => Promise<{ text: string; destination?: string }>,
   ) {
     setBusy(true);
     const setMessage = kind === "signin" ? setSigninMessage : setSignupMessage;
@@ -60,7 +114,10 @@ export default function SigninPage() {
     try {
       const result = await work();
       setMessage({ text: result.text, kind: "ok" });
-      if (result.destination) router.push(result.destination);
+      if (result.destination) {
+        if (result.destination === "/onboarding") setSuppressGuestRedirect(true);
+        router.push(result.destination);
+      }
     } catch (err) {
       setMessage({ text: authMessage(err), kind: "error" });
     } finally {
@@ -72,17 +129,17 @@ export default function SigninPage() {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const password = String(form.get("password") || "");
-    const identity = String(form.get("identity") || "").trim();
+    const nextIdentity = String(form.get("identity") || "").trim();
 
     void run(
       "signin",
       async () => {
-        const result = looksLikeEmail(identity)
-          ? await loginWithEmail(identity, password)
-          : await loginWithPhone(identity, password);
+        const result = looksLikeEmail(nextIdentity)
+          ? await loginWithEmail(nextIdentity, password)
+          : await loginWithPhone(nextIdentity, password);
         return {
           text: result.isNewUser ? "Account created. Signed in to PACEE." : "Signed in to PACEE.",
-          destination: "/profile",
+          destination: postLoginDestination(),
         };
       },
     );
@@ -102,41 +159,164 @@ export default function SigninPage() {
     const form = new FormData(event.currentTarget);
     const password = String(form.get("password") || "");
     const confirm = String(form.get("confirmPassword") || "");
+    const email = String(form.get("email") || "").trim();
+    const phone = String(form.get("phone") || "").trim();
+    const firstName = String(form.get("firstName") || "").trim();
 
     if (password !== confirm) {
       setSignupMessage({ text: "Passwords do not match.", kind: "error" });
       return;
     }
 
-    void run(
-      "signup",
-      async () => {
-        await registerWithEmail(String(form.get("email") || "").trim(), password);
-        await finishSignupProfile({
-          firstName: String(form.get("firstName") || "").trim(),
-          phone: String(form.get("phone") || "").trim(),
-        });
-        return {
+    void (async () => {
+      setBusy(true);
+      setSignupMessage({ text: "Working…", kind: "" });
+      try {
+        if (await checkPhoneExists(phone)) {
+          showAccountExistsPrompt(
+            "A PACEE account already exists for this phone number.",
+            email,
+          );
+          return;
+        }
+
+        await registerWithEmail(email, password);
+        try {
+          await finishSignupProfile({ firstName, phone });
+        } catch (err) {
+          if (isDuplicatePhoneError(err)) {
+            await logout();
+            showAccountExistsPrompt(
+              "A PACEE account already exists for this phone number.",
+              email,
+            );
+            return;
+          }
+          throw err;
+        }
+
+        setSignupMessage({
           text: "PACEE profile created. Finish setting up your account.",
-          destination: "/onboarding",
-        };
-      },
-    );
+          kind: "ok",
+        });
+        setSuppressGuestRedirect(true);
+        router.push("/onboarding");
+      } catch (err) {
+        if (isDuplicateEmailAuthError(err)) {
+          showAccountExistsPrompt(
+            "A PACEE account already exists for the given email.",
+            email,
+          );
+          return;
+        }
+        setSignupMessage({ text: authMessage(err), kind: "error" });
+      } finally {
+        setBusy(false);
+      }
+    })();
+  }
+
+  function goToSignupTab() {
+    setAuthPrompt(null);
+    setSigninMessage({ text: "", kind: "" });
+    setSignupMessage({ text: "", kind: "" });
+    setTab("signup");
+    setResetOpen(false);
+    router.replace("/signin?tab=signup");
+  }
+
+  function goToSigninTab() {
+    setAuthPrompt(null);
+    setSuppressGuestRedirect(false);
+    setSignupMessage({ text: "", kind: "" });
+    setSigninMessage({ text: "", kind: "" });
+    setTab("signin");
+    setResetOpen(false);
+    if (signupEmail) setIdentity(signupEmail);
+    router.replace("/signin?tab=signin");
   }
 
   function onGoogle(kind: "signin" | "signup") {
-    void run(kind, async () => {
-      const result = await loginWithGoogle();
-      const signingUp = kind === "signup" && result.isNewUser;
-      return {
-        text: result.isNewUser ? "Google account connected. Signed in to PACEE." : "Signed in with Google.",
-        destination: signingUp ? "/onboarding" : "/profile",
-      };
-    });
+    void (async () => {
+      setBusy(true);
+      const setMessage = kind === "signin" ? setSigninMessage : setSignupMessage;
+      setMessage({ text: "Working…", kind: "" });
+      try {
+        const result = await loginWithGoogle({ allowCreate: kind === "signup" });
+
+        if (kind === "signup" && !result.isNewUser) {
+          await logout();
+          showAccountExistsPrompt(
+            "A PACEE account already exists for the given gmail.",
+          );
+          return;
+        }
+
+        const signingUp = kind === "signup" && result.isNewUser;
+        setMessage({
+          text: result.isNewUser ? "Google account connected. Signed in to PACEE." : "Signed in with Google.",
+          kind: "ok",
+        });
+        if (signingUp) setSuppressGuestRedirect(true);
+        router.push(signingUp ? "/onboarding" : postLoginDestination());
+      } catch (err) {
+        if (kind === "signin" && isAccountDoesNotExistError(err)) {
+          setMessage({ text: ACCOUNT_DOES_NOT_EXIST_MESSAGE, kind: "error" });
+          setAuthPrompt({
+            type: "missing",
+            body: "No PACEE account was found for the given gmail.",
+          });
+          return;
+        }
+        if (kind === "signup" && isDuplicateEmailAuthError(err)) {
+          showAccountExistsPrompt(
+            "A PACEE account already exists for the given gmail.",
+          );
+          return;
+        }
+        if (kind === "signin" && isDuplicateEmailAuthError(err)) {
+          setMessage({ text: EMAIL_ALREADY_EXISTS_MESSAGE, kind: "error" });
+          return;
+        }
+        setMessage({ text: authMessage(err), kind: "error" });
+      } finally {
+        setBusy(false);
+      }
+    })();
+  }
+
+  function goBack() {
+    if (typeof window !== "undefined" && window.history.length > 1) {
+      router.back();
+      return;
+    }
+    router.push("/");
+  }
+
+  if (blockAuthForm) {
+    return (
+      <main className="auth-page">
+        <button type="button" className="page-back-link auth-back" onClick={goBack}>
+          ← Back
+        </button>
+        <section className="auth-shell">
+          <div className="auth-panel">
+            <div className="auth-panel-head">
+              <div className="eyebrow">Welcome back</div>
+              <h2>Never play alone.</h2>
+              <p className="auth-note">{user ? "Taking you to your profile…" : "Checking your session…"}</p>
+            </div>
+          </div>
+        </section>
+      </main>
+    );
   }
 
   return (
     <main className="auth-page">
+      <button type="button" className="page-back-link auth-back" onClick={goBack}>
+        ← Back
+      </button>
       <section className="auth-shell">
         <div className="auth-story">
           <Link className="auth-brand" href="/">
@@ -171,7 +351,9 @@ export default function SigninPage() {
         </div>
         <div className="auth-panel">
           <div className="auth-panel-head">
-            <div className="eyebrow">Welcome to PACEE</div>
+            <div className="eyebrow">
+              {tab === "signin" ? "Welcome back" : "Welcome to PACEE"}
+            </div>
             <h2>Never play alone.</h2>
             <p>Sign in to continue, or create the same PACEE profile you’ll use in the app.</p>
           </div>
@@ -183,6 +365,7 @@ export default function SigninPage() {
               onClick={() => {
                 setTab("signin");
                 setResetOpen(false);
+                setAuthPrompt(null);
               }}
             >
               Sign in
@@ -194,6 +377,7 @@ export default function SigninPage() {
               onClick={() => {
                 setTab("signup");
                 setResetOpen(false);
+                setAuthPrompt(null);
               }}
             >
               Create account
@@ -215,38 +399,51 @@ export default function SigninPage() {
                 <div className={`auth-message ${signinMessage.kind}`.trim()}>{signinMessage.text}</div>
                 <div className="auth-note">We’ll email a reset link if that address has a PACEE account.</div>
               </form>
-            ) : (
-              <form className="auth-form" id="signinForm" onSubmit={onSignin}>
-                <div className="input-wrap">
-                  <label>Phone or email</label>
-                  <input name="identity" type="text" placeholder="you@example.com" autoComplete="username" required />
-                </div>
-                <div className="input-wrap">
-                  <label>Password</label>
-                  <input name="password" type="password" placeholder="••••••••" required />
-                </div>
-                <button type="button" className="auth-forgot" onClick={() => setResetOpen(true)}>
-                  Forgot password?
+            ) : null}
+            <form
+              className="auth-form"
+              id="signinForm"
+              onSubmit={onSignin}
+              hidden={resetOpen}
+              aria-hidden={resetOpen}
+            >
+              <div className="input-wrap">
+                <label>Phone or email</label>
+                <input
+                  name="identity"
+                  type="text"
+                  placeholder="you@example.com"
+                  autoComplete="username"
+                  required={!resetOpen}
+                  value={identity ?? ""}
+                  onChange={(event) => setIdentity(event.target.value)}
+                />
+              </div>
+              <div className="input-wrap">
+                <label>Password</label>
+                <input name="password" type="password" placeholder="••••••••" required={!resetOpen} />
+              </div>
+              <button type="button" className="auth-forgot" onClick={() => setResetOpen(true)}>
+                Forgot password?
+              </button>
+              <button className="btn btn-primary" type="submit" disabled={busy}>
+                Sign in to PACEE →
+              </button>
+              <div className="auth-separator">or continue with</div>
+              <div className="social-auth single">
+                <button type="button" className="google-auth-btn" onClick={() => onGoogle("signin")} disabled={busy}>
+                  <GoogleMark />
+                  Google
                 </button>
-                <button className="btn btn-primary" type="submit" disabled={busy}>
-                  Sign in to PACEE →
-                </button>
-                <div className="auth-separator">or continue with</div>
-                <div className="social-auth single">
-                  <button type="button" className="google-auth-btn" onClick={() => onGoogle("signin")} disabled={busy}>
-                    <GoogleMark />
-                    Google
-                  </button>
-                </div>
-                <div className={`auth-message ${signinMessage.kind}`.trim()}>{signinMessage.text}</div>
-                <div className="auth-note">
-                  This page uses the shared PACEE account — the same identity as the app.
-                </div>
-              </form>
-            )}
+              </div>
+              <div className={`auth-message ${signinMessage.kind}`.trim()}>{signinMessage.text}</div>
+              <div className="auth-note">
+                This page uses the shared PACEE account — the same identity as the app.
+              </div>
+            </form>
           </div>
           <div className={`auth-step${tab === "signup" ? " active" : ""}`} data-auth-pane="signup">
-            <form className="auth-form" id="signupForm" onSubmit={onSignup}>
+            <form className="auth-form" id="signupForm" onSubmit={onSignup} hidden={tab !== "signup"}>
               <div className="social-auth single">
                 <button type="button" className="google-auth-btn" onClick={() => onGoogle("signup")} disabled={busy}>
                   <GoogleMark />
@@ -257,24 +454,31 @@ export default function SigninPage() {
               <div className="auth-inline">
                 <div className="input-wrap">
                   <label>First name</label>
-                  <input id="signupName" name="firstName" type="text" placeholder="Rahul" required />
+                  <input id="signupName" name="firstName" type="text" placeholder="Rahul" required={tab === "signup"} />
                 </div>
                 <div className="input-wrap">
                   <label>Phone</label>
-                  <input name="phone" type="tel" placeholder="+91 98xxxxxx" required />
+                  <input name="phone" type="tel" placeholder="+91 98xxxxxx" required={tab === "signup"} />
                 </div>
               </div>
               <div className="input-wrap">
                 <label>Email</label>
-                <input name="email" type="email" placeholder="you@example.com" required />
+                <input
+                  name="email"
+                  type="email"
+                  placeholder="you@example.com"
+                  required={tab === "signup"}
+                  value={signupEmail ?? ""}
+                  onChange={(event) => setSignupEmail(event.target.value)}
+                />
               </div>
               <div className="input-wrap">
                 <label>Password</label>
-                <input name="password" type="password" placeholder="••••••••" required />
+                <input name="password" type="password" placeholder="••••••••" required={tab === "signup"} />
               </div>
               <div className="input-wrap">
                 <label>Confirm password</label>
-                <input name="confirmPassword" type="password" placeholder="••••••••" required />
+                <input name="confirmPassword" type="password" placeholder="••••••••" required={tab === "signup"} />
               </div>
               <button className="btn btn-primary" type="submit" disabled={busy}>
                 Create PACEE profile →
@@ -288,6 +492,52 @@ export default function SigninPage() {
           </div>
         </div>
       </section>
+
+      {authPrompt ? (
+        <div
+          className="auth-prompt-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="auth-prompt-title"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              setAuthPrompt(null);
+              setSuppressGuestRedirect(false);
+            }
+          }}
+        >
+          <div className="auth-prompt-card">
+            <button
+              type="button"
+              className="auth-prompt-close"
+              onClick={() => {
+                setAuthPrompt(null);
+                setSuppressGuestRedirect(false);
+              }}
+              aria-label="Close"
+            >
+              ×
+            </button>
+            <h3 id="auth-prompt-title">
+              {authPrompt.type === "missing"
+                ? "Account doesn’t exist"
+                : "Account already exists"}
+            </h3>
+            <p>{authPrompt.body}</p>
+            <div className="auth-prompt-actions">
+              {authPrompt.type === "missing" ? (
+                <button type="button" className="btn btn-primary" onClick={goToSignupTab}>
+                  Create an account instead
+                </button>
+              ) : (
+                <button type="button" className="btn btn-primary" onClick={goToSigninTab}>
+                  Sign in instead
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      ) : null}
     </main>
   );
 }

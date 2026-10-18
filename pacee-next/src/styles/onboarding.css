@@ -9,7 +9,7 @@
 .onboard-card.leaving{animation:sheet-out .45s ease forwards}
 .onboard-progress{height:6px;width:148px;margin:4px auto 22px;background:#ece8e1;border-radius:999px;overflow:hidden}
 .onboard-progress span{display:block;height:100%;background:var(--orange);border-radius:inherit;transition:width .35s ease}
-.onboard-back{position:absolute;left:22px;top:18px;width:36px;height:36px;border:0;background:transparent;font-size:22px;cursor:pointer;color:var(--ink)}
+.onboard-back{position:absolute;left:22px;top:18px;margin:0;width:auto;height:auto}
 .onboard-card h1{font-size:var(--text-section);font-weight:850;letter-spacing:var(--track-section);line-height:var(--lh-section);margin:12px 0 10px}
 .onboard-lead{color:#3c3c38;font-size:var(--text-lead);line-height:var(--lh-lead);letter-spacing:var(--track-lead);margin:0 0 22px}
 .onboard-body{display:grid;gap:12px}

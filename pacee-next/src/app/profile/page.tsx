@@ -16,7 +16,15 @@ import {
 import { useAuth } from "@/components/AuthProvider";
 import { authMessage } from "@/lib/auth";
 import {
+  eventTypeLabel,
+  formatEventDate,
+  formatEventTime,
+  formatStatus,
+  partitionMyEvents,
+} from "@/lib/events";
+import {
   fetchMyAvailability,
+  fetchMyEvents,
   fetchMyGroups,
   fetchMyMatchesPreview,
   fetchMyPlayingAreas,
@@ -28,6 +36,7 @@ import {
   type Profile,
   type Group,
   type MatchPreview,
+  type MyEvent,
   type PlayingArea,
   type ProfilePhoto,
   type ProfileStats,
@@ -42,6 +51,8 @@ type Companion = {
   upcoming: MatchPreview[];
   recent: MatchPreview[];
   matchesError: string;
+  upcomingEvents: MyEvent[];
+  eventsError: string;
   photos: ProfilePhoto[];
   photosError: string;
   areas: PlayingArea[];
@@ -60,6 +71,8 @@ const emptyCompanion: Companion = {
   upcoming: [],
   recent: [],
   matchesError: "",
+  upcomingEvents: [],
+  eventsError: "",
   photos: [],
   photosError: "",
   areas: [],
@@ -168,17 +181,23 @@ export default function ProfilePage() {
     setCompanionReady(false);
 
     void (async () => {
-      const [stats, matches, photos, areas, windows, skills, groups] = await Promise.all([
-        loadOne(() => fetchMyProfileStats(token)),
-        loadOne(() => fetchMyMatchesPreview(token)),
-        loadOne(() => fetchMyProfilePhotos(token)),
-        loadOne(() => fetchMyPlayingAreas(token)),
-        loadOne(() => fetchMyAvailability(token)),
-        loadOne(() => fetchMySportSkills(token)),
-        loadOne(() => fetchMyGroups(token)),
-      ]);
+      const [stats, matches, photos, areas, windows, skills, groups, events] =
+        await Promise.all([
+          loadOne(() => fetchMyProfileStats(token)),
+          loadOne(() => fetchMyMatchesPreview(token)),
+          loadOne(() => fetchMyProfilePhotos(token)),
+          loadOne(() => fetchMyPlayingAreas(token)),
+          loadOne(() => fetchMyAvailability(token)),
+          loadOne(() => fetchMySportSkills(token)),
+          loadOne(() => fetchMyGroups(token)),
+          loadOne(() => fetchMyEvents(token)),
+        ]);
 
       if (cancelled) return;
+
+      const upcomingEvents = partitionMyEvents(
+        events.value?.events ?? [],
+      ).upcoming.slice(0, 3);
 
       setCompanion({
         stats: stats.value,
@@ -186,6 +205,8 @@ export default function ProfilePage() {
         upcoming: matches.value?.upcoming ?? [],
         recent: matches.value?.recent ?? [],
         matchesError: matches.error,
+        upcomingEvents,
+        eventsError: events.error,
         photos: photos.value?.photos ?? [],
         photosError: photos.error,
         areas: areas.value?.areas ?? [],
@@ -347,6 +368,62 @@ export default function ProfilePage() {
                 <p className="profile-empty">No photos yet.</p>
               ) : null}
               <GalleryEditor token={token} photos={companion.photos} onChanged={onChanged} />
+            </section>
+
+            <section className="product-card">
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "baseline",
+                  justifyContent: "space-between",
+                  gap: 12,
+                  flexWrap: "wrap",
+                }}
+              >
+                <h2 style={{ margin: 0 }}>Upcoming events</h2>
+                <Link className="small" href="/my-activity#events">
+                  See all →
+                </Link>
+              </div>
+              {companion.eventsError ? (
+                <p className="small">{companion.eventsError}</p>
+              ) : null}
+              {companionReady &&
+              companion.upcomingEvents.length === 0 &&
+              !companion.eventsError ? (
+                <p className="profile-empty">
+                  No upcoming event registrations.{" "}
+                  <Link href="/events">Browse events →</Link>
+                </p>
+              ) : (
+                <div className="match-list">
+                  {companion.upcomingEvents.map((event) => (
+                    <Link
+                      className="match-line"
+                      key={event.id}
+                      href={`/events/${encodeURIComponent(event.id)}`}
+                      style={{ textDecoration: "none", color: "inherit" }}
+                    >
+                      <div>
+                        <strong>{event.title}</strong>
+                        <span>
+                          {[
+                            eventTypeLabel(event.type),
+                            formatEventDate(event.date),
+                            formatEventTime(event.startTime),
+                            event.myRole ? `You’re a ${event.myRole}` : null,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </span>
+                      </div>
+                      <span className="status-pill">
+                        {formatStatus(event.status)}
+                      </span>
+                    </Link>
+                  ))}
+                </div>
+              )}
             </section>
 
             <section className="product-card">

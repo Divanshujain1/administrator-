@@ -1,3 +1,4 @@
+
 "use client";
 
 import {
@@ -23,6 +24,7 @@ import {
 type LocationContextValue = {
   city: string;
   setCity: (city: string) => void;
+  clearCity: () => void;
   coords: Coords | null;
   clearCoords: () => void;
   geoStatus: GeoStatus;
@@ -93,7 +95,8 @@ export function LocationProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const stored = readStoredCity();
 
-    if (stored) {
+    // null = no saved preference; "" = explicitly selected All cities.
+    if (stored !== null) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- Apply the persisted preference after mount to preserve SSR hydration consistency.
       setCityState(stored);
       return;
@@ -113,7 +116,7 @@ export function LocationProvider({ children }: { children: ReactNode }) {
     try {
       const list = await fetchVenueCities();
 
-      // Keep backend-provided cities and append the requested options.
+      // Keep backend-provided cities and append the existing requested options.
       // Duplicate names are removed without changing the backend API.
       setCities(mergeCities(list));
     } catch (err) {
@@ -133,12 +136,18 @@ export function LocationProvider({ children }: { children: ReactNode }) {
   }, [reloadCities]);
 
   const setCity = useCallback((next: string) => {
-    const trimmed = next.trim() || DEFAULT_CITY;
+    // An empty string is intentional: it represents All cities.
+    const trimmed = next.trim();
 
     setCityState(trimmed);
     writeStoredCity(trimmed);
 
     // Manual city selection and browser GPS remain independent.
+  }, []);
+
+  const clearCity = useCallback(() => {
+    setCityState("");
+    writeStoredCity("");
   }, []);
 
   const clearCoords = useCallback(() => {
@@ -165,6 +174,7 @@ export function LocationProvider({ children }: { children: ReactNode }) {
     () => ({
       city,
       setCity,
+      clearCity,
       coords,
       clearCoords,
       geoStatus,
@@ -178,6 +188,7 @@ export function LocationProvider({ children }: { children: ReactNode }) {
     [
       city,
       setCity,
+      clearCity,
       coords,
       clearCoords,
       geoStatus,
