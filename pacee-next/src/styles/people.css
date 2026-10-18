@@ -124,6 +124,10 @@
 .connections-section-title,.connections-section-head h2{margin:0;font-size:18px;font-weight:850;letter-spacing:-.02em;line-height:1.2}
 .connections-count{display:inline-grid;place-items:center;min-width:28px;height:24px;padding:0 8px;border-radius:999px;background:var(--soft);color:var(--muted);font-size:12px;font-weight:700}
 .connections-empty-copy{margin:0;color:var(--muted);font-size:14px;font-weight:400;line-height:1.45;max-width:54ch}
+.connections-no-result{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:48px 20px 56px;min-height:320px}
+.connections-no-result-art{margin-bottom:18px;line-height:0}
+.connections-no-result-title{margin:0 0 8px;font-size:22px;font-weight:850;letter-spacing:-.02em;color:#3a3935}
+.connections-no-result-copy{margin:0;max-width:34ch;font-size:14px;font-weight:400;line-height:1.45;color:#8a8680}
 .connections-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
 .conn-card{display:flex;flex-direction:column;gap:12px;background:#fff;border:1px solid rgba(17,17,15,.1);border-radius:24px;padding:18px;box-shadow:0 12px 32px rgba(17,17,15,.05);min-width:0}
 .conn-card-top{display:flex;align-items:center;gap:12px;min-width:0}

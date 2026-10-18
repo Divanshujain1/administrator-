@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
   AccountSecurity,
@@ -23,7 +23,9 @@ import {
   partitionMyEvents,
 } from "@/lib/events";
 import {
+  fetchConnections,
   fetchMyAvailability,
+  fetchMyBookings,
   fetchMyEvents,
   fetchMyGroups,
   fetchMyMatchesPreview,
@@ -33,6 +35,8 @@ import {
   fetchMySportSkills,
   profileDisplayName,
   type AvailabilityWindow,
+  type Booking,
+  type Connection,
   type Profile,
   type Group,
   type MatchPreview,
@@ -44,6 +48,20 @@ import {
 } from "@/lib/profile";
 
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const PREF_KEY = "pacee-notification-prefs";
+
+type Prefs = { matches: boolean; messages: boolean; bookings: boolean };
+const defaultPrefs: Prefs = { matches: true, messages: true, bookings: true };
+
+function loadPrefs(): Prefs {
+  if (typeof window === "undefined") return defaultPrefs;
+  try {
+    const raw = window.localStorage.getItem(PREF_KEY);
+    return raw ? { ...defaultPrefs, ...JSON.parse(raw) } : defaultPrefs;
+  } catch {
+    return defaultPrefs;
+  }
+}
 
 type Companion = {
   stats: ProfileStats | null;
@@ -51,8 +69,13 @@ type Companion = {
   upcoming: MatchPreview[];
   recent: MatchPreview[];
   matchesError: string;
-  upcomingEvents: MyEvent[];
+  registeredEvents: MyEvent[];
+  hostedEvents: MyEvent[];
   eventsError: string;
+  connections: Connection[];
+  connectionsError: string;
+  bookings: Booking[];
+  bookingsError: string;
   photos: ProfilePhoto[];
   photosError: string;
   areas: PlayingArea[];
@@ -71,8 +94,13 @@ const emptyCompanion: Companion = {
   upcoming: [],
   recent: [],
   matchesError: "",
-  upcomingEvents: [],
+  registeredEvents: [],
+  hostedEvents: [],
   eventsError: "",
+  connections: [],
+  connectionsError: "",
+  bookings: [],
+  bookingsError: "",
   photos: [],
   photosError: "",
   areas: [],
@@ -142,6 +170,69 @@ function MatchRows({ matches }: { matches: MatchPreview[] }) {
   );
 }
 
+function EventRow({ event, hosted = false }: { event: MyEvent; hosted?: boolean }) {
+  return (
+    <Link
+      className="match-line"
+      href={`/events/${encodeURIComponent(event.id)}`}
+      style={{ textDecoration: "none", color: "inherit" }}
+    >
+      <div>
+        <strong>{event.title}</strong>
+        <span>
+          {[
+            eventTypeLabel(event.type),
+            formatEventDate(event.date),
+            formatEventTime(event.startTime),
+            `${event.venue}, ${event.city}`,
+            hosted ? "You’re hosting" : event.myRole ? `You’re a ${event.myRole}` : null,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </span>
+      </div>
+      <span className="status-pill">{formatStatus(event.status)}</span>
+    </Link>
+  );
+}
+
+function EventBlocks({
+  events,
+  hosted = false,
+  emptyCopy,
+}: {
+  events: MyEvent[];
+  hosted?: boolean;
+  emptyCopy: ReactNode;
+}) {
+  if (!events.length) return <p className="profile-empty">{emptyCopy}</p>;
+  const { upcoming, past } = partitionMyEvents(events);
+  return (
+    <>
+      <h3 style={{ marginTop: 0, fontSize: 15 }}>Upcoming</h3>
+      {upcoming.length ? (
+        <div className="match-list">
+          {upcoming.map((event) => (
+            <EventRow key={event.id} event={event} hosted={hosted} />
+          ))}
+        </div>
+      ) : (
+        <p className="notice">No upcoming {hosted ? "hosted events" : "registrations"}.</p>
+      )}
+      <h3 style={{ marginTop: 22, fontSize: 15 }}>Past / closed</h3>
+      {past.length ? (
+        <div className="match-list">
+          {past.map((event) => (
+            <EventRow key={event.id} event={event} hosted={hosted} />
+          ))}
+        </div>
+      ) : (
+        <p className="notice">No past {hosted ? "hosted events" : "events"} yet.</p>
+      )}
+    </>
+  );
+}
+
 export default function ProfilePage() {
   const router = useRouter();
   const { ready, user, token, profile, profileError, refreshProfile } = useAuth();
@@ -150,6 +241,19 @@ export default function ProfilePage() {
   const [editing, setEditing] = useState(false);
   const [photoOverride, setPhotoOverride] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
+  const [prefs, setPrefs] = useState<Prefs>(defaultPrefs);
+
+  useEffect(() => {
+    setPrefs(loadPrefs());
+  }, []);
+
+  function togglePref(key: keyof Prefs) {
+    setPrefs((current) => {
+      const next = { ...current, [key]: !current[key] };
+      window.localStorage.setItem(PREF_KEY, JSON.stringify(next));
+      return next;
+    });
+  }
 
   async function onChanged() {
     await refreshProfile();
@@ -181,7 +285,7 @@ export default function ProfilePage() {
     setCompanionReady(false);
 
     void (async () => {
-      const [stats, matches, photos, areas, windows, skills, groups, events] =
+      const [stats, matches, photos, areas, windows, skills, groups, events, people, bookings] =
         await Promise.all([
           loadOne(() => fetchMyProfileStats(token)),
           loadOne(() => fetchMyMatchesPreview(token)),
@@ -191,13 +295,11 @@ export default function ProfilePage() {
           loadOne(() => fetchMySportSkills(token)),
           loadOne(() => fetchMyGroups(token)),
           loadOne(() => fetchMyEvents(token)),
+          loadOne(() => fetchConnections(token)),
+          loadOne(() => fetchMyBookings(token)),
         ]);
 
       if (cancelled) return;
-
-      const upcomingEvents = partitionMyEvents(
-        events.value?.events ?? [],
-      ).upcoming.slice(0, 3);
 
       setCompanion({
         stats: stats.value,
@@ -205,8 +307,13 @@ export default function ProfilePage() {
         upcoming: matches.value?.upcoming ?? [],
         recent: matches.value?.recent ?? [],
         matchesError: matches.error,
-        upcomingEvents,
+        registeredEvents: events.value?.events ?? [],
+        hostedEvents: events.value?.hostedEvents ?? [],
         eventsError: events.error,
+        connections: people.value?.connections ?? [],
+        connectionsError: people.error,
+        bookings: bookings.value?.bookings ?? [],
+        bookingsError: bookings.error,
         photos: photos.value?.photos ?? [],
         photosError: photos.error,
         areas: areas.value?.areas ?? [],
@@ -277,11 +384,11 @@ export default function ProfilePage() {
                   </div>
                 </div>
                 <div className="profile-hero-actions">
-                  <button type="button" className="btn btn-white" onClick={() => setEditing(true)}>
+                  <button type="button" className="btn btn-primary" onClick={() => setEditing(true)}>
                     Edit profile
                   </button>
-                  <Link className="btn btn-primary" href="/my-activity">
-                    My activity →
+                  <Link className="btn btn-white" href="/discover">
+                    Find people →
                   </Link>
                 </div>
               </div>
@@ -370,55 +477,92 @@ export default function ProfilePage() {
               <GalleryEditor token={token} photos={companion.photos} onChanged={onChanged} />
             </section>
 
-            <section className="product-card">
+            <section className="product-card" id="events">
+              <h2>My registrations</h2>
+              {companion.eventsError ? <p className="small">{companion.eventsError}</p> : null}
+              {companionReady && !companion.eventsError ? (
+                <EventBlocks
+                  events={companion.registeredEvents}
+                  emptyCopy={
+                    <>
+                      You haven&apos;t registered for any events yet.{" "}
+                      <Link href="/events">Browse events →</Link>
+                    </>
+                  }
+                />
+              ) : null}
+            </section>
+
+            <section className="product-card" id="hosted-events">
               <div
                 style={{
                   display: "flex",
-                  alignItems: "baseline",
+                  flexWrap: "wrap",
+                  alignItems: "center",
                   justifyContent: "space-between",
                   gap: 12,
-                  flexWrap: "wrap",
+                  marginBottom: 8,
                 }}
               >
-                <h2 style={{ margin: 0 }}>Upcoming events</h2>
-                <Link className="small" href="/my-activity#events">
-                  See all →
+                <h2 style={{ margin: 0 }}>My events</h2>
+                <Link className="btn btn-ghost" href="/events/new">
+                  Host an event
                 </Link>
               </div>
-              {companion.eventsError ? (
-                <p className="small">{companion.eventsError}</p>
+              {companion.eventsError ? <p className="small">{companion.eventsError}</p> : null}
+              {companionReady && !companion.eventsError ? (
+                <EventBlocks
+                  events={companion.hostedEvents}
+                  hosted
+                  emptyCopy={
+                    <>
+                      You haven&apos;t hosted any events yet.{" "}
+                      <Link href="/events/new">Create one →</Link>
+                    </>
+                  }
+                />
+              ) : null}
+            </section>
+
+            <section className="product-card" id="connections">
+              <div
+                style={{
+                  display: "flex",
+                  flexWrap: "wrap",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 12,
+                  marginBottom: 8,
+                }}
+              >
+                <h2 style={{ margin: 0 }}>Connections</h2>
+                <Link className="small" href="/discover">
+                  Discover →
+                </Link>
+              </div>
+              {companion.connectionsError ? (
+                <p className="small">{companion.connectionsError}</p>
               ) : null}
               {companionReady &&
-              companion.upcomingEvents.length === 0 &&
-              !companion.eventsError ? (
+              companion.connections.length === 0 &&
+              !companion.connectionsError ? (
                 <p className="profile-empty">
-                  No upcoming event registrations.{" "}
-                  <Link href="/events">Browse events →</Link>
+                  No connections yet. Send a Play Call from Discover to meet people.
                 </p>
               ) : (
-                <div className="match-list">
-                  {companion.upcomingEvents.map((event) => (
+                <div className="profile-groups">
+                  {companion.connections.map((row) => (
                     <Link
-                      className="match-line"
-                      key={event.id}
-                      href={`/events/${encodeURIComponent(event.id)}`}
+                      className="group-card"
+                      key={row.connectionId}
+                      href={`/user/${row.partner.id}`}
                       style={{ textDecoration: "none", color: "inherit" }}
                     >
-                      <div>
-                        <strong>{event.title}</strong>
-                        <span>
-                          {[
-                            eventTypeLabel(event.type),
-                            formatEventDate(event.date),
-                            formatEventTime(event.startTime),
-                            event.myRole ? `You’re a ${event.myRole}` : null,
-                          ]
-                            .filter(Boolean)
-                            .join(" · ")}
-                        </span>
-                      </div>
-                      <span className="status-pill">
-                        {formatStatus(event.status)}
+                      <strong>{row.partner.displayName || "Player"}</strong>
+                      <span>
+                        {[row.partner.city, ...(row.partner.sports || [])]
+                          .filter(Boolean)
+                          .join(" · ")}
                       </span>
                     </Link>
                   ))}
@@ -482,6 +626,55 @@ export default function ProfilePage() {
                 travelRadiusKm={profile?.travelRadiusKm ?? null}
                 onChanged={onChanged}
               />
+            </section>
+
+            <section className="product-card" id="bookings">
+              <h3>Bookings</h3>
+              {companion.bookingsError ? <p className="small">{companion.bookingsError}</p> : null}
+              {companionReady && companion.bookings.length === 0 && !companion.bookingsError ? (
+                <p className="profile-empty">
+                  No bookings yet. <Link href="/venues">Find a venue →</Link>
+                </p>
+              ) : (
+                <div className="match-list">
+                  {companion.bookings.map((booking) => (
+                    <div className="match-line" key={booking.id}>
+                      <div>
+                        <strong>{booking.venueName}</strong>
+                        <span>
+                          {joinMeta([booking.sportName, booking.bookingDate, booking.startTime])}
+                        </span>
+                      </div>
+                      <span className="status-pill">{booking.status}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            <section className="product-card">
+              <h3>Notifications</h3>
+              <p className="notice">
+                These switches stay on this browser. They are not synced to the app.
+              </p>
+              <div className="account-form">
+                {(
+                  [
+                    ["matches", "Match updates"],
+                    ["messages", "Messages"],
+                    ["bookings", "Booking updates"],
+                  ] as const
+                ).map(([key, label]) => (
+                  <label className="consent" key={key}>
+                    <input
+                      type="checkbox"
+                      checked={prefs[key]}
+                      onChange={() => togglePref(key)}
+                    />
+                    {label}
+                  </label>
+                ))}
+              </div>
             </section>
 
             <section className="product-card">

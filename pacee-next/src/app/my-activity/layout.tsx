@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
-import "@/styles/profile.css";
+import type { ReactNode } from "react";
 
 export const metadata: Metadata = {
-  title: "My activity — PACEE",
-  description: "Your PACEE matches, connections, and bookings.",
+  title: "Profile | PACEE",
+  description: "Your PACEE profile, matches, events, and bookings.",
 };
 
-export default function MyActivityLayout({ children }: { children: React.ReactNode }) {
+export default function MyActivityLayout({ children }: { children: ReactNode }) {
   return children;
 }
