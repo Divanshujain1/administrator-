@@ -1,8 +1,8 @@
-
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import FilterBar from "@/components/FilterBar";
 import "./MatchDetail.css";
 import { api } from "@/lib/api";
 import { getAuthToken } from "@/lib/auth";
@@ -106,6 +106,13 @@ type MvpResponse = {
 };
 
 type AttendanceSelections = Record<string, AttendanceStatus | "">;
+
+const ATTENDANCE_OPTIONS: { label: string; value: AttendanceStatus | "" }[] = [
+  { label: "Not marked", value: "" },
+  { label: "Attended", value: "attended" },
+  { label: "No-show", value: "no_show" },
+  { label: "Late cancellation", value: "late_cancel" },
+];
 
 function formatDate(date: string) {
   const parsed = new Date(`${date}T00:00:00`);
@@ -1075,31 +1082,31 @@ export default function MatchDetailClient({
                                 </span>
                               </div>
 
-                              <select
-                                aria-label={`Attendance for ${
-                                  record.displayName || "participant"
-                                }`}
-                                value={
-                                  attendanceSelections[record.userId] ?? ""
-                                }
-                                onChange={(event) => {
-                                  const value = event.target.value as
-                                    | AttendanceStatus
-                                    | "";
-
-                                  setAttendanceSelections((current) => ({
-                                    ...current,
-                                    [record.userId]: value,
-                                  }));
-                                }}
-                              >
-                                <option value="">Not marked</option>
-                                <option value="attended">Attended</option>
-                                <option value="no_show">No-show</option>
-                                <option value="late_cancel">
-                                  Late cancellation
-                                </option>
-                              </select>
+                              <div className="match-select">
+                                <FilterBar
+                                  variant="dropdown"
+                                  ariaLabel={`Attendance for ${
+                                    record.displayName || "participant"
+                                  }`}
+                                  labels={ATTENDANCE_OPTIONS.map(
+                                    (option) => option.label
+                                  )}
+                                  values={ATTENDANCE_OPTIONS.map(
+                                    (option) => option.value
+                                  )}
+                                  activeValue={
+                                    attendanceSelections[record.userId] ?? ""
+                                  }
+                                  onChange={(value) => {
+                                    setAttendanceSelections((current) => ({
+                                      ...current,
+                                      [record.userId]: value as
+                                        | AttendanceStatus
+                                        | "",
+                                    }));
+                                  }}
+                                />
+                              </div>
                             </div>
                           ))}
                         </div>
@@ -1154,28 +1161,31 @@ export default function MatchDetailClient({
                       </p>
                     ) : (
                       <>
-                        <label htmlFor="match-mvp-select">
+                        <span className="match-field-label">
                           Select participant
-                        </label>
+                        </span>
 
-                        <select
-                          id="match-mvp-select"
-                          value={selectedMvpUserId}
-                          onChange={(event) =>
-                            setSelectedMvpUserId(event.target.value)
-                          }
-                        >
-                          <option value="">Choose an MVP</option>
-
-                          {eligibleMvpCandidates.map((candidate) => (
-                            <option
-                              key={candidate.userId}
-                              value={candidate.userId}
-                            >
-                              {candidate.displayName || "PACEE player"}
-                            </option>
-                          ))}
-                        </select>
+                        <div className="match-select match-select-wide">
+                          <FilterBar
+                            variant="dropdown"
+                            ariaLabel="Select MVP participant"
+                            labels={[
+                              "Choose an MVP",
+                              ...eligibleMvpCandidates.map(
+                                (candidate) =>
+                                  candidate.displayName || "PACEE player"
+                              ),
+                            ]}
+                            values={[
+                              "",
+                              ...eligibleMvpCandidates.map(
+                                (candidate) => candidate.userId
+                              ),
+                            ]}
+                            activeValue={selectedMvpUserId}
+                            onChange={(value) => setSelectedMvpUserId(value)}
+                          />
+                        </div>
 
                         <button
                           type="button"

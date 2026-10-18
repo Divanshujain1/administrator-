@@ -1,7 +1,14 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { useLocationPreference } from "@/components/LocationProvider";
+import FilterDropdown from "@/components/FilterDropdown";
 
 function PinIcon() {
   return (
@@ -51,9 +58,16 @@ type LocationControlProps = {
   className?: string;
 };
 
-type PanelPos = { top: number; left: number; width: number };
+type PanelPos = {
+  top: number;
+  left: number;
+  width: number;
+  maxHeight: number;
+};
 
-export default function LocationControl({ className = "" }: LocationControlProps) {
+export default function LocationControl({
+  className = "",
+}: LocationControlProps) {
   const {
     city,
     setCity,
@@ -84,52 +98,66 @@ export default function LocationControl({ className = "" }: LocationControlProps
       return;
     }
 
-    function place() {
+    function placePanel() {
       const trigger = triggerRef.current;
       if (!trigger) return;
+
       const rect = trigger.getBoundingClientRect();
-      const width = Math.min(320, window.innerWidth - 32);
-      let left = rect.left;
-      if (left + width > window.innerWidth - 16) {
-        left = Math.max(16, window.innerWidth - width - 16);
-      }
-      const below = rect.bottom + 10;
-      const estimatedHeight = 360;
-      const top =
-        below + estimatedHeight > window.innerHeight - 16
-          ? Math.max(16, rect.top - estimatedHeight - 10)
-          : below;
-      setPanelPos({ top, left, width });
+      const width = Math.min(380, window.innerWidth - 32);
+      const left = Math.max(
+        16,
+        Math.min(rect.left, window.innerWidth - width - 16),
+      );
+
+      // Always open below the trigger; never flip above it.
+      const top = rect.bottom + 8;
+      setPanelPos({
+        top,
+        left,
+        width,
+        maxHeight: window.innerHeight - top - 16,
+      });
     }
 
-    place();
-    window.addEventListener("resize", place);
-    window.addEventListener("scroll", place, true);
+    placePanel();
+
+    window.addEventListener("resize", placePanel);
+    window.addEventListener("scroll", placePanel, true);
+
     return () => {
-      window.removeEventListener("resize", place);
-      window.removeEventListener("scroll", place, true);
+      window.removeEventListener("resize", placePanel);
+      window.removeEventListener("scroll", placePanel, true);
     };
-  }, [open, coords, citiesError, geoStatus]);
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
 
-    function onPointerDown(event: MouseEvent) {
+    function onPointerDown(event: PointerEvent) {
       const target = event.target as Node;
-      if (rootRef.current?.contains(target) || panelRef.current?.contains(target)) {
+
+      if (
+        rootRef.current?.contains(target) ||
+        panelRef.current?.contains(target)
+      ) {
         return;
       }
+
       setOpen(false);
     }
 
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key === "Escape") {
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
     }
 
-    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("pointerdown", onPointerDown);
     document.addEventListener("keydown", onKeyDown);
+
     return () => {
-      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("pointerdown", onPointerDown);
       document.removeEventListener("keydown", onKeyDown);
     };
   }, [open]);
@@ -201,9 +229,14 @@ export default function LocationControl({ className = "" }: LocationControlProps
           role="dialog"
           aria-label="Choose location"
           style={{
+            position: "fixed",
             top: panelPos.top,
             left: panelPos.left,
             width: panelPos.width,
+            height: "auto",
+            maxHeight: panelPos.maxHeight,
+            overflow: "auto",
+            zIndex: 200,
           }}
         >
           <div className="location-panel-head">
@@ -230,24 +263,25 @@ export default function LocationControl({ className = "" }: LocationControlProps
           </div>
 
           <div className="location-panel-section">
-            <label className="location-panel-field">
+            <div className="location-panel-field">
               <span className="location-panel-label">City</span>
-              <select
+              <FilterDropdown
+                label="City"
                 value={city}
+                options={[
+                  { label: "All cities", value: "" },
+                  ...cityOptions.map((name) => ({
+                    label: name,
+                    value: name,
+                  })),
+                ]}
                 disabled={citiesLoading && cities.length === 0}
-                onChange={(event) => {
-                  setCity(event.target.value);
+                onChange={(next) => {
+                  setCity(next);
                   setOpen(false);
                 }}
-              >
-                <option value="">All cities</option>
-                {cityOptions.map((name) => (
-                  <option key={name} value={name}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            </label>
+              />
+            </div>
             {citiesLoading ? (
               <p className="location-panel-hint">Loading cities…</p>
             ) : null}
@@ -273,6 +307,7 @@ export default function LocationControl({ className = "" }: LocationControlProps
                     ? "Refresh location"
                     : "Use my location"}
               </button>
+
               {coords ? (
                 <button
                   type="button"
@@ -282,6 +317,7 @@ export default function LocationControl({ className = "" }: LocationControlProps
                   Clear nearby
                 </button>
               ) : null}
+
               {citiesError ? (
                 <button
                   type="button"

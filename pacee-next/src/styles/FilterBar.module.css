@@ -1,0 +1,151 @@
+/* Scoped styles for the dropdown-style filters (Play page).
+   The default "chips" FilterBar keeps using the global .filters/.filter rules. */
+
+.dropdown {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+}
+
+.trigger {
+  box-sizing: border-box;
+  height: 44px;
+  border: 1px solid var(--line, #e5e5e0);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ink, #171715);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.2;
+  transition:
+    border-color 0.18s ease,
+    background-color 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+/* ---------- Sports dropdown trigger ---------- */
+
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 150px;
+  max-width: 100%;
+  padding: 0 12px 0 14px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.triggerLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trigger:hover {
+  border-color: rgba(17, 17, 15, 0.32);
+}
+
+.triggerOpen {
+  border-color: var(--ink, #171715);
+}
+
+.triggerActive {
+  border-color: var(--ink, #171715);
+  background: var(--soft, #f4f4f1);
+}
+
+.triggerDisabled,
+.triggerDisabled:hover {
+  border-color: var(--line, #e5e5e0);
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.trigger:focus-visible {
+  outline: 2px solid var(--orange, #fa4402);
+  outline-offset: 2px;
+}
+
+.chevron {
+  flex: 0 0 auto;
+  color: var(--muted, #6b6b66);
+  transition: transform 0.18s ease;
+}
+
+.chevronOpen {
+  transform: rotate(180deg);
+}
+
+/* ---------- Popover list ---------- */
+
+.list {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 40;
+  box-sizing: border-box;
+  min-width: 100%;
+  width: max-content;
+  max-width: min(320px, calc(100vw - 32px));
+  max-height: min(320px, 55vh);
+  margin: 0;
+  padding: 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  border: 1px solid var(--line, #e5e5e0);
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 14px 36px rgba(17, 17, 15, 0.12);
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  color: var(--ink, #171715);
+  font-size: 14px;
+  font-weight: 550;
+  line-height: 1.3;
+  cursor: pointer;
+}
+
+.optionActive {
+  background: var(--soft, #f4f4f1);
+}
+
+.optionSelected {
+  font-weight: 800;
+}
+
+.optionSelected svg {
+  flex: 0 0 auto;
+  color: var(--orange, #fa4402);
+}
+
+@media (max-width: 680px) {
+  .dropdown {
+    flex: 1 1 calc(50% - 8px);
+    min-width: 0;
+  }
+
+  .trigger {
+    width: 100%;
+    min-width: 0;
+    height: 42px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trigger,
+  .chevron {
+    transition: none;
+  }
+}
