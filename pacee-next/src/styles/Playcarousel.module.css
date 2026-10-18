@@ -1,0 +1,401 @@
+/* Scoped styles for the "My Created Matches" carousel on the Play page. */
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.arrows {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--line, #e5e5e0);
+  border-radius: 50%;
+  background: #fff;
+  color: var(--ink, #171715);
+  cursor: pointer;
+  transition:
+    border-color 0.18s ease,
+    background-color 0.18s ease,
+    color 0.18s ease;
+}
+
+.arrow:hover {
+  border-color: var(--ink, #171715);
+  background: var(--ink, #171715);
+  color: #fff;
+}
+
+.arrow:focus-visible {
+  outline: 2px solid var(--orange, #fa4402);
+  outline-offset: 2px;
+}
+
+/* ---------- Viewport / track ---------- */
+
+/* Padding + negative margin keep card shadows from being clipped. */
+.viewport {
+  overflow: hidden;
+  padding: 6px;
+  margin: -6px;
+}
+
+.track {
+  --gap: 20px;
+  display: flex;
+  gap: var(--gap);
+  width: 100%;
+  transform: translateX(
+    calc(
+      var(--index, 0) * -1 *
+        (
+          (100% - (var(--per-view, 3) - 1) * var(--gap)) / var(--per-view, 3) +
+            var(--gap)
+        )
+    )
+  );
+  transition: transform 0.5s ease;
+  will-change: transform;
+}
+
+.slide {
+  flex: 0 0
+    calc((100% - (var(--per-view, 3) - 1) * var(--gap)) / var(--per-view, 3));
+  min-width: 0;
+  display: flex;
+}
+
+/* ---------- Cards (uniform height, pinned footer) ---------- */
+
+.card {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.card :global(.body) {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.card :global(.body) h3 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.card :global(.bottom) {
+  margin-top: auto;
+  gap: 12px;
+}
+
+.card :global(.bottom) > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.card :global(.bottom) :global(.btn) {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+@media (max-width: 680px) {
+  .track {
+    --gap: 14px;
+  }
+
+  .arrow {
+    width: 36px;
+    height: 36px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .track {
+    transition: none;
+  }
+
+  .arrow {
+    transition: none;
+  }
+}
+
+/* =========================================
+   Create a Match modal
+   Compact 3-column grid so the whole form fits a laptop screen.
+   The overlay (not the dialog) scrolls only if the window is truly too short,
+   which also keeps dropdown lists from being clipped.
+   ========================================= */
+
+.modalOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  display: flex;
+  padding: 16px;
+  background: rgba(17, 17, 15, 0.58);
+  overflow-y: auto;
+}
+
+.modal {
+  width: 100%;
+  max-width: 760px;
+  margin: auto;
+  box-sizing: border-box;
+  padding: 22px 24px;
+  background: #fff;
+  color: var(--ink, #171715);
+  border-radius: 18px;
+  box-shadow: 0 20px 70px rgba(0, 0, 0, 0.25);
+}
+
+.modalHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.modalTitle {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.25;
+}
+
+.modalSubtitle {
+  margin: 4px 0 0;
+  color: var(--muted, #666);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.modalClose {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--line, #e5e5e0);
+  border-radius: 50%;
+  background: #fff;
+  color: var(--ink, #171715);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    border-color 0.18s ease,
+    background-color 0.18s ease,
+    color 0.18s ease;
+}
+
+.modalClose:hover:not(:disabled) {
+  border-color: var(--ink, #171715);
+  background: var(--ink, #171715);
+  color: #fff;
+}
+
+.modalClose:focus-visible {
+  outline: 2px solid var(--orange, #fa4402);
+  outline-offset: 2px;
+}
+
+.modalClose:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.modalError {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  color: #a11b1b;
+  background: #fff0f0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.formGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 14px;
+}
+
+.span2 {
+  grid-column: span 2;
+}
+
+.spanAll {
+  grid-column: 1 / -1;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  color: #383630;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.input {
+  width: 100%;
+  min-width: 0;
+  height: 40px;
+  box-sizing: border-box;
+  padding: 0 12px;
+  border: 1px solid var(--line, #e5e5e0);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ink, #171715);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  transition: border-color 0.18s ease;
+}
+
+.input::placeholder {
+  color: #9a9a94;
+}
+
+.input:hover:not(:disabled) {
+  border-color: rgba(17, 17, 15, 0.32);
+}
+
+.input:focus-visible {
+  outline: 2px solid var(--orange, #fa4402);
+  outline-offset: 2px;
+}
+
+.input:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Dropdowns inside the form: full width, same height as the inputs. */
+.field > div {
+  display: block;
+  width: 100%;
+}
+
+.field [role="combobox"] {
+  width: 100%;
+  min-width: 0;
+  height: 40px;
+}
+
+.toggle {
+  display: flex;
+  align-items: center;
+  align-self: end;
+  gap: 10px;
+  min-width: 0;
+  height: 40px;
+  box-sizing: border-box;
+  padding: 0 12px;
+  border: 1px solid var(--line, #e5e5e0);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ink, #171715);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.toggle input {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--orange, #fa4402);
+}
+
+.toggle:has(:disabled) {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.toggle:has(:focus-visible) {
+  outline: 2px solid var(--orange, #fa4402);
+  outline-offset: 2px;
+}
+
+.modalActions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.modalActions :global(.btn) {
+  min-height: 42px;
+  padding: 10px 20px;
+  border-radius: 999px;
+  font-weight: 600;
+}
+
+@media (max-width: 720px) {
+  .formGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .span2 {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 520px) {
+  .modalOverlay {
+    padding: 10px;
+  }
+
+  .modal {
+    padding: 18px 16px;
+    border-radius: 16px;
+  }
+
+  .formGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .modalActions :global(.btn) {
+    flex: 1 1 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modalClose,
+  .input {
+    transition: none;
+  }
+}

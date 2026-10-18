@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
@@ -7,6 +6,7 @@ import FilterBar from "@/components/FilterBar";
 import Reveal from "@/components/Reveal";
 import { api } from "@/lib/api";
 import { getAuthToken, waitForAuthUser } from "@/lib/auth";
+import carouselStyles from "@/styles/Playcarousel.module.css";
 
 type Match = {
   id: string;
@@ -292,6 +292,24 @@ function isActiveJoinRequest(request: MyJoinRequest) {
   const status = request.status?.toLowerCase();
 
   return status === "pending" || status === "accepted";
+}
+
+const CAROUSEL_INTERVAL_MS = 5000;
+
+function useMediaQuery(query: string, initial = false) {
+  const [matches, setMatches] = useState(initial);
+
+  useEffect(() => {
+    const media = window.matchMedia(query);
+    const update = () => setMatches(media.matches);
+
+    update();
+    media.addEventListener("change", update);
+
+    return () => media.removeEventListener("change", update);
+  }, [query]);
+
+  return matches;
 }
 
 export default function PlayClient() {
@@ -604,10 +622,21 @@ export default function PlayClient() {
   async function openCreateMatch() {
     setCreateError("");
     setCreateSuccess("");
+
+    // Reuse the loaded list, but always ensure the controlled select has a
+    // valid value (the form is reset after each successful creation).
+    if (sports.length > 0) {
+      setCreateForm((current) => ({
+        ...current,
+        sport: sports.some((sport) => sport.name === current.sport)
+          ? current.sport
+          : sports[0].name,
+      }));
+      setShowCreateMatch(true);
+      return;
+    }
+
     setShowCreateMatch(true);
-
-    if (sports.length > 0) return;
-
     setLoadingSports(true);
 
     try {
@@ -668,36 +697,98 @@ export default function PlayClient() {
     setCreateError("");
     setCreateSuccess("");
 
-    if (!createForm.sport) {
-      setCreateError("Please select a sport.");
+    if (creatingMatch) return;
+
+    if (!createForm.sport || !sports.some((sport) => sport.name === createForm.sport)) {
+      setCreateError("Please select an available sport.");
       return;
     }
 
-    if (!createForm.title.trim()) {
+    const title = createForm.title.trim();
+    if (!title) {
       setCreateError("Please enter a match title.");
       return;
     }
+    if (title.length > 120) {
+      setCreateError("Match title must be 120 characters or fewer.");
+      return;
+    }
 
+    if (!["casual", "competitive"].includes(createForm.matchType)) {
+      setCreateError("Please select a valid match type.");
+      return;
+    }
+
+    if (!["beginner", "intermediate", "advanced", "all_levels"].includes(createForm.skillLevel)) {
+      setCreateError("Please select a valid skill level.");
+      return;
+    }
+
+    if (!["public", "private"].includes(createForm.visibility)) {
+      setCreateError("Please select a valid visibility setting.");
+      return;
+    }
+
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(createForm.matchDate)) {
+      setCreateError("Please choose a valid match date.");
+      return;
+    }
+    const parsedMatchDate = new Date(`${createForm.matchDate}T00:00:00`);
+    if (
+      Number.isNaN(parsedMatchDate.getTime()) ||
+      `${parsedMatchDate.getFullYear()}-${String(parsedMatchDate.getMonth() + 1).padStart(2, "0")}-${String(parsedMatchDate.getDate()).padStart(2, "0")}` !== createForm.matchDate
+    ) {
+      setCreateError("Please choose a valid match date.");
+      return;
+    }
+    const today = getLocalDate();
+    if (createForm.matchDate < today) {
+      setCreateError("Please choose today or a future date.");
+      return;
+    }
+
+    const validTime = (time: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(time);
+    if (!validTime(createForm.startTime) || !validTime(createForm.endTime)) {
+      setCreateError("Please enter a valid start and end time.");
+      return;
+    }
     if (createForm.endTime <= createForm.startTime) {
       setCreateError("End time must be later than start time.");
       return;
     }
 
-    if (createForm.matchDate < getLocalDate()) {
-      setCreateError("Please choose today or a future date.");
-      return;
+    // A flexible-time match may not have a firm start time; otherwise, avoid
+    // allowing a same-day match that has already started.
+    if (createForm.matchDate === today && !createForm.timeFlexible) {
+      const now = new Date();
+      const currentTime = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+      if (createForm.startTime <= currentTime) {
+        setCreateError("Start time must be later than the current time for today's match.");
+        return;
+      }
     }
 
     const maxPlayers = Number(createForm.maxPlayers);
-    const depositAmount = Number(createForm.depositAmount);
-
-    if (!Number.isInteger(maxPlayers) || maxPlayers < 2) {
-      setCreateError("Maximum players must be at least 2.");
+    if (!createForm.maxPlayers.trim() || !Number.isInteger(maxPlayers) || maxPlayers < 2) {
+      setCreateError("Maximum players must be a whole number of at least 2.");
       return;
     }
 
-    if (!Number.isFinite(depositAmount) || depositAmount < 0) {
-      setCreateError("Please enter a valid deposit amount.");
+    const depositText = createForm.depositAmount.trim();
+    const depositAmount = Number(depositText);
+    if (
+      !depositText ||
+      !/^\d+(?:\.\d{1,2})?$/.test(depositText) ||
+      !Number.isFinite(depositAmount) ||
+      depositAmount < 0
+    ) {
+      setCreateError("Deposit must be a non-negative amount with up to 2 decimal places.");
+      return;
+    }
+
+    const locationText = createForm.locationText.trim();
+    if (locationText.length > 250) {
+      setCreateError("Location must be 250 characters or fewer.");
       return;
     }
 
@@ -718,7 +809,7 @@ export default function PlayClient() {
         token,
         body: {
           sportName: createForm.sport,
-          title: createForm.title.trim(),
+          title,
           matchType: createForm.matchType,
           matchDate: createForm.matchDate,
           startTime: createForm.startTime,
@@ -728,12 +819,15 @@ export default function PlayClient() {
           skillLevel: createForm.skillLevel,
           depositAmount,
           visibility: createForm.visibility,
-          locationText: createForm.locationText.trim(),
+          locationText,
         },
       });
 
       setCreateSuccess("Match created successfully!");
-      setCreateForm(getInitialForm());
+      setCreateForm({
+        ...getInitialForm(),
+        sport: sports[0]?.name ?? "",
+      });
       setShowCreateMatch(false);
       setCreateError("");
 
@@ -864,6 +958,56 @@ export default function PlayClient() {
       )
     : createdMatches;
 
+  // ----- My Created Matches carousel (presentation only) -----
+  const isDesktop = useMediaQuery("(min-width: 1024px)", true);
+  const isTablet = useMediaQuery("(min-width: 640px)", true);
+  const reducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
+
+  const perView = isDesktop ? 3 : isTablet ? 2 : 1;
+  const createdCount = visibleCreatedMatches.length;
+  const maxCarouselIndex = Math.max(0, createdCount - perView);
+  const canSlide = maxCarouselIndex > 0;
+
+  const [carouselIndex, setCarouselIndex] = useState(0);
+  const [carouselHovered, setCarouselHovered] = useState(false);
+  const [carouselFocused, setCarouselFocused] = useState(false);
+
+  // Always render a valid position, even if the list or layout just changed.
+  const activeCarouselIndex = Math.min(carouselIndex, maxCarouselIndex);
+
+  useEffect(() => {
+    setCarouselIndex((current) => Math.min(current, maxCarouselIndex));
+  }, [maxCarouselIndex]);
+
+  const carouselPaused =
+    carouselHovered || carouselFocused || reducedMotion || !canSlide;
+
+  // One timer at a time: it is re-armed after every position change (manual or
+  // automatic) and cleared on unmount or when any dependency changes.
+  useEffect(() => {
+    if (carouselPaused) return;
+
+    const timer = window.setTimeout(() => {
+      setCarouselIndex(
+        activeCarouselIndex >= maxCarouselIndex ? 0 : activeCarouselIndex + 1
+      );
+    }, CAROUSEL_INTERVAL_MS);
+
+    return () => window.clearTimeout(timer);
+  }, [carouselPaused, activeCarouselIndex, maxCarouselIndex]);
+
+  function showPreviousCreated() {
+    setCarouselIndex(
+      activeCarouselIndex <= 0 ? maxCarouselIndex : activeCarouselIndex - 1
+    );
+  }
+
+  function showNextCreated() {
+    setCarouselIndex(
+      activeCarouselIndex >= maxCarouselIndex ? 0 : activeCarouselIndex + 1
+    );
+  }
+
   return (
     <main>
       <section className="page-hero">
@@ -900,17 +1044,32 @@ export default function PlayClient() {
           <section
             aria-labelledby="my-created-matches-title"
             style={{ marginBottom: 40 }}
+            onMouseEnter={() => setCarouselHovered(true)}
+            onMouseLeave={() => setCarouselHovered(false)}
+            onFocus={(event) => {
+              // Only keyboard focus pauses autoplay. A mouse/touch click on an
+              // arrow leaves focus on the button and must not stall the timer.
+              let keyboardFocus = true;
+
+              try {
+                keyboardFocus = event.target.matches(":focus-visible");
+              } catch {
+                // Older browsers without :focus-visible: keep the safe default.
+              }
+
+              if (keyboardFocus) setCarouselFocused(true);
+            }}
+            onBlur={(event) => {
+              if (
+                !event.currentTarget.contains(
+                  event.relatedTarget as Node | null
+                )
+              ) {
+                setCarouselFocused(false);
+              }
+            }}
           >
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                flexWrap: "wrap",
-                gap: 12,
-                marginBottom: 20,
-              }}
-            >
+            <div className={carouselStyles.header}>
               <div>
                 <h2
                   id="my-created-matches-title"
@@ -924,14 +1083,70 @@ export default function PlayClient() {
                 </p>
               </div>
 
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={() => void loadMyCreatedMatches()}
-                disabled={loadingCreatedMatches}
-              >
-                {loadingCreatedMatches ? "Refreshing..." : "Refresh"}
-              </button>
+              <div className={carouselStyles.actions}>
+                {!loadingCreatedMatches && canSlide && (
+                  <div className={carouselStyles.arrows}>
+                    <button
+                      type="button"
+                      className={carouselStyles.arrow}
+                      onClick={showPreviousCreated}
+                      aria-label="Previous created matches"
+                      aria-controls="my-created-matches-track"
+                    >
+                      <svg
+                        width="18"
+                        height="18"
+                        viewBox="0 0 18 18"
+                        fill="none"
+                        aria-hidden="true"
+                        focusable="false"
+                      >
+                        <path
+                          d="M11 4 6 9l5 5"
+                          stroke="currentColor"
+                          strokeWidth="1.8"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      </svg>
+                    </button>
+
+                    <button
+                      type="button"
+                      className={carouselStyles.arrow}
+                      onClick={showNextCreated}
+                      aria-label="Next created matches"
+                      aria-controls="my-created-matches-track"
+                    >
+                      <svg
+                        width="18"
+                        height="18"
+                        viewBox="0 0 18 18"
+                        fill="none"
+                        aria-hidden="true"
+                        focusable="false"
+                      >
+                        <path
+                          d="m7 4 5 5-5 5"
+                          stroke="currentColor"
+                          strokeWidth="1.8"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      </svg>
+                    </button>
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => void loadMyCreatedMatches()}
+                  disabled={loadingCreatedMatches}
+                >
+                  {loadingCreatedMatches ? "Refreshing..." : "Refresh"}
+                </button>
+              </div>
             </div>
 
             {createdMatchesError && (
@@ -964,84 +1179,109 @@ export default function PlayClient() {
                 </div>
               )
             ) : (
-              <div className="listing-grid">
-                {visibleCreatedMatches.map((match) => {
-                  const visual = getVisualStyle(match.sport);
+              <div className={carouselStyles.viewport}>
+                <div
+                  id="my-created-matches-track"
+                  className={carouselStyles.track}
+                  style={
+                    {
+                      "--per-view": perView,
+                      "--index": activeCarouselIndex,
+                    } as React.CSSProperties
+                  }
+                >
+                  {visibleCreatedMatches.map((match, matchIndex) => {
+                    const visual = getVisualStyle(match.sport);
+                    const inView =
+                      matchIndex >= activeCarouselIndex &&
+                      matchIndex < activeCarouselIndex + perView;
 
-                  return (
-                    <Reveal
-                      as="article"
-                      className="listing-card"
-                      key={match.id}
-                    >
-                      <Link
-                        href={`/play/${match.id}`}
-                        aria-label={`View details for ${match.title}`}
-                        style={{
-                          display: "block",
-                          color: "inherit",
-                          textDecoration: "none",
-                          cursor: "pointer",
+                    return (
+                      <div
+                        key={match.id}
+                        className={carouselStyles.slide}
+                        aria-hidden={inView ? undefined : true}
+                        ref={(element) => {
+                          // Keep off-screen cards out of the tab order.
+                          if (!element) return;
+
+                          if (inView) element.removeAttribute("inert");
+                          else element.setAttribute("inert", "");
                         }}
                       >
-                        <div
-                          className="visual"
-                          style={{ background: visual.background }}
+                        <article
+                          className={`listing-card ${carouselStyles.card}`}
                         >
-                          <div className="field-lines" />
-                          <span className="visual-tag">{visual.tag}</span>
-                        </div>
-                      </Link>
-
-                      <div className="body">
-                        <Link
-                          href={`/play/${match.id}`}
-                          style={{
-                            color: "inherit",
-                            textDecoration: "none",
-                          }}
-                        >
-                          <h3>{match.title}</h3>
-
-                          <div className="match-card-meta">
-                            <span>{match.sport}</span>
-                            <span>{match.matchType.replace(/_/g, " ")}</span>
-                            <span>{formatSkillLevel(match.skillLevel)}</span>
-                            <span>{match.visibility}</span>
-                          </div>
-
-                          <div className="info">
-                            {formatDate(match.matchDate)} ·{" "}
-                            {formatTime(match.startTime)} ·{" "}
-                            {formatTime(match.endTime)} · ₹
-                            {match.depositAmount}
-                          </div>
-                        </Link>
-
-                        <div className="bottom">
-                          <span>
-                            <b>{getSpotsText(match)}</b>
-                            <br />
-                            <small>
-                              {match.locationText || "Location to be shared"}
-                            </small>
-                            <br />
-                            <small>
-                              Status: {formatSkillLevel(match.status)}
-                            </small>
-                          </span>
-
                           <Link
                             href={`/play/${match.id}`}
-                            className="btn btn-primary"
+                            aria-label={`View details for ${match.title}`}
+                            style={{
+                              display: "block",
+                              color: "inherit",
+                              textDecoration: "none",
+                              cursor: "pointer",
+                            }}
                           >
-                            View Match →
+                            <div
+                              className="visual"
+                              style={{ background: visual.background }}
+                            >
+                              <div className="field-lines" />
+                              <span className="visual-tag">{visual.tag}</span>
+                            </div>
                           </Link>
-                        </div>
+
+                          <div className="body">
+                            <Link
+                              href={`/play/${match.id}`}
+                              style={{
+                                color: "inherit",
+                                textDecoration: "none",
+                              }}
+                            >
+                              <h3>{match.title}</h3>
+
+                              <div className="match-card-meta">
+                                <span>{match.sport}</span>
+                                <span>{match.matchType.replace(/_/g, " ")}</span>
+                                <span>{formatSkillLevel(match.skillLevel)}</span>
+                                <span>{match.visibility}</span>
+                              </div>
+
+                              <div className="info">
+                                {formatDate(match.matchDate)} ·{" "}
+                                {formatTime(match.startTime)} ·{" "}
+                                {formatTime(match.endTime)} · ₹
+                                {match.depositAmount}
+                              </div>
+                            </Link>
+
+                            <div className="bottom">
+                              <span>
+                                <b>{getSpotsText(match)}</b>
+                                <br />
+                                <small>
+                                  {match.locationText || "Location to be shared"}
+                                </small>
+                                <br />
+                                <small>
+                                  Status: {formatSkillLevel(match.status)}
+                                </small>
+                              </span>
+
+                              <Link
+                                href={`/play/${match.id}`}
+                                className="btn btn-primary"
+                              >
+                                View Match →
+                              </Link>
+                            </div>
+                          </div>
+                        </article>
                       </div>
-                    </Reveal>
-                  );
-                })}
+                    );
+                  })}
+                </div>
               </div>
             )}
           </section>
@@ -1074,6 +1314,8 @@ export default function PlayClient() {
             }}
           >
             <FilterBar
+              variant="dropdown"
+              ariaLabel="Filter by sport"
               labels={[
                 "All sports",
                 ...sports.map((sport) => sport.name),
@@ -1086,44 +1328,32 @@ export default function PlayClient() {
               onChange={(value) => setActiveSport(value)}
             />
 
-            <select
-              aria-label="Filter by skill level"
-              value={activeSkillLevel}
-              onChange={(event) => setActiveSkillLevel(event.target.value)}
-              style={filterSelectStyle}
-            >
-              {SKILL_LEVEL_FILTERS.map((filter) => (
-                <option key={filter.value} value={filter.value}>
-                  {filter.label}
-                </option>
-              ))}
-            </select>
+            <FilterBar
+              variant="dropdown"
+              ariaLabel="Filter by skill level"
+              labels={SKILL_LEVEL_FILTERS.map((filter) => filter.label)}
+              values={SKILL_LEVEL_FILTERS.map((filter) => filter.value)}
+              activeValue={activeSkillLevel}
+              onChange={setActiveSkillLevel}
+            />
 
-            <select
-              aria-label="Filter by match type"
-              value={activeMatchType}
-              onChange={(event) => setActiveMatchType(event.target.value)}
-              style={filterSelectStyle}
-            >
-              {MATCH_TYPE_FILTERS.map((filter) => (
-                <option key={filter.value} value={filter.value}>
-                  {filter.label}
-                </option>
-              ))}
-            </select>
+            <FilterBar
+              variant="dropdown"
+              ariaLabel="Filter by match type"
+              labels={MATCH_TYPE_FILTERS.map((filter) => filter.label)}
+              values={MATCH_TYPE_FILTERS.map((filter) => filter.value)}
+              activeValue={activeMatchType}
+              onChange={setActiveMatchType}
+            />
 
-            <select
-              aria-label="Filter by visibility"
-              value={activeVisibility}
-              onChange={(event) => setActiveVisibility(event.target.value)}
-              style={filterSelectStyle}
-            >
-              {VISIBILITY_FILTERS.map((filter) => (
-                <option key={filter.value} value={filter.value}>
-                  {filter.label}
-                </option>
-              ))}
-            </select>
+            <FilterBar
+              variant="dropdown"
+              ariaLabel="Filter by visibility"
+              labels={VISIBILITY_FILTERS.map((filter) => filter.label)}
+              values={VISIBILITY_FILTERS.map((filter) => filter.value)}
+              activeValue={activeVisibility}
+              onChange={setActiveVisibility}
+            />
           </div>
 
           {loading || loadingCreatedMatches ? (
@@ -1378,79 +1608,42 @@ export default function PlayClient() {
 
       {showCreateMatch && (
         <div
+          className={carouselStyles.modalOverlay}
           onMouseDown={(event) => {
             if (event.target === event.currentTarget && !creatingMatch) {
               setShowCreateMatch(false);
               setCreateError("");
             }
           }}
-          style={{
-            position: "fixed",
-            inset: 0,
-            zIndex: 1100,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            padding: 16,
-            background: "rgba(0, 0, 0, 0.58)",
-            overflowY: "auto",
-          }}
         >
           <section
+            className={carouselStyles.modal}
             role="dialog"
             aria-modal="true"
             aria-labelledby="create-match-title"
-            style={{
-              width: "100%",
-              maxWidth: 680,
-              maxHeight: "90vh",
-              overflowY: "auto",
-              background: "#fff",
-              color: "#171715",
-              borderRadius: 16,
-              padding: 24,
-              boxShadow: "0 20px 70px rgba(0, 0, 0, 0.25)",
-            }}
           >
-            <div
-              style={{
-                display: "flex",
-                alignItems: "flex-start",
-                justifyContent: "space-between",
-                gap: 16,
-                marginBottom: 20,
-              }}
-            >
+            <div className={carouselStyles.modalHeader}>
               <div>
                 <h2
                   id="create-match-title"
-                  style={{ margin: 0, fontSize: 26 }}
+                  className={carouselStyles.modalTitle}
                 >
                   Create a Match
                 </h2>
 
-                <p style={{ margin: "8px 0 0", color: "#666" }}>
+                <p className={carouselStyles.modalSubtitle}>
                   Set up your game and find people to play with.
                 </p>
               </div>
 
               <button
                 type="button"
+                className={carouselStyles.modalClose}
                 aria-label="Close create match form"
                 disabled={creatingMatch}
                 onClick={() => {
                   setShowCreateMatch(false);
                   setCreateError("");
-                }}
-                style={{
-                  border: 0,
-                  background: "#f2f2f0",
-                  borderRadius: 8,
-                  width: 36,
-                  height: 36,
-                  flexShrink: 0,
-                  cursor: "pointer",
-                  fontSize: 22,
                 }}
               >
                 ×
@@ -1458,16 +1651,7 @@ export default function PlayClient() {
             </div>
 
             {createError && (
-              <div
-                role="alert"
-                style={{
-                  marginBottom: 16,
-                  padding: 12,
-                  borderRadius: 8,
-                  color: "#a11b1b",
-                  background: "#fff0f0",
-                }}
-              >
+              <div role="alert" className={carouselStyles.modalError}>
                 {createError}
               </div>
             )}
@@ -1476,15 +1660,10 @@ export default function PlayClient() {
               <p role="status">Loading available sports...</p>
             ) : (
               <form onSubmit={handleCreateMatch}>
-                <div
-                  style={{
-                    display: "grid",
-                    gridTemplateColumns:
-                      "repeat(auto-fit, minmax(220px, 1fr))",
-                    gap: 16,
-                  }}
-                >
-                  <label style={fieldStyle}>
+                <div className={carouselStyles.formGrid}>
+                  <label
+                    className={`${carouselStyles.field} ${carouselStyles.span2}`}
+                  >
                     Match title *
                     <input
                       name="title"
@@ -1496,71 +1675,32 @@ export default function PlayClient() {
                       required
                       maxLength={120}
                       disabled={creatingMatch}
-                      style={inputStyle}
+                      className={carouselStyles.input}
                     />
                   </label>
 
-                  <label style={fieldStyle}>
-                    Sport *
-                    <select
-                      name="sportName"
-                      value={createForm.sport}
-                      onChange={(event) =>
-                        updateCreateField("sport", event.target.value)
+                  <div className={carouselStyles.field}>
+                    <span>Sport *</span>
+                    <FilterBar
+                      variant="dropdown"
+                      ariaLabel="Sport"
+                      labels={
+                        sports.length === 0
+                          ? ["No sports available"]
+                          : sports.map((sport) => sport.name)
                       }
-                      required
+                      values={
+                        sports.length === 0
+                          ? [""]
+                          : sports.map((sport) => sport.name)
+                      }
+                      activeValue={createForm.sport}
+                      onChange={(value) => updateCreateField("sport", value)}
                       disabled={creatingMatch || sports.length === 0}
-                      style={inputStyle}
-                    >
-                      {sports.length === 0 && (
-                        <option value="">No sports available</option>
-                      )}
+                    />
+                  </div>
 
-                      {sports.map((sport) => (
-                        <option key={sport.id} value={sport.name}>
-                          {sport.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-
-                  <label style={fieldStyle}>
-                    Match type *
-                    <select
-                      name="matchType"
-                      value={createForm.matchType}
-                      onChange={(event) =>
-                        updateCreateField("matchType", event.target.value)
-                      }
-                      required
-                      disabled={creatingMatch}
-                      style={inputStyle}
-                    >
-                      <option value="casual">Casual</option>
-                      <option value="competitive">Competitive</option>
-                    </select>
-                  </label>
-
-                  <label style={fieldStyle}>
-                    Skill level *
-                    <select
-                      name="skillLevel"
-                      value={createForm.skillLevel}
-                      onChange={(event) =>
-                        updateCreateField("skillLevel", event.target.value)
-                      }
-                      required
-                      disabled={creatingMatch}
-                      style={inputStyle}
-                    >
-                      <option value="beginner">Beginner</option>
-                      <option value="intermediate">Intermediate</option>
-                      <option value="advanced">Advanced</option>
-                      <option value="all_levels">All levels</option>
-                    </select>
-                  </label>
-
-                  <label style={fieldStyle}>
+                  <label className={carouselStyles.field}>
                     Date *
                     <input
                       type="date"
@@ -1572,11 +1712,96 @@ export default function PlayClient() {
                       }
                       required
                       disabled={creatingMatch}
-                      style={inputStyle}
+                      className={carouselStyles.input}
                     />
                   </label>
 
-                  <label style={fieldStyle}>
+                  <label className={carouselStyles.field}>
+                    Start time *
+                    <input
+                      type="time"
+                      name="startTime"
+                      value={createForm.startTime}
+                      onChange={(event) =>
+                        updateCreateField("startTime", event.target.value)
+                      }
+                      required
+                      disabled={creatingMatch}
+                      className={carouselStyles.input}
+                    />
+                  </label>
+
+                  <label className={carouselStyles.field}>
+                    End time *
+                    <input
+                      type="time"
+                      name="endTime"
+                      value={createForm.endTime}
+                      onChange={(event) =>
+                        updateCreateField("endTime", event.target.value)
+                      }
+                      required
+                      disabled={creatingMatch}
+                      className={carouselStyles.input}
+                    />
+                  </label>
+
+                  <div className={carouselStyles.field}>
+                    <span>Match type *</span>
+                    <FilterBar
+                      variant="dropdown"
+                      ariaLabel="Match type"
+                      labels={["Casual", "Competitive"]}
+                      values={["casual", "competitive"]}
+                      activeValue={createForm.matchType}
+                      onChange={(value) =>
+                        updateCreateField("matchType", value)
+                      }
+                      disabled={creatingMatch}
+                    />
+                  </div>
+
+                  <div className={carouselStyles.field}>
+                    <span>Skill level *</span>
+                    <FilterBar
+                      variant="dropdown"
+                      ariaLabel="Skill level"
+                      labels={[
+                        "Beginner",
+                        "Intermediate",
+                        "Advanced",
+                        "All levels",
+                      ]}
+                      values={[
+                        "beginner",
+                        "intermediate",
+                        "advanced",
+                        "all_levels",
+                      ]}
+                      activeValue={createForm.skillLevel}
+                      onChange={(value) =>
+                        updateCreateField("skillLevel", value)
+                      }
+                      disabled={creatingMatch}
+                    />
+                  </div>
+
+                  <div className={carouselStyles.field}>
+                    <span>Visibility *</span>
+                    <FilterBar
+                      variant="dropdown"
+                      ariaLabel="Visibility"
+                      labels={["Public", "Private"]}
+                      values={["public", "private"]}
+                      activeValue={createForm.visibility}
+                      onChange={(value) =>
+                        updateCreateField("visibility", value)
+                      }
+                      disabled={creatingMatch}
+                    />
+                  </div>
+
+                  <label className={carouselStyles.field}>
                     Maximum players *
                     <input
                       type="number"
@@ -1589,41 +1814,11 @@ export default function PlayClient() {
                       step={1}
                       required
                       disabled={creatingMatch}
-                      style={inputStyle}
+                      className={carouselStyles.input}
                     />
                   </label>
 
-                  <label style={fieldStyle}>
-                    Start time *
-                    <input
-                      type="time"
-                      name="startTime"
-                      value={createForm.startTime}
-                      onChange={(event) =>
-                        updateCreateField("startTime", event.target.value)
-                      }
-                      required
-                      disabled={creatingMatch}
-                      style={inputStyle}
-                    />
-                  </label>
-
-                  <label style={fieldStyle}>
-                    End time *
-                    <input
-                      type="time"
-                      name="endTime"
-                      value={createForm.endTime}
-                      onChange={(event) =>
-                        updateCreateField("endTime", event.target.value)
-                      }
-                      required
-                      disabled={creatingMatch}
-                      style={inputStyle}
-                    />
-                  </label>
-
-                  <label style={fieldStyle}>
+                  <label className={carouselStyles.field}>
                     Deposit amount (₹) *
                     <input
                       type="number"
@@ -1636,32 +1831,25 @@ export default function PlayClient() {
                       step="0.01"
                       required
                       disabled={creatingMatch}
-                      style={inputStyle}
+                      className={carouselStyles.input}
                     />
                   </label>
 
-                  <label style={fieldStyle}>
-                    Visibility *
-                    <select
-                      name="visibility"
-                      value={createForm.visibility}
+                  <label className={carouselStyles.toggle}>
+                    <input
+                      type="checkbox"
+                      name="timeFlexible"
+                      checked={createForm.timeFlexible}
                       onChange={(event) =>
-                        updateCreateField("visibility", event.target.value)
+                        updateCreateField("timeFlexible", event.target.checked)
                       }
-                      required
                       disabled={creatingMatch}
-                      style={inputStyle}
-                    >
-                      <option value="public">Public</option>
-                      <option value="private">Private</option>
-                    </select>
+                    />
+                    <span>My match time is flexible</span>
                   </label>
 
                   <label
-                    style={{
-                      ...fieldStyle,
-                      gridColumn: "1 / -1",
-                    }}
+                    className={`${carouselStyles.field} ${carouselStyles.spanAll}`}
                   >
                     Location
                     <input
@@ -1673,41 +1861,12 @@ export default function PlayClient() {
                       placeholder="Venue or area"
                       maxLength={250}
                       disabled={creatingMatch}
-                      style={inputStyle}
+                      className={carouselStyles.input}
                     />
                   </label>
                 </div>
 
-                <label
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 10,
-                    marginTop: 18,
-                    cursor: creatingMatch ? "not-allowed" : "pointer",
-                  }}
-                >
-                  <input
-                    type="checkbox"
-                    name="timeFlexible"
-                    checked={createForm.timeFlexible}
-                    onChange={(event) =>
-                      updateCreateField("timeFlexible", event.target.checked)
-                    }
-                    disabled={creatingMatch}
-                  />
-                  <span>My match time is flexible</span>
-                </label>
-
-                <div
-                  style={{
-                    display: "flex",
-                    justifyContent: "flex-end",
-                    flexWrap: "wrap",
-                    gap: 12,
-                    marginTop: 24,
-                  }}
-                >
+                <div className={carouselStyles.modalActions}>
                   <button
                     type="button"
                     className="btn btn-secondary"
@@ -1736,36 +1895,3 @@ export default function PlayClient() {
     </main>
   );
 }
-
-const fieldStyle: React.CSSProperties = {
-  display: "flex",
-  flexDirection: "column",
-  gap: 8,
-  fontSize: 14,
-  fontWeight: 600,
-};
-
-const inputStyle: React.CSSProperties = {
-  width: "100%",
-  minWidth: 0,
-  boxSizing: "border-box",
-  padding: "11px 12px",
-  border: "1px solid #d8d8d3",
-  borderRadius: 8,
-  background: "#fff",
-  color: "#171715",
-  font: "inherit",
-  fontWeight: 400,
-};
-
-const filterSelectStyle: React.CSSProperties = {
-  minWidth: 150,
-  maxWidth: "100%",
-  padding: "10px 12px",
-  border: "1px solid #d8d8d3",
-  borderRadius: 8,
-  background: "#fff",
-  color: "#171715",
-  font: "inherit",
-  cursor: "pointer",
-};
