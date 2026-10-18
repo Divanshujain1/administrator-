@@ -10,6 +10,7 @@ import {
 } from "react";
 import Link from "next/link";
 import { useAuth } from "@/components/AuthProvider";
+import FilterDropdown from "@/components/FilterDropdown";
 import { api } from "@/lib/api";
 import { getAuthToken } from "@/lib/auth";
 import {
@@ -62,7 +63,7 @@ type EventsResponse = {
 };
 
 const FILTERS = [
-  { label: "All", value: "all" as const },
+  { label: "All types", value: "all" as const },
   ...EVENT_TYPES.map((type) => ({
     label: EVENT_TYPE_LABELS[type],
     value: type,
@@ -71,52 +72,11 @@ const FILTERS = [
 
 type FilterValue = (typeof FILTERS)[number]["value"];
 
-const BRAND_ORANGE = "#FA4402";
-const DARK = "#171715";
-const DARK_GREEN = "#173E32";
-const WHITE = "#FFFFFF";
-const MUTED = "rgba(255,255,255,0.68)";
-const BORDER = "rgba(255,255,255,0.12)";
-
-const buttonStyle = {
-  minHeight: 42,
-  padding: "10px 17px",
-  borderRadius: 999,
-  fontSize: 13,
-  fontWeight: 600,
-  lineHeight: 1.3,
-  cursor: "pointer",
-} as const;
-
-const messageStyle = {
-  padding: "14px 17px",
-  margin: "18px 0",
-  borderRadius: 10,
-  backgroundColor: "#20201D",
-  border: `1px solid ${BORDER}`,
-  color: WHITE,
-  fontSize: 14,
-  lineHeight: 1.6,
-};
-
-const badgeStyle = {
-  display: "inline-flex",
-  alignItems: "center",
-  alignSelf: "flex-start",
-  width: "fit-content",
-  maxWidth: "100%",
-  padding: "7px 11px",
-  borderRadius: 6,
-  backgroundColor: BRAND_ORANGE,
-  color: WHITE,
-  fontSize: 10,
-  fontWeight: 800,
-  lineHeight: 1.3,
-  letterSpacing: "0.06em",
-  textTransform: "uppercase" as const,
-  position: "relative" as const,
-  zIndex: 2,
-};
+function statusClass(status: ApiEvent["status"]): string {
+  if (status === "open") return "is-open";
+  if (status === "full") return "is-full";
+  return "is-closed";
+}
 
 export default function EventsClient() {
   const { user } = useAuth();
@@ -142,6 +102,7 @@ export default function EventsClient() {
   useEffect(() => {
     const stored = readStoredCity();
     if (stored) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- Hydrate city from local storage once on mount.
       setCity(stored);
       cityRef.current = stored;
     }
@@ -153,11 +114,9 @@ export default function EventsClient() {
       if (result.status === "granted" && result.coords) {
         setCoords(result.coords);
         coordsRef.current = result.coords;
-        setLocationNote("Sorted by distance from your location.");
+        setLocationNote("Nearest first from your location");
       } else {
-        setLocationNote(
-          `Location unavailable — showing ${cityRef.current} events by date.`,
-        );
+        setLocationNote(`Showing ${cityRef.current} by date`);
       }
     })();
 
@@ -244,6 +203,7 @@ export default function EventsClient() {
   );
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Kick off the async events fetch when filters/location change.
     void loadEvents(1);
   }, [loadEvents, coords, city]);
 
@@ -288,114 +248,109 @@ export default function EventsClient() {
   };
 
   const visibleEvents = useMemo(() => events, [events]);
+  const resultLabel = loading
+    ? "Loading…"
+    : `${visibleEvents.length}${hasMore ? "+" : ""} event${visibleEvents.length === 1 ? "" : "s"}`;
 
   return (
-    <main className="events-page" style={{ overflow: "hidden" }}>
+    <main className="events-page">
       <section className="page-hero events-hero">
         <div className="container">
-          <div className="eyebrow">PACEE Events</div>
-          <h1>Something worth showing up for.</h1>
-          <p className="subhead">
-            Tournaments, social sessions, open days and community events — with the information you
-            need before you commit.
-          </p>
+          <div className="events-hero-grid">
+            <div className="events-hero-copy">
+              <div className="eyebrow">PACEE Events</div>
+              <h1>Something worth showing up for.</h1>
+              <p className="subhead">
+                Tournaments, social sessions, open days and community events — with the information
+                you need before you commit.
+              </p>
 
-          <div className="events-hero-actions">
-            {user ? (
-              <Link className="btn btn-primary" href="/events/new">
-                Host an event
-              </Link>
-            ) : (
-              <Link className="btn btn-primary" href="/signin">
-                Sign in to host
-              </Link>
-            )}
-            <Link className="btn btn-ghost" href="/profile#hosted-events">
-              My events
-            </Link>
-            <Link className="btn btn-ghost" href="/venues">
-              Find a venue
-            </Link>
+              <div className="events-hero-actions">
+                {user ? (
+                  <Link className="btn btn-primary" href="/events/new">
+                    Host an event
+                  </Link>
+                ) : (
+                  <Link className="btn btn-primary" href="/signin">
+                    Sign in to host
+                  </Link>
+                )}
+                <Link className="btn events-outline-btn" href="/profile#hosted-events">
+                  My events
+                </Link>
+                <Link className="btn events-outline-btn" href="/venues">
+                  Find a venue
+                </Link>
+              </div>
+            </div>
+
+            <aside className="events-hero-panel" aria-label="Events snapshot">
+              <div className="events-hero-panel-label">This week</div>
+              <div className="events-hero-panel-row">
+                <span>Open events</span>
+                <strong>{loading ? "…" : visibleEvents.length || "—"}</strong>
+              </div>
+              <div className="events-hero-panel-row">
+                <span>Sort</span>
+                <strong>{coords ? "Nearest" : city}</strong>
+              </div>
+            </aside>
           </div>
-
-          <div className="filters events-hero-filters" role="group" aria-label="Filter events by type">
-            {FILTERS.map((filter) => {
-              const selected = activeFilter === filter.value;
-              return (
-                <button
-                  key={filter.value}
-                  type="button"
-                  className={`filter${selected ? " active" : ""}`}
-                  onClick={() => setActiveFilter(filter.value)}
-                  aria-pressed={selected}
-                >
-                  {filter.label}
-                </button>
-              );
-            })}
-          </div>
-
-          {locationNote ? <p className="events-location-note">{locationNote}</p> : null}
         </div>
       </section>
 
       <section
-        className="section"
+        className="section events-browse"
         onTouchStart={handleRefreshTouchStart}
         onTouchEnd={(event) => void handleRefreshTouchEnd(event)}
       >
         <div className="container">
-          {isRefreshing && (
-            <div
-              role="status"
-              aria-live="polite"
-              style={{
-                ...messageStyle,
-                marginTop: 0,
-                color: MUTED,
-                textAlign: "center",
-              }}
-            >
-              Refreshing events…
+          <div className="events-toolbar">
+            <div className="events-toolbar-main">
+              <FilterDropdown
+                label="Type"
+                options={FILTERS.map((filter) => ({
+                  label: filter.label,
+                  value: filter.value,
+                }))}
+                value={activeFilter}
+                onChange={(value) => setActiveFilter(value as FilterValue)}
+              />
+              <p className="events-toolbar-meta">
+                <span>{resultLabel}</span>
+                {locationNote ? (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span>{locationNote}</span>
+                  </>
+                ) : null}
+              </p>
             </div>
-          )}
+          </div>
+
+          {isRefreshing ? (
+            <p className="events-inline-status" role="status" aria-live="polite">
+              Refreshing…
+            </p>
+          ) : null}
 
           {loading ? (
-            <div
-              role="status"
-              aria-live="polite"
-              style={{
-                ...messageStyle,
-                padding: "36px 20px",
-                textAlign: "center",
-                color: MUTED,
-              }}
-            >
-              Loading events…
+            <div className="events-empty" role="status" aria-live="polite">
+              <h3>Loading events</h3>
+              <p>Finding what’s on near you.</p>
             </div>
           ) : error ? (
-            <div role="alert" style={{ ...messageStyle, padding: 24 }}>
-              <h3 style={{ color: WHITE, marginTop: 0 }}>
-                Unable to load events
-              </h3>
-              <p style={{ color: MUTED, margin: "8px 0 18px" }}>{error}</p>
-              <button
-                type="button"
-                onClick={() => void loadEvents(1)}
-                style={{
-                  ...buttonStyle,
-                  color: WHITE,
-                  backgroundColor: BRAND_ORANGE,
-                  border: `1px solid ${BRAND_ORANGE}`,
-                }}
-              >
+            <div className="events-empty" role="alert">
+              <h3>Unable to load events</h3>
+              <p>{error}</p>
+              <button type="button" className="btn btn-primary" onClick={() => void loadEvents(1)}>
                 Try again
               </button>
             </div>
           ) : visibleEvents.length === 0 ? (
             <div className="events-empty">
               <h3>No events in this category yet</h3>
-              <p>Host one for your city, or check another filter.</p>
+              <p>Host one for your city, or try another type.</p>
               {user ? (
                 <Link className="btn btn-primary" href="/events/new">
                   Host an event
@@ -408,10 +363,9 @@ export default function EventsClient() {
             </div>
           ) : (
             <>
-              <div className="listing-grid">
+              <div className="events-list">
                 {visibleEvents.map((event) => {
                   const openSpots = spotsLeft(event);
-                  const corporate = event.type === "corporate-league";
                   const distanceLabel = formatDistanceKm(event.distanceKm);
                   const unavailable =
                     event.status === "closed" ||
@@ -420,286 +374,107 @@ export default function EventsClient() {
                     openSpots === 0;
 
                   return (
-                    <article
-                      className="listing-card"
+                    <Link
                       key={event.id}
-                      style={{
-                        display: "flex",
-                        flexDirection: "column",
-                        minWidth: 0,
-                        height: "100%",
-                        overflow: "hidden",
-                        borderRadius: 14,
-                        border: `1px solid ${BORDER}`,
-                        backgroundColor: "#1D1D1A",
-                      }}
+                      className="events-browse-card"
+                      href={`/events/${encodeURIComponent(event.id)}`}
                     >
-                      <div
-                        className="visual"
-                        style={{
-                          position: "relative",
-                          minHeight: 180,
-                          background: corporate ? DARK : DARK_GREEN,
-                          padding: 22,
-                          display: "flex",
-                          flexDirection: "column",
-                          alignItems: "flex-start",
-                          justifyContent: "space-between",
-                          gap: 18,
-                          overflow: "hidden",
-                        }}
-                      >
-                        <div
-                          style={{
-                            display: "flex",
-                            flexWrap: "wrap",
-                            alignItems: "flex-start",
-                            gap: 8,
-                            maxWidth: "100%",
-                          }}
-                        >
-                          <span style={badgeStyle}>{event.sport}</span>
-                          <span
-                            style={{
-                              ...badgeStyle,
-                              backgroundColor: corporate
-                                ? DARK_GREEN
-                                : "#292925",
-                              border: `1px solid ${BORDER}`,
-                            }}
-                          >
+                      <div className="events-browse-card-top">
+                        <div className="events-browse-card-tags">
+                          <span className="events-browse-sport">{event.sport}</span>
+                          <span className="events-browse-type">
                             {EVENT_TYPE_LABELS[event.type] || event.type}
                           </span>
-                          <span
-                            style={{
-                              ...badgeStyle,
-                              backgroundColor: "#292925",
-                              border: `1px solid ${BORDER}`,
-                            }}
-                          >
-                            {formatStatus(
-                              event.status === "cancelled"
-                                ? "closed"
-                                : event.status,
-                            )}
-                          </span>
                         </div>
-
-                        <div className="field-lines" />
-
-                        <h3
-                          style={{
-                            position: "relative",
-                            zIndex: 1,
-                            color: WHITE,
-                            margin: 0,
-                            maxWidth: "100%",
-                            overflowWrap: "anywhere",
-                            textShadow: "0 2px 12px rgba(0,0,0,0.25)",
-                          }}
+                        <span
+                          className={`events-browse-status ${statusClass(event.status)}`}
                         >
-                          {event.title}
-                        </h3>
+                          {formatStatus(
+                            event.status === "cancelled" ? "closed" : event.status,
+                          )}
+                        </span>
                       </div>
 
-                      <div
-                        className="body"
-                        style={{
-                          display: "flex",
-                          flexDirection: "column",
-                          flex: 1,
-                          gap: 12,
-                          padding: 20,
-                          color: WHITE,
-                        }}
-                      >
-                        <div style={{ fontSize: 13, fontWeight: 600 }}>
-                          <span style={{ color: BRAND_ORANGE }}>▦ </span>
-                          {formatEventDate(event.date)}
-                        </div>
+                      <h2 className="events-browse-title">{event.title}</h2>
 
-                        <div
-                          style={{
-                            color: MUTED,
-                            fontSize: 13,
-                            lineHeight: 1.6,
-                          }}
-                        >
-                          <span style={{ color: BRAND_ORANGE }}>◷ </span>
-                          {formatEventTime(event.startTime)} –{" "}
-                          {formatEventTime(event.endTime)}
+                      <dl className="events-browse-meta">
+                        <div>
+                          <dt>When</dt>
+                          <dd>
+                            {formatEventDate(event.date)}
+                            <span>
+                              {formatEventTime(event.startTime)} –{" "}
+                              {formatEventTime(event.endTime)}
+                            </span>
+                          </dd>
                         </div>
-
-                        <div
-                          style={{
-                            color: MUTED,
-                            fontSize: 13,
-                            lineHeight: 1.6,
-                            overflowWrap: "anywhere",
-                          }}
-                        >
-                          <span style={{ color: BRAND_ORANGE }}>⌖ </span>
-                          {event.venue}, {event.city}
-                          {distanceLabel ? ` · ${distanceLabel}` : ""}
+                        <div>
+                          <dt>Where</dt>
+                          <dd>
+                            {event.venue}, {event.city}
+                            {distanceLabel ? (
+                              <span>{distanceLabel}</span>
+                            ) : null}
+                          </dd>
                         </div>
-
-                        <div
-                          style={{
-                            color: MUTED,
-                            fontSize: 13,
-                            lineHeight: 1.6,
-                          }}
-                        >
-                          <span style={{ color: BRAND_ORANGE }}>₹ </span>
-                          {formatFee(event.fee)}
+                        <div>
+                          <dt>Spots</dt>
+                          <dd>
+                            {event.registeredCount}/{event.capacity}
+                            {unavailable
+                              ? " · Full"
+                              : openSpots > 0
+                                ? ` · ${openSpots} left`
+                                : null}
+                          </dd>
                         </div>
-
-                        <div
-                          style={{
-                            color: MUTED,
-                            fontSize: 13,
-                            lineHeight: 1.6,
-                          }}
-                        >
-                          <span style={{ color: BRAND_ORANGE }}>♧ </span>
-                          {event.registeredCount}/{event.capacity} players
-                          {openSpots > 0
-                            ? ` · ${openSpots} spots left`
-                            : " · Full"}
+                        <div>
+                          <dt>Fee</dt>
+                          <dd>{formatFee(event.fee)}</dd>
                         </div>
+                      </dl>
 
-                        {event.skillLevel && (
-                          <div
-                            style={{
-                              color: MUTED,
-                              fontSize: 13,
-                              lineHeight: 1.6,
-                            }}
-                          >
-                            <span style={{ color: BRAND_ORANGE }}>◈ </span>
-                            Skill: {event.skillLevel}
-                          </div>
-                        )}
-
-                        <div
-                          className="bottom"
-                          style={{
-                            display: "flex",
-                            flexWrap: "wrap",
-                            alignItems: "center",
-                            gap: 10,
-                            marginTop: "auto",
-                            paddingTop: 18,
-                          }}
-                        >
-                          <Link
-                            className="btn btn-primary"
-                            href={`/events/${encodeURIComponent(event.id)}`}
-                            style={{
-                              display: "inline-flex",
-                              flex: "1 1 160px",
-                              minHeight: 42,
-                              alignItems: "center",
-                              justifyContent: "center",
-                              padding: "10px 13px",
-                              borderRadius: 999,
-                              border: `1px solid ${BRAND_ORANGE}`,
-                              backgroundColor: unavailable
-                                ? "#343430"
-                                : BRAND_ORANGE,
-                              color: WHITE,
-                              fontSize: 12,
-                              fontWeight: 700,
-                              textAlign: "center",
-                              textDecoration: "none",
-                              whiteSpace: "nowrap",
-                            }}
-                          >
-                            View details →
-                          </Link>
-                        </div>
-                      </div>
-                    </article>
+                      <span className="btn events-outline-btn events-browse-cta">
+                        {unavailable ? "View event" : "View & join"}
+                      </span>
+                    </Link>
                   );
                 })}
               </div>
 
-              {hasMore && (
-                <div
-                  ref={loadMoreRef}
-                  aria-hidden="true"
-                  style={{ height: 1, width: "100%" }}
-                />
-              )}
+              {hasMore ? (
+                <div ref={loadMoreRef} aria-hidden="true" className="events-load-sentinel" />
+              ) : null}
 
-              {hasMore && (
-                <div
-                  style={{
-                    display: "flex",
-                    flexDirection: "column",
-                    alignItems: "center",
-                    gap: 12,
-                    marginTop: 24,
-                  }}
-                >
-                  {loadMoreError && (
-                    <div
-                      role="alert"
-                      style={{
-                        ...messageStyle,
-                        width: "100%",
-                        maxWidth: 520,
-                        borderColor: "rgba(255,100,100,0.45)",
-                      }}
-                    >
-                      <p style={{ margin: "0 0 12px", color: "#FF9999" }}>
-                        Could not load more events: {loadMoreError}
-                      </p>
+              {hasMore ? (
+                <div className="events-load-more">
+                  {loadMoreError ? (
+                    <div className="events-empty" role="alert">
+                      <h3>Could not load more</h3>
+                      <p>{loadMoreError}</p>
                       <button
                         type="button"
+                        className="btn btn-primary"
                         onClick={() => void loadEvents(page + 1, true)}
-                        style={{
-                          ...buttonStyle,
-                          color: WHITE,
-                          backgroundColor: BRAND_ORANGE,
-                          border: `1px solid ${BRAND_ORANGE}`,
-                        }}
                       >
-                        Try loading again
+                        Try again
                       </button>
                     </div>
-                  )}
-
+                  ) : null}
                   <button
                     type="button"
+                    className="btn btn-ghost"
                     disabled={loadingMore}
                     onClick={() => void loadEvents(page + 1, true)}
-                    style={{
-                      ...buttonStyle,
-                      minWidth: 190,
-                      color: WHITE,
-                      backgroundColor: loadingMore ? "#343430" : DARK,
-                      border: `1px solid ${BORDER}`,
-                      cursor: loadingMore ? "wait" : "pointer",
-                    }}
                   >
-                    {loadingMore ? "Loading…" : "Load more events"}
+                    {loadingMore ? "Loading…" : "Load more"}
                   </button>
                 </div>
-              )}
+              ) : null}
 
-              {!hasMore && events.length > 0 && (
-                <p
-                  style={{
-                    marginTop: 28,
-                    color: MUTED,
-                    textAlign: "center",
-                    fontSize: 13,
-                  }}
-                >
-                  You&apos;ve reached the end of the available events.
-                </p>
-              )}
+              {!hasMore && events.length > 0 ? (
+                <p className="events-end-note">That’s everything for now.</p>
+              ) : null}
             </>
           )}
         </div>
