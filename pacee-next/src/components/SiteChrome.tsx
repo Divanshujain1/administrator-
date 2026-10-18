@@ -23,7 +23,6 @@ export default function SiteChrome({ children }: { children: ReactNode }) {
 
   const isProduct =
     pathname === "/profile" ||
-    pathname === "/my-activity" ||
     pathname === "/discover" ||
     pathname === "/play-calls" ||
     pathname.startsWith("/user/");

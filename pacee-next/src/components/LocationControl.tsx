@@ -1,5 +1,4 @@
-
-"use client";
+﻿"use client";
 
 import {
   useEffect,
@@ -111,7 +110,7 @@ export default function LocationControl({
       const width = Math.min(380, window.innerWidth - 32);
       const left = Math.max(
         16,
-        Math.min(rect.left, window.innerWidth - width - 16)
+        Math.min(rect.left, window.innerWidth - width - 16),
       );
 
       // Keep the panel below the trigger.
@@ -222,7 +221,7 @@ export default function LocationControl({
               clearCity();
             }}
           >
-            ×
+            Ã—
           </button>
         ) : null}
 
@@ -249,8 +248,8 @@ export default function LocationControl({
             left: panelPos.left,
             width: panelPos.width,
             height: "auto",
-            maxHeight: "none",
-            overflow: "visible",
+            maxHeight: panelPos.maxHeight,
+            overflow: "auto",
             zIndex: 200,
           }}
         >
@@ -300,7 +299,7 @@ export default function LocationControl({
             </div>
 
             {citiesLoading ? (
-              <p className="location-panel-hint">Loading cities…</p>
+              <p className="location-panel-hint">Loading citiesâ€¦</p>
             ) : null}
           </div>
 
@@ -309,7 +308,7 @@ export default function LocationControl({
           <div className="location-panel-section">
             <p className="location-panel-label">Device location</p>
             <p className="location-panel-hint">
-              Nearby ranks by distance. It doesn’t replace your city filter.
+              Nearby ranks by distance. It doesnâ€™t replace your city filter.
             </p>
 
             <div className="location-panel-actions">
@@ -320,7 +319,7 @@ export default function LocationControl({
                 onClick={() => void requestLocation()}
               >
                 {geoStatus === "pending"
-                  ? "Locating…"
+                  ? "Locatingâ€¦"
                   : coords
                     ? "Refresh location"
                     : "Use my location"}

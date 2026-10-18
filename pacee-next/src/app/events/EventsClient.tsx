@@ -310,7 +310,7 @@ export default function EventsClient() {
                 Sign in to host
               </Link>
             )}
-            <Link className="btn btn-ghost" href="/my-activity#events">
+            <Link className="btn btn-ghost" href="/profile#hosted-events">
               My events
             </Link>
             <Link className="btn btn-ghost" href="/venues">

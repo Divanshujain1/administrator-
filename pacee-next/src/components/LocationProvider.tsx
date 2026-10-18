@@ -1,4 +1,4 @@
-
+﻿
 "use client";
 
 import {
@@ -66,7 +66,7 @@ function mergeCities(cities: string[]): string[] {
 function geoCopy(status: GeoStatus): string {
   switch (status) {
     case "pending":
-      return "Getting your location…";
+      return "Getting your locationâ€¦";
     case "granted":
       return "Nearby mode is on. Your city preference is unchanged.";
     case "denied":
@@ -74,7 +74,7 @@ function geoCopy(status: GeoStatus): string {
     case "unavailable":
       return "Location unavailable right now. Try again or pick a city.";
     case "unsupported":
-      return "This browser doesn’t support location. Pick a city instead.";
+      return "This browser doesnâ€™t support location. Pick a city instead.";
     default:
       return "";
   }

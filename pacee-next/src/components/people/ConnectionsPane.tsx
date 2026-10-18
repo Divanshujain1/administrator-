@@ -146,6 +146,44 @@ type ConnectionsPaneProps = {
   loading?: boolean;
 };
 
+function SearchNoResult({ query }: { query: string }) {
+  return (
+    <div className="connections-no-result" role="status">
+      <div className="connections-no-result-art" aria-hidden="true">
+        <svg viewBox="0 0 200 160" width="180" height="144" fill="none">
+          <ellipse cx="100" cy="138" rx="48" ry="8" fill="#ddd9d0" opacity=".7" />
+          <path
+            d="M42 78c0-18 14-32 38-32h18c6 0 10-8 18-8h22c20 0 34 14 34 32v42c0 12-10 22-22 22H64c-12 0-22-10-22-22V78Z"
+            fill="#ebe8e1"
+            stroke="#b8b4aa"
+            strokeWidth="2.2"
+          />
+          <path
+            d="M42 86h116"
+            stroke="#c9c5bb"
+            strokeWidth="2"
+          />
+          <rect x="78" y="44" width="44" height="52" rx="6" fill="#f7f6f1" stroke="#b8b4aa" strokeWidth="2" />
+          <circle cx="92" cy="64" r="2.2" fill="#8a8680" />
+          <circle cx="108" cy="64" r="2.2" fill="#8a8680" />
+          <path d="M94 78c4 5 12 5 16 0" stroke="#8a8680" strokeWidth="2" strokeLinecap="round" />
+          <circle cx="132" cy="98" r="28" fill="#f7f6f1" stroke="#9a9690" strokeWidth="2.4" />
+          <circle cx="132" cy="98" r="18" stroke="#9a9690" strokeWidth="2.2" />
+          <path d="M146 114l16 16" stroke="#9a9690" strokeWidth="3.2" strokeLinecap="round" />
+          <circle cx="58" cy="52" r="2" fill="#d0cbc2" />
+          <circle cx="168" cy="58" r="1.6" fill="#d0cbc2" />
+          <path d="M54 108h6M57 105v6" stroke="#d0cbc2" strokeWidth="1.6" strokeLinecap="round" />
+          <path d="M170 88h5M172.5 85.5v5" stroke="#d0cbc2" strokeWidth="1.4" strokeLinecap="round" />
+        </svg>
+      </div>
+      <h3 className="connections-no-result-title">No Result</h3>
+      <p className="connections-no-result-copy">
+        No one matched “{query}”. Try another name, city, or sport.
+      </p>
+    </div>
+  );
+}
+
 export default function ConnectionsPane({
   connections,
   suggestions,
@@ -170,6 +208,10 @@ export default function ConnectionsPane({
 
   const emptyConnections = connections.length === 0;
   const showSuggestions = emptyConnections;
+  const searchMiss =
+    Boolean(normalized) &&
+    connectionCards.length === 0 &&
+    suggestionCards.length === 0;
 
   if (loading) {
     return <div className="people-loading">Loading connections…</div>;
@@ -206,57 +248,57 @@ export default function ConnectionsPane({
         </label>
       </div>
 
-      {!emptyConnections ? (
-        <div className="connections-section">
-          <div className="connections-section-head">
-            <h2 className="connections-section-title">Your connections</h2>
-            <span className="connections-count">{connections.length}</span>
-          </div>
-          {connectionCards.length ? (
-            <div className="connections-grid">
-              {connectionCards.map((person) => (
-                <PersonCard key={person.id} person={person} />
-              ))}
-            </div>
-          ) : (
-            <p className="connections-empty-copy">No connections match “{query.trim()}”.</p>
-          )}
-        </div>
+      {searchMiss ? (
+        <SearchNoResult query={query.trim()} />
       ) : (
-        <div className="connections-section">
-          <div className="connections-section-head">
-            <h2 className="connections-section-title">No connections yet</h2>
-          </div>
-          <p className="connections-empty-copy">
-            When someone accepts your Play Call, they’ll show up here. Meanwhile, meet a few people
-            nearby.
-          </p>
-        </div>
-      )}
-
-      {showSuggestions ? (
-        <div className="connections-section">
-          <div className="connections-section-head">
-            <h2 className="connections-section-title">Best for you</h2>
-            {suggestionCards.length ? (
-              <span className="connections-count">{suggestionCards.length}</span>
-            ) : null}
-          </div>
-          {suggestionCards.length ? (
-            <div className="connections-grid">
-              {suggestionCards.map((person) => (
-                <PersonCard key={person.id} person={person} />
-              ))}
+        <>
+          {!emptyConnections ? (
+            <div className="connections-section">
+              <div className="connections-section-head">
+                <h2 className="connections-section-title">Your connections</h2>
+                <span className="connections-count">{connections.length}</span>
+              </div>
+              <div className="connections-grid">
+                {connectionCards.map((person) => (
+                  <PersonCard key={person.id} person={person} />
+                ))}
+              </div>
             </div>
           ) : (
-            <p className="connections-empty-copy">
-              {normalized
-                ? `No suggestions match “${query.trim()}”.`
-                : "No suggestions right now — try Discover."}
-            </p>
+            <div className="connections-section">
+              <div className="connections-section-head">
+                <h2 className="connections-section-title">No connections yet</h2>
+              </div>
+              <p className="connections-empty-copy">
+                When someone accepts your Play Call, they’ll show up here. Meanwhile, meet a few
+                people nearby.
+              </p>
+            </div>
           )}
-        </div>
-      ) : null}
+
+          {showSuggestions ? (
+            <div className="connections-section">
+              <div className="connections-section-head">
+                <h2 className="connections-section-title">Best for you</h2>
+                {suggestionCards.length ? (
+                  <span className="connections-count">{suggestionCards.length}</span>
+                ) : null}
+              </div>
+              {suggestionCards.length ? (
+                <div className="connections-grid">
+                  {suggestionCards.map((person) => (
+                    <PersonCard key={person.id} person={person} />
+                  ))}
+                </div>
+              ) : (
+                <p className="connections-empty-copy">
+                  No suggestions right now — try Discover.
+                </p>
+              )}
+            </div>
+          ) : null}
+        </>
+      )}
     </div>
   );
 }

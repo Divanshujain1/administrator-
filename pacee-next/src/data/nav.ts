@@ -3,7 +3,6 @@ export const navLinks = [
   { href: "/play", label: "Play" },
   { href: "/discover", label: "People" },
   { href: "/play-calls", label: "Play Calls" },
-  { href: "/my-activity", label: "My Activity" },
   { href: "/communities", label: "Community" },
   { href: "/venues", label: "Venues" },
   { href: "/events", label: "Events" },
