@@ -94,6 +94,7 @@ export function LocationProvider({ children }: { children: ReactNode }) {
     const stored = readStoredCity();
 
     if (stored) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- Apply the persisted preference after mount to preserve SSR hydration consistency.
       setCityState(stored);
       return;
     }
@@ -127,6 +128,7 @@ export function LocationProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Start the asynchronous city fetch when the provider mounts.
     void reloadCities();
   }, [reloadCities]);
 

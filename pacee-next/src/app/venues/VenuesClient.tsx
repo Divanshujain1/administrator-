@@ -67,6 +67,7 @@ export default function VenuesClient() {
   }, [city, coords, sport, radius]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Start the asynchronous venue fetch when its filters change.
     void loadVenues();
   }, [loadVenues]);
 
