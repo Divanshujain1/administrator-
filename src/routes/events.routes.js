@@ -1,6 +1,5 @@
 import { Router } from "express";
 import { optionalAuth, requireAuth } from "../middleware/auth.middleware.js";
-import { eventWriteLimiter } from "../middleware/rateLimit.middleware.js";
 import {
   cancelEventHandler,
   cancelRegistrationHandler,
@@ -105,7 +104,7 @@ const router = Router();
  *         description: Validation error
  */
 router.get("/", optionalAuth, listEventsHandler);
-router.post("/", requireAuth, eventWriteLimiter, createEventHandler);
+router.post("/", requireAuth, createEventHandler);
 
 /**
  * @swagger
@@ -163,7 +162,7 @@ router.get("/mine", requireAuth, listMyEventsHandler);
  *         description: Not the organiser
  */
 router.get("/:eventId", optionalAuth, getEventHandler);
-router.patch("/:eventId", requireAuth, eventWriteLimiter, patchEventHandler);
+router.patch("/:eventId", requireAuth, patchEventHandler);
 
 /**
  * @swagger
@@ -184,7 +183,7 @@ router.patch("/:eventId", requireAuth, eventWriteLimiter, patchEventHandler);
  *       200:
  *         description: Event cancelled
  */
-router.post("/:eventId/cancel", requireAuth, eventWriteLimiter, cancelEventHandler);
+router.post("/:eventId/cancel", requireAuth, cancelEventHandler);
 
 /**
  * @swagger
@@ -202,34 +201,18 @@ router.post("/:eventId/cancel", requireAuth, eventWriteLimiter, cancelEventHandl
  *           type: string
  *           format: uuid
  *     requestBody:
- *       required: true
  *       content:
  *         application/json:
  *           schema:
  *             type: object
- *             required: [fullName, phone, consentAccepted]
  *             properties:
  *               role:
  *                 type: string
  *                 enum: [player, viewer]
  *                 default: player
- *               fullName:
- *                 type: string
- *               phone:
- *                 type: string
- *               email:
- *                 type: string
- *               emergencyContact:
- *                 type: string
- *               notes:
- *                 type: string
- *               consentAccepted:
- *                 type: boolean
  *     responses:
  *       201:
  *         description: Registered
- *       400:
- *         description: Validation error
  *       404:
  *         description: Not found or not visible
  *       409:
@@ -252,7 +235,7 @@ router.post("/:eventId/cancel", requireAuth, eventWriteLimiter, cancelEventHandl
  *       409:
  *         description: Not registered
  */
-router.post("/:eventId/register", requireAuth, eventWriteLimiter, registerHandler);
-router.delete("/:eventId/register", requireAuth, eventWriteLimiter, cancelRegistrationHandler);
+router.post("/:eventId/register", requireAuth, registerHandler);
+router.delete("/:eventId/register", requireAuth, cancelRegistrationHandler);
 
 export default router;

@@ -167,7 +167,6 @@ function presentEvent(row, { includeDistance = true } = {}) {
     lng: row.longitude != null ? Number(row.longitude) : null,
     distanceKm,
     myRole: row.my_role || null,
-    myPaymentStatus: row.my_payment_status || null,
   };
 }
 
@@ -426,16 +425,6 @@ export const getEventById = async (eventId, viewer, { lat, lng } = {}) => {
         LIMIT 1
       )`
     : sql`NULL::text`;
-  const myPaymentStatusExpr = userId
-    ? sql`(
-        SELECT er.payment_status
-        FROM event_registrations er
-        WHERE er.event_id = e.id
-          AND er.user_id = ${userId}::uuid
-          AND er.cancelled_at IS NULL
-        LIMIT 1
-      )`
-    : sql`NULL::text`;
 
   const [row] = await sql`
     SELECT
@@ -451,7 +440,6 @@ export const getEventById = async (eventId, viewer, { lat, lng } = {}) => {
           AND er.role = 'player'
       ) AS registered_count,
       ${myRoleExpr} AS my_role,
-      ${myPaymentStatusExpr} AS my_payment_status,
       ${dist} AS distance_km
     FROM events e
     JOIN sports s ON s.id = e.sport_id
@@ -832,79 +820,18 @@ export const cancelEvent = async (userId, eventId) => {
   return getEventById(eventId, viewer);
 };
 
-function normalizeRegistrationPayload(roleOrDetails = "player") {
-  const raw =
-    roleOrDetails && typeof roleOrDetails === "object" && !Array.isArray(roleOrDetails)
-      ? roleOrDetails
-      : { role: roleOrDetails };
-
-  const role =
-    typeof raw.role === "string" ? raw.role.trim().toLowerCase() : "player";
-  if (role !== "player" && role !== "viewer") {
-    const err = new Error("role must be player or viewer");
-    err.code = "VALIDATION";
-    throw err;
-  }
-
-  const fullName =
-    typeof raw.fullName === "string" ? raw.fullName.trim() : "";
-  const phone = typeof raw.phone === "string" ? raw.phone.trim() : "";
-  const email =
-    typeof raw.email === "string" ? raw.email.trim().toLowerCase() : "";
-  const emergencyContact =
-    typeof raw.emergencyContact === "string"
-      ? raw.emergencyContact.trim()
-      : "";
-  const notes = typeof raw.notes === "string" ? raw.notes.trim() : "";
-  const consentAccepted = Boolean(raw.consentAccepted);
-
-  if (!fullName || fullName.length < 2) {
-    const err = new Error("Full name is required");
-    err.code = "VALIDATION";
-    throw err;
-  }
-  if (!phone || phone.length < 8) {
-    const err = new Error("A valid phone number is required");
-    err.code = "VALIDATION";
-    throw err;
-  }
-  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    const err = new Error("Email looks invalid");
-    err.code = "VALIDATION";
-    throw err;
-  }
-  if (!consentAccepted) {
-    const err = new Error("Please accept the event terms to continue");
-    err.code = "VALIDATION";
-    throw err;
-  }
-
-  return {
-    role,
-    fullName: fullName.slice(0, 120),
-    phone: phone.slice(0, 20),
-    email: email ? email.slice(0, 254) : null,
-    emergencyContact: emergencyContact
-      ? emergencyContact.slice(0, 120)
-      : null,
-    notes: notes ? notes.slice(0, 500) : null,
-    consentAccepted: true,
-  };
-}
-
 /**
  * Register as player or viewer.
  * Capacity race: lock event row (FOR UPDATE) + guarded insert/upgrade in one statement.
  * Viewer → player: upgrade in place when a player spot is free.
  * Player → viewer: rejected (CANNOT_DOWNGRADE).
- *
- * @param {string} userId
- * @param {string} eventId
- * @param {string|object} roleOrDetails
  */
-export const registerForEvent = async (userId, eventId, roleOrDetails = "player") => {
-  const details = normalizeRegistrationPayload(roleOrDetails);
-  const { role } = details;
+export const registerForEvent = async (userId, eventId, role = "player") => {
+  if (role !== "player" && role !== "viewer") {
+    const err = new Error("role must be player or viewer");
+    err.code = "VALIDATION";
+    throw err;
+  }
 
   const viewer = await getViewerContext(userId);
   const [raw] = await sql`
@@ -954,7 +881,7 @@ export const registerForEvent = async (userId, eventId, roleOrDetails = "player"
     // viewer → player upgrade
     const upgraded = await sql`
       WITH locked AS (
-        SELECT id, capacity, status, event_date, fee_inr
+        SELECT id, capacity, status, event_date
         FROM events
         WHERE id = ${eventId}::uuid
         FOR UPDATE
@@ -967,20 +894,7 @@ export const registerForEvent = async (userId, eventId, roleOrDetails = "player"
       ),
       upgraded AS (
         UPDATE event_registrations er
-        SET
-          role = 'player',
-          full_name = ${details.fullName},
-          phone = ${details.phone},
-          email = ${details.email},
-          emergency_contact = ${details.emergencyContact},
-          notes = ${details.notes},
-          consent_accepted = ${details.consentAccepted},
-          payment_status = CASE
-            WHEN er.payment_status = 'paid' THEN 'paid'
-            WHEN l.fee_inr > 0 THEN 'pending'
-            ELSE 'not_required'
-          END,
-          updated_at = NOW()
+        SET role = 'player', updated_at = NOW()
         FROM locked l, player_count pc
         WHERE er.id = ${existing.id}::uuid
           AND er.cancelled_at IS NULL
@@ -1017,18 +931,13 @@ export const registerForEvent = async (userId, eventId, roleOrDetails = "player"
     }
 
     const event = await getEventById(eventId, viewer);
-    return {
-      event,
-      role: "player",
-      upgraded: true,
-      registrationId: upgraded[0].id,
-    };
+    return { event, role: "player", upgraded: true };
   }
 
   // Fresh registration
   const inserted = await sql`
     WITH locked AS (
-      SELECT id, capacity, status, event_date, fee_inr
+      SELECT id, capacity, status, event_date
       FROM events
       WHERE id = ${eventId}::uuid
       FOR UPDATE
@@ -1040,25 +949,8 @@ export const registerForEvent = async (userId, eventId, roleOrDetails = "player"
       WHERE er.cancelled_at IS NULL AND er.role = 'player'
     ),
     inserted AS (
-      INSERT INTO event_registrations (
-        event_id, user_id, role,
-        full_name, phone, email, emergency_contact, notes, consent_accepted,
-        payment_status
-      )
-      SELECT
-        l.id,
-        ${userId}::uuid,
-        ${role},
-        ${details.fullName},
-        ${details.phone},
-        ${details.email},
-        ${details.emergencyContact},
-        ${details.notes},
-        ${details.consentAccepted},
-        CASE
-          WHEN ${role} = 'viewer' OR l.fee_inr <= 0 THEN 'not_required'
-          ELSE 'pending'
-        END
+      INSERT INTO event_registrations (event_id, user_id, role)
+      SELECT l.id, ${userId}::uuid, ${role}
       FROM locked l, player_count pc
       WHERE l.status <> 'cancelled'
         AND l.event_date >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date
@@ -1104,12 +996,7 @@ export const registerForEvent = async (userId, eventId, roleOrDetails = "player"
   }
 
   const event = await getEventById(eventId, viewer);
-  return {
-    event,
-    role: inserted[0].role,
-    upgraded: false,
-    registrationId: inserted[0].id,
-  };
+  return { event, role: inserted[0].role, upgraded: false };
 };
 
 /**

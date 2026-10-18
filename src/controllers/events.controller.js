@@ -144,9 +144,10 @@ export const registerHandler = async (req, res) => {
   if (!UUID_RE.test(eventId || "")) {
     return res.status(404).json({ error: "Event not found" });
   }
-  const body = req.body && typeof req.body === "object" ? req.body : {};
+  const role =
+    typeof req.body?.role === "string" ? req.body.role.trim().toLowerCase() : "player";
   try {
-    const result = await registerForEvent(req.userId, eventId, body);
+    const result = await registerForEvent(req.userId, eventId, role);
     res.status(201).json(result);
   } catch (err) {
     if (mapServiceError(res, err)) return;
