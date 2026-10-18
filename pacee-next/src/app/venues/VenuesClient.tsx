@@ -1,11 +1,14 @@
+
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
 import LocationControl from "@/components/LocationControl";
+import FilterDropdown from "@/components/FilterDropdown";
 import { useLocationPreference } from "@/components/LocationProvider";
 import Reveal from "@/components/Reveal";
 import { formatDistanceKm } from "@/lib/location";
 import { fetchVenues, venueSportLabel, type Venue } from "@/lib/venues";
+import styles from "./VenuesClient.module.css";
 
 const SPORT_FILTERS = [
   { label: "All sports", value: "" },
@@ -40,6 +43,7 @@ export default function VenuesClient() {
   const loadVenues = useCallback(async () => {
     setLoading(true);
     setError("");
+
     try {
       const list = await fetchVenues({
         city: coords ? undefined : city,
@@ -48,12 +52,15 @@ export default function VenuesClient() {
         lng: coords?.lng,
         radius: coords && radius ? Number(radius) : undefined,
       });
+
       setVenues(list);
       setVerifiedLive(true);
     } catch (err) {
       setVenues([]);
       setVerifiedLive(false);
-      setError(err instanceof Error ? err.message : "Failed to load venues.");
+      setError(
+        err instanceof Error ? err.message : "Failed to load venues."
+      );
     } finally {
       setLoading(false);
     }
@@ -69,51 +76,50 @@ export default function VenuesClient() {
         <div className="container">
           <div className="eyebrow">Venues on PACEE</div>
           <h1>Find a place to play.</h1>
+
           <p className="subhead">
-            Live venue list from PACEE — filter by city, sport, or your GPS when you allow it.
+            Live venue list from PACEE — filter by city, sport, or your GPS
+            when you allow it.
           </p>
 
-          <div className="page-tools">
-            <LocationControl />
-            <div className="venues-filter-row">
-              <label className="location-field">
-                <span>Sport</span>
-                <select value={sport} onChange={(event) => setSport(event.target.value)}>
-                  {SPORT_FILTERS.map((option) => (
-                    <option key={option.label} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="location-field">
-                <span>Radius</span>
-                <select
-                  value={radius}
-                  disabled={!coords}
-                  onChange={(event) => setRadius(event.target.value)}
-                >
-                  {RADIUS_OPTIONS.map((option) => (
-                    <option key={option.label} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
+          <div className={styles.pageTools}>
+            <div className={styles.locationControl}>
+              <LocationControl className={styles.locationControlInner} />
+            </div>
+
+            <div className={styles.filterField}>
+              <span className={styles.filterLabel}>Sport</span>
+              <FilterDropdown
+                label="Sport"
+                value={sport}
+                options={SPORT_FILTERS}
+                onChange={setSport}
+              />
+            </div>
+
+            <div className={styles.filterField}>
+              <span className={styles.filterLabel}>Radius</span>
+              <FilterDropdown
+                label="Radius"
+                value={radius}
+                options={RADIUS_OPTIONS}
+                disabled={!coords}
+                onChange={setRadius}
+              />
             </div>
           </div>
 
-          <p className="events-count">
+          <p className="events-count" aria-live="polite">
             {verifiedLive ? (
               <>
                 Live venues
-                {coords
-                  ? " · nearby first"
-                  : ` · ${city}`}
+                {coords ? " · nearby first" : ` · ${city}`}
                 {coords && radius ? ` · within ${radius} km` : ""}
               </>
-            ) : (
+            ) : loading ? (
               "Loading venues…"
+            ) : (
+              "Venues unavailable"
             )}
           </p>
         </div>
@@ -122,12 +128,26 @@ export default function VenuesClient() {
       <section className="section" style={{ paddingTop: 20 }}>
         <div className="container">
           {loading ? (
-            <div className="listing-grid">
+            <div className="listing-grid" aria-busy="true">
               {Array.from({ length: 6 }).map((_, index) => (
-                <article key={index} className="listing-card" aria-hidden="true">
-                  <div className="visual" style={{ background: "#e8e6df", minHeight: 180 }} />
+                <article
+                  key={index}
+                  className="listing-card"
+                  aria-hidden="true"
+                >
+                  <div
+                    className="visual"
+                    style={{ background: "#e8e6df", minHeight: 180 }}
+                  />
                   <div className="body">
-                    <div style={{ height: 24, width: "70%", background: "#e8e6df", borderRadius: 6 }} />
+                    <div
+                      style={{
+                        height: 24,
+                        width: "70%",
+                        background: "#e8e6df",
+                        borderRadius: 6,
+                      }}
+                    />
                     <div
                       style={{
                         height: 16,
@@ -142,10 +162,14 @@ export default function VenuesClient() {
               ))}
             </div>
           ) : error ? (
-            <div className="empty-state events-empty">
+            <div className="empty-state events-empty" role="alert">
               <h3>Unable to load venues</h3>
               <p>{error}</p>
-              <button type="button" className="btn btn-primary" onClick={() => void loadVenues()}>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => void loadVenues()}
+              >
                 Retry
               </button>
             </div>
@@ -154,9 +178,14 @@ export default function VenuesClient() {
               <h3>No venues found</h3>
               <p>
                 Nothing matched {coords ? "your GPS search" : `“${city}”`}
-                {sport ? ` for ${sport}` : ""}. Try another city, clear GPS, or widen radius.
+                {sport ? ` for ${sport}` : ""}. Try another city, clear GPS,
+                or widen radius.
               </p>
-              <button type="button" className="btn btn-primary" onClick={() => void loadVenues()}>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => void loadVenues()}
+              >
                 Retry
               </button>
             </div>
@@ -168,7 +197,11 @@ export default function VenuesClient() {
                 const image = venue.images?.[0];
 
                 return (
-                  <Reveal as="article" className="listing-card" key={venue.id}>
+                  <Reveal
+                    as="article"
+                    className="listing-card"
+                    key={venue.id}
+                  >
                     <div
                       className="visual"
                       style={
@@ -181,20 +214,32 @@ export default function VenuesClient() {
                           : { background: "#171715" }
                       }
                     >
-                      <span className="visual-tag">{venueSportLabel(venue).toUpperCase()}</span>
+                      <span className="visual-tag">
+                        {venueSportLabel(venue).toUpperCase()}
+                      </span>
+
                       {distanceLabel ? (
-                        <span className="events-status-chip">{distanceLabel}</span>
+                        <span className="events-status-chip">
+                          {distanceLabel}
+                        </span>
                       ) : null}
                     </div>
+
                     <div className="body">
                       <h3>{venue.name}</h3>
+
                       <div className="info">
                         {venue.address}
                         {venue.city ? ` · ${venue.city}` : ""}
                       </div>
+
                       <div className="bottom">
                         <span>
-                          <b>{venue.rating != null && venue.rating > 0 ? `${venue.rating}★` : "New"}</b>
+                          <b>
+                            {venue.rating != null && venue.rating > 0
+                              ? `${venue.rating}★`
+                              : "New"}
+                          </b>
                           <br />
                           <small>
                             {priceLabel ?? "Price on request"}
