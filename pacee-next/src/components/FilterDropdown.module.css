@@ -89,20 +89,31 @@
   min-width: 100%;
   max-width: min(320px, calc(100vw - 32px));
 
-  /* Show the complete list */
+  /* Cap tall menus on mobile instead of overflowing the viewport */
   height: auto;
   min-height: 0;
-  max-height: none;
+  max-height: min(320px, 55dvh);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 
   margin: 0;
   padding: 6px;
-  overflow: visible;
   list-style: none;
 
   border: 1px solid var(--line, #e5e5e0);
   border-radius: 14px;
   background: #fff;
   box-shadow: 0 14px 36px rgba(17, 17, 15, 0.12);
+}
+
+.wide .list {
+  width: 100%;
+  max-width: min(100%, calc(100vw - 32px));
+}
+
+.wide .option span {
+  white-space: normal;
 }
 
 .list li {

@@ -22,6 +22,8 @@ type FilterDropdownProps = {
   onChange: (value: string) => void;
   disabled?: boolean;
   className?: string;
+  /** Wider menu for long labels (e.g. venue names on create-event). */
+  wide?: boolean;
 };
 
 function ChevronIcon({ open }: { open: boolean }) {
@@ -73,6 +75,7 @@ export default function FilterDropdown({
   onChange,
   disabled = false,
   className = "",
+  wide = false,
 }: FilterDropdownProps) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -175,7 +178,7 @@ export default function FilterDropdown({
   return (
     <div
       ref={rootRef}
-      className={`${styles.dropdown}${className ? ` ${className}` : ""}`}
+      className={`${styles.dropdown}${wide ? ` ${styles.wide}` : ""}${className ? ` ${className}` : ""}`}
     >
       <button
         ref={triggerRef}

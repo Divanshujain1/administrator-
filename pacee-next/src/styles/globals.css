@@ -1940,12 +1940,19 @@ html.pacee-welcome .event-mini:nth-of-type(2){animation-delay:1.5s}
   .events-browse-meta{grid-template-columns:1fr 1fr}
 }
 @media(max-width:680px){
+  .events-hero{padding:48px 0 28px}
   .events-toolbar{align-items:stretch;flex-direction:column}
-  .events-browse-card{padding:18px;border-radius:20px}
+  .events-toolbar-main{flex-direction:column;align-items:stretch;gap:12px}
+  .events-toolbar-main > *{width:100%;max-width:100%}
+  .events-browse-card{padding:16px;border-radius:20px}
+  .events-browse-card-top{flex-direction:column;align-items:flex-start;gap:10px;padding-left:0}
   .events-browse-meta{grid-template-columns:1fr;gap:10px}
-  .events-browse-title{max-width:none}
-  .events-hero-actions .btn{flex:1 1 auto}
-  .events-hero h1{max-width:none}
+  .events-browse-title{max-width:none;font-size:22px}
+  .events-browse-cta{margin-left:0;width:100%;justify-content:center}
+  .events-hero-actions{flex-direction:column;align-items:stretch}
+  .events-hero-actions .btn{flex:1 1 auto;width:100%;justify-content:center}
+  .events-hero h1{max-width:none;font-size:clamp(32px,9vw,48px)}
+  .events-hero-panel{width:100%}
 }
 
 /* Create event */
@@ -1958,34 +1965,75 @@ html.pacee-welcome .event-mini:nth-of-type(2){animation-delay:1.5s}
 .event-create-lead{margin:0;color:var(--muted);font-size:var(--text-meta);line-height:1.5;font-weight:600}
 .event-create-form{display:grid;gap:18px}
 .event-create-error{margin:0;padding:14px 16px;border-radius:16px;border:1px solid rgba(180,40,40,.25);background:#fff5f4;color:#8a1f1a;font-size:14px;font-weight:700}
-.event-create-section{background:#fff;border:1px solid var(--line);border-radius:28px;padding:24px;box-shadow:0 10px 36px rgba(17,17,15,.04)}
+.event-create-section{
+  position:relative;
+  background:#fff;
+  border:1px solid var(--line);
+  border-radius:28px;
+  padding:24px;
+  box-shadow:0 10px 36px rgba(17,17,15,.04);
+  overflow:visible;
+}
+.event-create-section:has([aria-expanded="true"]){z-index:6}
 .event-create-section-head{display:grid;gap:6px;margin-bottom:18px;padding-bottom:16px;border-bottom:1px solid var(--line)}
 .event-create-section-head h2{margin:0;font-size:20px;letter-spacing:-.02em;line-height:1.2}
 .event-create-section-head p{margin:0;color:var(--muted);font-size:13px;font-weight:600;line-height:1.45}
 .event-create-fields{display:grid;grid-template-columns:1fr 1fr;gap:14px 16px}
 .event-create-fields-2{grid-template-columns:1fr 1fr}
-.event-create-field{display:grid;gap:8px;min-width:0}
+.event-create-field{display:grid;gap:8px;min-width:0;position:relative}
 .event-create-field-full{grid-column:1 / -1}
 .event-create-field span{font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#6e6e68}
 .event-create-field small{color:var(--muted);font-size:12px;font-weight:600;line-height:1.4}
 .event-create-field input,
-.event-create-field select,
-.event-create-field textarea{width:100%;border-radius:16px;border:1px solid var(--line);background:#fff;padding:13px 14px;font:inherit;color:var(--ink);outline:none}
-.event-create-field textarea{min-height:110px;resize:vertical}
+.event-create-field textarea{
+  box-sizing:border-box;
+  width:100%;
+  min-width:0;
+  height:44px;
+  border-radius:12px;
+  border:1px solid var(--line);
+  background:#fff;
+  padding:0 14px;
+  font:inherit;
+  font-size:14px;
+  font-weight:650;
+  color:var(--ink);
+  outline:none;
+}
+.event-create-field textarea{
+  height:auto;
+  min-height:110px;
+  padding:12px 14px;
+  resize:vertical;
+  font-weight:550;
+  line-height:1.45;
+}
+.event-create-field input[type="date"],
+.event-create-field input[type="time"],
+.event-create-field input[type="number"]{appearance:none}
 .event-create-field input:focus,
-.event-create-field select:focus,
-.event-create-field textarea:focus{border-color:#111;box-shadow:0 0 0 4px rgba(17,17,15,.06)}
+.event-create-field textarea:focus{
+  border-color:var(--ink);
+  box-shadow:0 0 0 4px rgba(17,17,15,.06);
+}
 .event-create-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding-top:4px}
+.event-create-actions .btn{min-height:46px}
 .event-create-venue-meta{gap:0}
 .event-create-venue-meta small{display:block;line-height:1.45}
 .event-create-venue-meta small.warn{color:#8a4b12}
 .event-create-venue-meta a{color:var(--orange);font-weight:800;text-decoration:none}
 .event-create-venue-meta a:hover{text-decoration:underline}
 @media(max-width:720px){
-  .event-create{padding:28px 0 64px}
-  .event-create-section{padding:18px;border-radius:22px}
-  .event-create-fields,.event-create-fields-2{grid-template-columns:1fr}
-  .event-create-hero{align-items:flex-start;flex-direction:column}
+  .event-create{padding:20px 0 88px}
+  .event-create-shell{padding-left:max(16px, env(safe-area-inset-left));padding-right:max(16px, env(safe-area-inset-right))}
+  .event-create-section{padding:16px;border-radius:20px}
+  .event-create-fields,.event-create-fields-2{grid-template-columns:1fr;gap:12px}
+  .event-create-hero{align-items:flex-start;flex-direction:column;margin-bottom:20px}
+  .event-create-hero h1{font-size:clamp(30px,9vw,44px)}
+  .event-create-section-head{margin-bottom:14px;padding-bottom:12px}
+  .event-create-section-head h2{font-size:18px}
+  .event-create-actions{flex-direction:column;align-items:stretch}
+  .event-create-actions .btn{width:100%;justify-content:center}
 }
 
 /* Event registration modal */
@@ -2416,11 +2464,27 @@ html.pacee-welcome .event-mini:nth-of-type(2){animation-delay:1.5s}
   .events-registration-overlay {
     align-items: flex-start;
     padding: 10px;
+    padding-top: max(10px, env(safe-area-inset-top));
+    padding-bottom: max(10px, env(safe-area-inset-bottom));
   }
 
   .events-registration-modal {
     max-height: calc(100dvh - 20px);
-    padding: 18px;
+    padding: 16px;
+    border-radius: 20px;
+  }
+
+  .events-registration-step-label {
+    font-size: 10px;
+  }
+
+  .events-registration-plan {
+    grid-template-columns: 28px minmax(0, 1fr);
+    grid-template-rows: auto auto;
+  }
+
+  .events-registration-plan-price {
+    grid-column: 2;
   }
 
   .events-cancel-actions {

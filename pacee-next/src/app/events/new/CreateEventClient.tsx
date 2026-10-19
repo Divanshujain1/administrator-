@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useAuth } from "@/components/AuthProvider";
+import FilterDropdown from "@/components/FilterDropdown";
 import { authMessage } from "@/lib/auth";
 import { EVENT_TYPE_LABELS, EVENT_TYPES, type EventTypeId } from "@/lib/events";
 import { DEFAULT_CITY, fetchVenueCities, readStoredCity } from "@/lib/location";
@@ -177,9 +178,45 @@ export default function CreateEventClient() {
     );
   }
 
-  const sportOptions = sports.length
-    ? sports.map((s) => s.name)
-    : ["Football", "Badminton", "Cricket", "Basketball"];
+  const sportOptions = useMemo(() => {
+    const names = sports.length
+      ? sports.map((s) => s.name)
+      : ["Football", "Badminton", "Cricket", "Basketball"];
+    return names.map((name) => ({ label: name, value: name }));
+  }, [sports]);
+
+  const typeOptions = useMemo(
+    () =>
+      EVENT_TYPES.map((id) => ({
+        label: EVENT_TYPE_LABELS[id],
+        value: id,
+      })),
+    [],
+  );
+
+  const cityOptions = useMemo(
+    () => cities.map((name) => ({ label: name, value: name })),
+    [cities],
+  );
+
+  const venueOptions = useMemo(() => {
+    if (venuesLoading) {
+      return [{ label: "Loading venues…", value: venueChoice || "" }];
+    }
+    const listed = venues.map((item) => ({
+      label: venueOptionLabel(item),
+      value: String(item.id),
+    }));
+    return [...listed, { label: "Other / not listed", value: VENUE_OTHER }];
+  }, [venues, venuesLoading, venueChoice]);
+
+  const visibilityOptions = useMemo(
+    () => [
+      { label: "Public", value: "public" },
+      { label: "Company only", value: "company_only" },
+    ],
+    [],
+  );
 
   return (
     <main className="event-create">
@@ -192,7 +229,7 @@ export default function CreateEventClient() {
             <p className="eyebrow">Host</p>
             <h1>Create an event</h1>
             <p className="event-create-lead">
-              Public listings go live immediately. Payments come later.
+              Public listings go live immediately. Paid player spots use Razorpay at registration.
             </p>
           </div>
         </header>
@@ -220,26 +257,24 @@ export default function CreateEventClient() {
                   required
                 />
               </label>
-              <label className="event-create-field">
-                <span>Type</span>
-                <select value={type} onChange={(e) => setType(e.target.value as EventTypeId)}>
-                  {EVENT_TYPES.map((id) => (
-                    <option key={id} value={id}>
-                      {EVENT_TYPE_LABELS[id]}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="event-create-field">
-                <span>Sport</span>
-                <select value={sport} onChange={(e) => setSport(e.target.value)} required>
-                  {sportOptions.map((name) => (
-                    <option key={name} value={name}>
-                      {name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <div className="event-create-field">
+                <span id="event-create-type-label">Type</span>
+                <FilterDropdown
+                  label="Type"
+                  options={typeOptions}
+                  value={type}
+                  onChange={(value) => setType(value as EventTypeId)}
+                />
+              </div>
+              <div className="event-create-field">
+                <span id="event-create-sport-label">Sport</span>
+                <FilterDropdown
+                  label="Sport"
+                  options={sportOptions}
+                  value={sport}
+                  onChange={setSport}
+                />
+              </div>
             </div>
           </section>
 
@@ -249,40 +284,34 @@ export default function CreateEventClient() {
               <p>Pick from venues available for this city and sport.</p>
             </div>
             <div className="event-create-fields">
-              <label className="event-create-field">
+              <div className="event-create-field">
                 <span>City</span>
-                {cities.length ? (
-                  <select value={city} onChange={(e) => setCity(e.target.value)} required>
-                    {cities.map((name) => (
-                      <option key={name} value={name}>
-                        {name}
-                      </option>
-                    ))}
-                  </select>
+                {cityOptions.length ? (
+                  <FilterDropdown
+                    label="City"
+                    options={cityOptions}
+                    value={city}
+                    onChange={setCity}
+                  />
                 ) : (
-                  <input value={city} onChange={(e) => setCity(e.target.value)} required />
+                  <input
+                    value={city}
+                    onChange={(e) => setCity(e.target.value)}
+                    required
+                  />
                 )}
-              </label>
-              <label className="event-create-field">
+              </div>
+              <div className="event-create-field">
                 <span>Venue</span>
-                <select
+                <FilterDropdown
+                  label="Venue"
+                  options={venueOptions}
                   value={venueChoice}
-                  onChange={(e) => setVenueChoice(e.target.value)}
-                  required={venueChoice !== VENUE_OTHER}
+                  onChange={setVenueChoice}
                   disabled={venuesLoading}
-                >
-                  {venuesLoading ? <option value="">Loading venues…</option> : null}
-                  {!venuesLoading && venues.length === 0 ? (
-                    <option value="">No venues for this city/sport</option>
-                  ) : null}
-                  {venues.map((item) => (
-                    <option key={item.id} value={String(item.id)}>
-                      {venueOptionLabel(item)}
-                    </option>
-                  ))}
-                  <option value={VENUE_OTHER}>Other / not listed</option>
-                </select>
-              </label>
+                  wide
+                />
+              </div>
               {venueChoice === VENUE_OTHER ? (
                 <label className="event-create-field event-create-field-full">
                   <span>Custom venue name</span>
@@ -396,16 +425,17 @@ export default function CreateEventClient() {
                   placeholder="Beginner friendly"
                 />
               </label>
-              <label className="event-create-field">
+              <div className="event-create-field">
                 <span>Visibility</span>
-                <select
+                <FilterDropdown
+                  label="Visibility"
+                  options={visibilityOptions}
                   value={visibility}
-                  onChange={(e) => setVisibility(e.target.value as "public" | "company_only")}
-                >
-                  <option value="public">Public</option>
-                  <option value="company_only">Company only</option>
-                </select>
-              </label>
+                  onChange={(value) =>
+                    setVisibility(value as "public" | "company_only")
+                  }
+                />
+              </div>
               <label className="event-create-field event-create-field-full">
                 <span>Rules (optional)</span>
                 <textarea
