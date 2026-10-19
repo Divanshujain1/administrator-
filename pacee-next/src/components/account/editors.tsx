@@ -4,6 +4,7 @@ import type { User } from "firebase/auth";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
+import FilterDropdown from "@/components/FilterDropdown";
 import { authMessage, isGoogleOnlyUser, logout, setPasswordForGoogleUser } from "@/lib/auth";
 import {
   addAvailability,
@@ -433,6 +434,7 @@ export function PhotoEditor({
   );
 }
 
+/** Profile / Play Call select — same control as Events `FilterDropdown`. */
 export function ThemeSelect({
   value,
   placeholder,
@@ -448,60 +450,16 @@ export function ThemeSelect({
   ariaLabel: string;
   onChange: (value: string) => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const rootRef = useRef<HTMLDivElement>(null);
-  const current = options.find((option) => option.value === value);
-
-  useEffect(() => {
-    if (!open) return;
-    function onPointer(event: MouseEvent) {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
-    }
-    function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape") setOpen(false);
-    }
-    document.addEventListener("mousedown", onPointer);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onPointer);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
-
   return (
-    <div className={`theme-select${open ? " open" : ""}`} ref={rootRef}>
-      <button
-        type="button"
-        className="theme-select-trigger"
-        aria-label={ariaLabel}
-        aria-expanded={open}
-        disabled={disabled}
-        onClick={() => setOpen((currentOpen) => !currentOpen)}
-      >
-        <span className={current ? "" : "placeholder"}>{current?.label || placeholder}</span>
-      </button>
-      {open ? (
-        <ul className="theme-select-menu" role="listbox">
-          {options.map((option) => (
-            <li key={option.value || "empty"}>
-              <button
-                type="button"
-                role="option"
-                aria-selected={option.value === value}
-                className={option.value === value ? "on" : ""}
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => {
-                  onChange(option.value);
-                  setOpen(false);
-                }}
-              >
-                {option.label}
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-    </div>
+    <FilterDropdown
+      label={ariaLabel}
+      value={value}
+      options={options}
+      onChange={onChange}
+      disabled={disabled}
+      placeholder={placeholder}
+      className="theme-select"
+    />
   );
 }
 

@@ -258,7 +258,8 @@ export default function ConnectionsPane({
   }, [activeSearch, connectionCards, peopleResults, resultsStale]);
 
   const emptyConnections = connections.length === 0;
-  const showSuggestions = emptyConnections && !activeSearch;
+  // Always offer nearby suggestions under the connections list (not only when empty).
+  const showSuggestions = !activeSearch;
   const searchMiss =
     activeSearch &&
     !visibleSearchLoading &&

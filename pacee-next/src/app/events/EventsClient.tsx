@@ -54,6 +54,8 @@ type ApiEvent = {
 
 type EventsResponse = {
   events: ApiEvent[];
+  /** Count of effectively open events for the current filters (not page size). */
+  openTotal?: number;
   pagination: {
     page: number;
     limit: number;
@@ -84,6 +86,8 @@ export default function EventsClient() {
   const [activeFilter, setActiveFilter] = useState<FilterValue>("all");
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(false);
+  const [openTotal, setOpenTotal] = useState<number | null>(null);
+  const [listTotal, setListTotal] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -176,6 +180,19 @@ export default function EventsClient() {
           ];
         });
 
+        // Totals come with every list response — set on first page so the hero
+        // doesn't climb as infinite scroll appends more rows.
+        if (!append) {
+          const total =
+            typeof data.pagination?.total === "number"
+              ? data.pagination.total
+              : null;
+          const open =
+            typeof data.openTotal === "number" ? data.openTotal : total;
+          setListTotal(total);
+          setOpenTotal(open);
+        }
+
         setHasMore(fetched.length > 0 && Boolean(data.pagination?.hasMore));
         setPage(data.pagination?.page ?? requestedPage);
       } catch (err) {
@@ -190,6 +207,8 @@ export default function EventsClient() {
           setError(message);
           setEvents([]);
           setHasMore(false);
+          setOpenTotal(null);
+          setListTotal(null);
         }
       } finally {
         setLoading(false);
@@ -250,7 +269,9 @@ export default function EventsClient() {
   const visibleEvents = useMemo(() => events, [events]);
   const resultLabel = loading
     ? "Loading…"
-    : `${visibleEvents.length}${hasMore ? "+" : ""} event${visibleEvents.length === 1 ? "" : "s"}`;
+    : listTotal != null
+      ? `${listTotal} event${listTotal === 1 ? "" : "s"}`
+      : `${visibleEvents.length}${hasMore ? "+" : ""} event${visibleEvents.length === 1 ? "" : "s"}`;
 
   return (
     <main className="events-page">
@@ -288,7 +309,9 @@ export default function EventsClient() {
               <div className="events-hero-panel-label">This week</div>
               <div className="events-hero-panel-row">
                 <span>Open events</span>
-                <strong>{loading ? "…" : visibleEvents.length || "—"}</strong>
+                <strong>
+                  {loading ? "…" : openTotal != null ? openTotal : "—"}
+                </strong>
               </div>
               <div className="events-hero-panel-row">
                 <span>Sort</span>

@@ -24,6 +24,8 @@ type FilterDropdownProps = {
   className?: string;
   /** Wider menu for long labels (e.g. venue names on create-event). */
   wide?: boolean;
+  /** Shown when value is empty or not in options. */
+  placeholder?: string;
 };
 
 function ChevronIcon({ open }: { open: boolean }) {
@@ -76,6 +78,7 @@ export default function FilterDropdown({
   disabled = false,
   className = "",
   wide = false,
+  placeholder = "Select an option",
 }: FilterDropdownProps) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -83,12 +86,11 @@ export default function FilterDropdown({
   const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const listId = useId();
 
-  const selectedIndex = Math.max(
-    0,
-    options.findIndex((option) => option.value === value)
-  );
-
-  const selectedOption = options[selectedIndex];
+  const matchedIndex = options.findIndex((option) => option.value === value);
+  const hasSelection = matchedIndex >= 0;
+  const selectedIndex = hasSelection ? matchedIndex : 0;
+  const selectedOption = hasSelection ? options[matchedIndex] : undefined;
+  const triggerText = selectedOption?.label ?? placeholder;
 
   useEffect(() => {
     if (!open) return;
@@ -184,7 +186,7 @@ export default function FilterDropdown({
         ref={triggerRef}
         type="button"
         className={`${styles.trigger}${open ? ` ${styles.triggerOpen}` : ""}${
-          value ? ` ${styles.triggerActive}` : ""
+          hasSelection ? ` ${styles.triggerActive}` : ""
         }${disabled ? ` ${styles.triggerDisabled}` : ""}`}
         aria-label={label}
         aria-haspopup="listbox"
@@ -194,8 +196,12 @@ export default function FilterDropdown({
         onClick={() => setOpen((previous) => !previous)}
         onKeyDown={handleTriggerKeyDown}
       >
-        <span className={styles.triggerLabel}>
-          {selectedOption?.label ?? "Select an option"}
+        <span
+          className={`${styles.triggerLabel}${
+            hasSelection ? "" : ` ${styles.triggerPlaceholder}`
+          }`}
+        >
+          {triggerText}
         </span>
         <ChevronIcon open={open} />
       </button>

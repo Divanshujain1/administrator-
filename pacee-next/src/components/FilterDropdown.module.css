@@ -42,6 +42,11 @@
   white-space: nowrap;
 }
 
+.triggerPlaceholder {
+  color: var(--muted, #6b6b66);
+  font-weight: 600;
+}
+
 .trigger:hover:not(:disabled) {
   border-color: rgba(17, 17, 15, 0.32);
 }
