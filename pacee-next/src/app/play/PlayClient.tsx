@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import FilterBar from "@/components/FilterBar";
 import Reveal from "@/components/Reveal";
@@ -111,6 +111,8 @@ const VISIBILITY_FILTERS = [
   { label: "Private", value: "private" },
 ];
 
+const CAROUSEL_INTERVAL_MS = 5000;
+
 function getLocalDate() {
   const date = new Date();
   const year = date.getFullYear();
@@ -118,6 +120,26 @@ function getLocalDate() {
   const day = String(date.getDate()).padStart(2, "0");
 
   return `${year}-${month}-${day}`;
+}
+
+function isValidLocalDate(dateString: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateString)) {
+    return false;
+  }
+
+  const parsedDate = new Date(`${dateString}T00:00:00`);
+
+  if (Number.isNaN(parsedDate.getTime())) {
+    return false;
+  }
+
+  const normalizedDate = [
+    parsedDate.getFullYear(),
+    String(parsedDate.getMonth() + 1).padStart(2, "0"),
+    String(parsedDate.getDate()).padStart(2, "0"),
+  ].join("-");
+
+  return normalizedDate === dateString;
 }
 
 function getInitialForm(): CreateMatchForm {
@@ -170,33 +192,35 @@ function formatSkillLevel(level: string) {
 }
 
 function getVisualStyle(sport: string) {
-  switch (sport.toLowerCase()) {
-    case "football":
-      return { background: "#171715", tag: "FOOTBALL" };
-    case "badminton":
-      return {
-        background: "linear-gradient(135deg,#FA4402,#ff7e47)",
-        tag: "BADMINTON",
-      };
-    case "pickleball":
-      return { background: "#173E32", tag: "PICKLEBALL" };
-    case "cricket":
-      return { background: "#dad8cf", tag: "CRICKET" };
-    case "basketball":
-      return {
-        background: "linear-gradient(135deg,#ffb38f,#FA4402)",
-        tag: "BASKETBALL",
-      };
-    default:
-      return { background: "#222", tag: sport.toUpperCase() };
-  }
+  const normalizedSport = sport.trim().toLowerCase();
+
+  const sportImages: Record<string, string> = {
+    badminton: "/assets/1_badminton.jpeg",
+    basketball: "/assets/1_basketball.jpeg",
+    cycling: "/assets/1_cycle.jpeg",
+    cycle: "/assets/1_cycle.jpeg",
+    football: "/assets/1_football.jpeg",
+    pickleball: "/assets/1_pickleball.jpeg",
+    "table tennis": "/assets/1_tabletennis.jpeg",
+    tabletennis: "/assets/1_tabletennis.jpeg",
+    tennis: "/assets/1_tennis.jpeg",
+    gym: "/assets/1_gym.jpeg",
+    cricket: "/assets/1_cricket.jpeg",
+    swimming: "/assets/1_swimming.jpeg",
+    running: "/assets/1_running.jpeg",
+    trekking: "/assets/1_trekking.jpeg",
+    yoga: "/assets/1_yoga.jpeg",
+    volleyball: "/assets/1_volleyball.jpeg",
+  };
+
+  return {
+    image: sportImages[normalizedSport] ?? null,
+    tag: normalizedSport.toUpperCase(),
+  };
 }
 
 function getSpotsText(match: Match) {
-  const spotsLeft = Math.max(
-    match.maxPlayers - match.currentPlayers,
-    0
-  );
+  const spotsLeft = Math.max(match.maxPlayers - match.currentPlayers, 0);
 
   if (spotsLeft === 0) return "Full";
 
@@ -234,10 +258,7 @@ function extractMatch(value: unknown): Match | null {
 
   const record = value as Record<string, unknown>;
 
-  const nested =
-    record.match ??
-    record.matchDetails ??
-    record.data;
+  const nested = record.match ?? record.matchDetails ?? record.data;
 
   if (nested && nested !== value) {
     const extracted = extractMatch(nested);
@@ -294,8 +315,6 @@ function isActiveJoinRequest(request: MyJoinRequest) {
   return status === "pending" || status === "accepted";
 }
 
-const CAROUSEL_INTERVAL_MS = 5000;
-
 function useMediaQuery(query: string, initial = false) {
   const [matches, setMatches] = useState(initial);
 
@@ -333,8 +352,7 @@ export default function PlayClient() {
   const [loadingJoinRequests, setLoadingJoinRequests] = useState(true);
 
   const [createdMatches, setCreatedMatches] = useState<Match[]>([]);
-  const [loadingCreatedMatches, setLoadingCreatedMatches] =
-    useState(true);
+  const [loadingCreatedMatches, setLoadingCreatedMatches] = useState(true);
   const [createdMatchesError, setCreatedMatchesError] = useState("");
 
   const [sports, setSports] = useState<Sport[]>([]);
@@ -347,6 +365,11 @@ export default function PlayClient() {
   const [createForm, setCreateForm] =
     useState<CreateMatchForm>(getInitialForm);
 
+  // Request IDs prevent older/duplicated requests from overwriting newer data.
+  // This is especially useful when React Strict Mode runs effects twice in dev.
+  const matchesRequestId = useRef(0);
+  const createdMatchesRequestId = useRef(0);
+
   useEffect(() => {
     let cancelled = false;
 
@@ -354,14 +377,15 @@ export default function PlayClient() {
       try {
         const user = await waitForAuthUser();
 
-        if (!user) return;
+        if (!user || cancelled) return;
 
         const token = await user.getIdToken();
 
-        const response = await api<SportsResponse>(
-          "/api/v1/sports",
-          { token }
-        );
+        if (cancelled) return;
+
+        const response = await api<SportsResponse>("/api/v1/sports", {
+          token,
+        });
 
         if (!cancelled) {
           const availableSports = Array.isArray(response.sports)
@@ -375,7 +399,9 @@ export default function PlayClient() {
             sport:
               availableSports.find(
                 (sport) => sport.name === current.sport
-              )?.name ?? availableSports[0]?.name ?? "",
+              )?.name ??
+              availableSports[0]?.name ??
+              "",
           }));
         }
       } catch {
@@ -392,6 +418,8 @@ export default function PlayClient() {
 
   const loadMatches = useCallback(
     async (requestedPage: number, append = false) => {
+      const requestId = ++matchesRequestId.current;
+
       try {
         if (append) {
           setLoadingMore(true);
@@ -400,7 +428,11 @@ export default function PlayClient() {
           setError("");
         }
 
-        const token = await getAuthToken();
+        // Wait for Firebase auth to initialise before asking for a token.
+        const user = await waitForAuthUser();
+        const token = user ? await user.getIdToken() : null;
+
+        if (requestId !== matchesRequestId.current) return;
 
         if (!token) {
           setMatches([]);
@@ -425,9 +457,10 @@ export default function PlayClient() {
           { token }
         );
 
-        const feedMatches = Array.isArray(data.matches)
-          ? data.matches
-          : [];
+        // Ignore responses from older requests, such as previous filters.
+        if (requestId !== matchesRequestId.current) return;
+
+        const feedMatches = Array.isArray(data.matches) ? data.matches : [];
 
         setMatches((current) => {
           if (!append) return feedMatches;
@@ -445,20 +478,24 @@ export default function PlayClient() {
 
         setHasMore(data.pagination?.hasMore ?? false);
         setPage(data.pagination?.page ?? requestedPage);
+        setError("");
       } catch (err) {
+        if (requestId !== matchesRequestId.current) return;
+
         setError(
           err instanceof Error
             ? err.message
             : "Failed to load matches. Please try again."
         );
 
-        if (!append) {
-          setMatches([]);
-          setHasMore(false);
-        }
+        // Preserve already-loaded cards if a refresh fails.
+        // On an initial failure, the empty state below displays the error.
       } finally {
-        setLoading(false);
-        setLoadingMore(false);
+        // An older request must not stop the newer request's loading state.
+        if (requestId === matchesRequestId.current) {
+          setLoading(false);
+          setLoadingMore(false);
+        }
       }
     },
     [
@@ -470,14 +507,21 @@ export default function PlayClient() {
   );
 
   const loadMyCreatedMatches = useCallback(async () => {
+    const requestId = ++createdMatchesRequestId.current;
+
     try {
       setLoadingCreatedMatches(true);
       setCreatedMatchesError("");
 
-      const token = await getAuthToken();
+      // Avoid requesting before the Firebase user is ready.
+      const user = await waitForAuthUser();
+      const token = user ? await user.getIdToken() : null;
+
+      if (requestId !== createdMatchesRequestId.current) return;
 
       if (!token) {
         setCreatedMatches([]);
+        setCreatedMatchesError("Please sign in to view your created matches.");
         return;
       }
 
@@ -486,22 +530,30 @@ export default function PlayClient() {
         { token }
       );
 
-      setCreatedMatches(
-        Array.isArray(data.matches) ? data.matches : []
-      );
+      if (requestId !== createdMatchesRequestId.current) return;
+
+      setCreatedMatches(Array.isArray(data.matches) ? data.matches : []);
+      setCreatedMatchesError("");
     } catch (err) {
+      if (requestId !== createdMatchesRequestId.current) return;
+
       setCreatedMatchesError(
         err instanceof Error
           ? err.message
           : "Unable to load your created matches."
       );
+
+      // Do not clear previously loaded matches just because refresh failed.
     } finally {
-      setLoadingCreatedMatches(false);
+      if (requestId === createdMatchesRequestId.current) {
+        setLoadingCreatedMatches(false);
+      }
     }
   }, []);
 
   const loadMyJoinRequests = useCallback(async () => {
-    const token = await getAuthToken();
+    const user = await waitForAuthUser();
+    const token = user ? await user.getIdToken() : null;
 
     if (!token) {
       setJoinedIds([]);
@@ -604,10 +656,7 @@ export default function PlayClient() {
         await loadMyJoinRequests();
       } catch (err) {
         if (!cancelled) {
-          console.error(
-            "Unable to restore join-request status:",
-            err
-          );
+          console.error("Unable to restore join-request status:", err);
         }
       }
     }
@@ -623,8 +672,7 @@ export default function PlayClient() {
     setCreateError("");
     setCreateSuccess("");
 
-    // Reuse the loaded list, but always ensure the controlled select has a
-    // valid value (the form is reset after each successful creation).
+    // Reuse the loaded list and ensure the select has a valid value.
     if (sports.length > 0) {
       setCreateForm((current) => ({
         ...current,
@@ -699,16 +747,21 @@ export default function PlayClient() {
 
     if (creatingMatch) return;
 
-    if (!createForm.sport || !sports.some((sport) => sport.name === createForm.sport)) {
+    if (
+      !createForm.sport ||
+      !sports.some((sport) => sport.name === createForm.sport)
+    ) {
       setCreateError("Please select an available sport.");
       return;
     }
 
     const title = createForm.title.trim();
+
     if (!title) {
       setCreateError("Please enter a match title.");
       return;
     }
+
     if (title.length > 120) {
       setCreateError("Match title must be 120 characters or fewer.");
       return;
@@ -719,7 +772,11 @@ export default function PlayClient() {
       return;
     }
 
-    if (!["beginner", "intermediate", "advanced", "all_levels"].includes(createForm.skillLevel)) {
+    if (
+      !["beginner", "intermediate", "advanced", "all_levels"].includes(
+        createForm.skillLevel
+      )
+    ) {
       setCreateError("Please select a valid skill level.");
       return;
     }
@@ -729,64 +786,77 @@ export default function PlayClient() {
       return;
     }
 
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(createForm.matchDate)) {
+    if (!isValidLocalDate(createForm.matchDate)) {
       setCreateError("Please choose a valid match date.");
       return;
     }
-    const parsedMatchDate = new Date(`${createForm.matchDate}T00:00:00`);
-    if (
-      Number.isNaN(parsedMatchDate.getTime()) ||
-      `${parsedMatchDate.getFullYear()}-${String(parsedMatchDate.getMonth() + 1).padStart(2, "0")}-${String(parsedMatchDate.getDate()).padStart(2, "0")}` !== createForm.matchDate
-    ) {
-      setCreateError("Please choose a valid match date.");
-      return;
-    }
+
     const today = getLocalDate();
+
     if (createForm.matchDate < today) {
       setCreateError("Please choose today or a future date.");
       return;
     }
 
-    const validTime = (time: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(time);
-    if (!validTime(createForm.startTime) || !validTime(createForm.endTime)) {
+    const validTime = (time: string) =>
+      /^([01]\d|2[0-3]):[0-5]\d$/.test(time);
+
+    if (
+      !validTime(createForm.startTime) ||
+      !validTime(createForm.endTime)
+    ) {
       setCreateError("Please enter a valid start and end time.");
       return;
     }
+
     if (createForm.endTime <= createForm.startTime) {
       setCreateError("End time must be later than start time.");
       return;
     }
 
-    // A flexible-time match may not have a firm start time; otherwise, avoid
-    // allowing a same-day match that has already started.
+    // Avoid allowing a same-day match that has already started.
     if (createForm.matchDate === today && !createForm.timeFlexible) {
       const now = new Date();
-      const currentTime = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+      const currentTime = `${String(now.getHours()).padStart(2, "0")}:${String(
+        now.getMinutes()
+      ).padStart(2, "0")}`;
+
       if (createForm.startTime <= currentTime) {
-        setCreateError("Start time must be later than the current time for today's match.");
+        setCreateError(
+          "Start time must be later than the current time for today's match."
+        );
         return;
       }
     }
 
     const maxPlayers = Number(createForm.maxPlayers);
-    if (!createForm.maxPlayers.trim() || !Number.isInteger(maxPlayers) || maxPlayers < 2) {
+
+    if (
+      !createForm.maxPlayers.trim() ||
+      !Number.isInteger(maxPlayers) ||
+      maxPlayers < 2
+    ) {
       setCreateError("Maximum players must be a whole number of at least 2.");
       return;
     }
 
     const depositText = createForm.depositAmount.trim();
     const depositAmount = Number(depositText);
+
     if (
       !depositText ||
       !/^\d+(?:\.\d{1,2})?$/.test(depositText) ||
       !Number.isFinite(depositAmount) ||
       depositAmount < 0
     ) {
-      setCreateError("Deposit must be a non-negative amount with up to 2 decimal places.");
+      setCreateError(
+        "Deposit must be a non-negative amount with up to 2 decimal places."
+      );
       return;
     }
 
     const locationText = createForm.locationText.trim();
+
     if (locationText.length > 250) {
       setCreateError("Location must be 250 characters or fewer.");
       return;
@@ -824,10 +894,12 @@ export default function PlayClient() {
       });
 
       setCreateSuccess("Match created successfully!");
+
       setCreateForm({
         ...getInitialForm(),
         sport: sports[0]?.name ?? "",
       });
+
       setShowCreateMatch(false);
       setCreateError("");
 
@@ -835,9 +907,9 @@ export default function PlayClient() {
 
       const hadActiveFilters = Boolean(
         activeSport ||
-        activeSkillLevel ||
-        activeMatchType ||
-        activeVisibility
+          activeSkillLevel ||
+          activeMatchType ||
+          activeVisibility
       );
 
       setActiveSport("");
@@ -845,6 +917,8 @@ export default function PlayClient() {
       setActiveMatchType("");
       setActiveVisibility("");
 
+      // If filters were active, the filter state changes trigger a new feed
+      // request through the effect. Otherwise explicitly refresh the feed.
       if (!hadActiveFilters) {
         void loadMatches(1);
       }
@@ -915,7 +989,19 @@ export default function PlayClient() {
     seenFingerprints.add(fingerprint);
   }
 
-  const discoveryMatches = Array.from(uniqueMatches.values());
+  // Discover Matches should only show matches scheduled for today or later.
+  // Compare local calendar-date strings to avoid UTC timezone shifts.
+  const today = getLocalDate();
+
+  const discoveryMatches = Array.from(uniqueMatches.values()).filter(
+    (match) => {
+      if (!match.matchDate || !isValidLocalDate(match.matchDate)) {
+        return false;
+      }
+
+      return match.matchDate >= today;
+    }
+  );
 
   const visibleMatches = discoveryMatches.filter((match) => {
     if (
@@ -972,7 +1058,6 @@ export default function PlayClient() {
   const [carouselHovered, setCarouselHovered] = useState(false);
   const [carouselFocused, setCarouselFocused] = useState(false);
 
-  // Always render a valid position, even if the list or layout just changed.
   const activeCarouselIndex = Math.min(carouselIndex, maxCarouselIndex);
 
   useEffect(() => {
@@ -982,8 +1067,6 @@ export default function PlayClient() {
   const carouselPaused =
     carouselHovered || carouselFocused || reducedMotion || !canSlide;
 
-  // One timer at a time: it is re-armed after every position change (manual or
-  // automatic) and cleared on unmount or when any dependency changes.
   useEffect(() => {
     if (carouselPaused) return;
 
@@ -1047,14 +1130,14 @@ export default function PlayClient() {
             onMouseEnter={() => setCarouselHovered(true)}
             onMouseLeave={() => setCarouselHovered(false)}
             onFocus={(event) => {
-              // Only keyboard focus pauses autoplay. A mouse/touch click on an
-              // arrow leaves focus on the button and must not stall the timer.
               let keyboardFocus = true;
 
               try {
-                keyboardFocus = event.target.matches(":focus-visible");
+                keyboardFocus = (event.target as HTMLElement).matches(
+                  ":focus-visible"
+                );
               } catch {
-                // Older browsers without :focus-visible: keep the safe default.
+                // Keep the safe default in browsers without :focus-visible.
               }
 
               if (keyboardFocus) setCarouselFocused(true);
@@ -1202,7 +1285,6 @@ export default function PlayClient() {
                         className={carouselStyles.slide}
                         aria-hidden={inView ? undefined : true}
                         ref={(element) => {
-                          // Keep off-screen cards out of the tab order.
                           if (!element) return;
 
                           if (inView) element.removeAttribute("inert");
@@ -1222,12 +1304,24 @@ export default function PlayClient() {
                               cursor: "pointer",
                             }}
                           >
-                            <div
-                              className="visual"
-                              style={{ background: visual.background }}
-                            >
-                              <div className="field-lines" />
-                              <span className="visual-tag">{visual.tag}</span>
+                            <div className="visual">
+                              {visual.image && (
+                                <img
+                                  src={visual.image}
+                                  alt={`${match.sport} match`}
+                                  loading="lazy"
+                                  style={{
+                                    width: "100%",
+                                    height: "100%",
+                                    objectFit: "cover",
+                                    display: "block",
+                                  }}
+                                />
+                              )}
+
+                              <span className="visual-tag">
+                                {visual.tag}
+                              </span>
                             </div>
                           </Link>
 
@@ -1243,8 +1337,12 @@ export default function PlayClient() {
 
                               <div className="match-card-meta">
                                 <span>{match.sport}</span>
-                                <span>{match.matchType.replace(/_/g, " ")}</span>
-                                <span>{formatSkillLevel(match.skillLevel)}</span>
+                                <span>
+                                  {match.matchType.replace(/_/g, " ")}
+                                </span>
+                                <span>
+                                  {formatSkillLevel(match.skillLevel)}
+                                </span>
                                 <span>{match.visibility}</span>
                               </div>
 
@@ -1261,7 +1359,8 @@ export default function PlayClient() {
                                 <b>{getSpotsText(match)}</b>
                                 <br />
                                 <small>
-                                  {match.locationText || "Location to be shared"}
+                                  {match.locationText ||
+                                    "Location to be shared"}
                                 </small>
                                 <br />
                                 <small>
@@ -1294,9 +1393,7 @@ export default function PlayClient() {
           />
 
           <div style={{ marginBottom: 20 }}>
-            <h2 style={{ margin: 0, fontSize: 26 }}>
-              Discover Matches
-            </h2>
+            <h2 style={{ margin: 0, fontSize: 26 }}>Discover Matches</h2>
 
             <p style={{ margin: "6px 0 0", color: "#666" }}>
               Find upcoming games created by other players.
@@ -1316,15 +1413,9 @@ export default function PlayClient() {
             <FilterBar
               variant="dropdown"
               ariaLabel="Filter by sport"
-              labels={[
-                "All sports",
-                ...sports.map((sport) => sport.name),
-              ]}
+              labels={["All sports", ...sports.map((sport) => sport.name)]}
               activeValue={activeSport}
-              values={[
-                "",
-                ...sports.map((sport) => sport.name),
-              ]}
+              values={["", ...sports.map((sport) => sport.name)]}
               onChange={(value) => setActiveSport(value)}
             />
 
@@ -1356,7 +1447,9 @@ export default function PlayClient() {
             />
           </div>
 
-          {loading || loadingCreatedMatches ? (
+          {/* Discover has its own loading state; created-match requests no
+              longer block this section from rendering. */}
+          {loading ? (
             <div className="listing-grid">
               {Array.from({ length: 6 }).map((_, index) => (
                 <article
@@ -1397,9 +1490,11 @@ export default function PlayClient() {
               <h3>Unable to load games</h3>
               <p>{error}</p>
 
-              <Link href="/signin" className="btn btn-primary">
-                Sign in →
-              </Link>
+              {error.toLowerCase().includes("sign in") && (
+                <Link href="/signin" className="btn btn-primary">
+                  Sign in →
+                </Link>
+              )}
 
               <button
                 type="button"
@@ -1436,8 +1531,16 @@ export default function PlayClient() {
           ) : (
             <>
               {error && (
-                <div className="empty-state">
+                <div className="empty-state" role="alert">
                   <p>{error}</p>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={() => void loadMatches(1)}
+                    disabled={loading}
+                  >
+                    Try again
+                  </button>
                 </div>
               )}
 
@@ -1465,9 +1568,31 @@ export default function PlayClient() {
                       >
                         <div
                           className="visual"
-                          style={{ background: visual.background }}
+                          style={{
+                            position: "relative",
+                            overflow: "hidden",
+                            background: "#e8e6df",
+                          }}
                         >
-                          <div className="field-lines" />
+                          {visual.image && (
+                            <img
+                              src={visual.image}
+                              alt={`${match.sport} match`}
+                              loading="lazy"
+                              style={{
+                                position: "absolute",
+                                inset: 0,
+                                width: "100%",
+                                height: "100%",
+                                objectFit: "cover",
+                                display: "block",
+                              }}
+                              onError={(event) => {
+                                event.currentTarget.style.display = "none";
+                              }}
+                            />
+                          )}
+
                           <span className="visual-tag">{visual.tag}</span>
                         </div>
                       </Link>
@@ -1695,7 +1820,9 @@ export default function PlayClient() {
                           : sports.map((sport) => sport.name)
                       }
                       activeValue={createForm.sport}
-                      onChange={(value) => updateCreateField("sport", value)}
+                      onChange={(value) =>
+                        updateCreateField("sport", value)
+                      }
                       disabled={creatingMatch || sports.length === 0}
                     />
                   </div>

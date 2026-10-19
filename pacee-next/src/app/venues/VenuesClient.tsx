@@ -1,13 +1,20 @@
 
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { useCallback, useEffect, useRef, useState } from "react";
 import LocationControl from "@/components/LocationControl";
 import FilterDropdown from "@/components/FilterDropdown";
 import { useLocationPreference } from "@/components/LocationProvider";
 import Reveal from "@/components/Reveal";
 import { formatDistanceKm } from "@/lib/location";
-import { fetchVenues, venueSportLabel, type Venue } from "@/lib/venues";
+import {
+  fetchVenues,
+  venueSportLabel,
+  type Venue,
+  type VenuePriceRange,
+  type VenueTypeFilter,
+} from "@/lib/venues";
 import styles from "./VenuesClient.module.css";
 
 const SPORT_FILTERS = [
@@ -26,6 +33,25 @@ const RADIUS_OPTIONS = [
   { label: "Within 30 km", value: "30" },
 ];
 
+const PRICE_OPTIONS = [
+  { label: "Any price", value: "" },
+  { label: "Budget · up to ₹600", value: "budget" },
+  { label: "Mid tier · includes budget", value: "mid" },
+  { label: "Premium · over ₹1,000", value: "premium" },
+];
+
+const TYPE_OPTIONS = [
+  { label: "Any venue type", value: "" },
+  { label: "Indoor", value: "indoor" },
+  { label: "Outdoor", value: "outdoor" },
+];
+
+const RATING_OPTIONS = [
+  { label: "Any rating", value: "" },
+  { label: "4★ and up", value: "4" },
+  { label: "4.5★ and up", value: "4.5" },
+];
+
 function formatPrice(price: number | null | undefined): string | null {
   if (price == null || !Number.isFinite(price)) return null;
   return `₹${price.toLocaleString("en-IN")}/hr`;
@@ -35,12 +61,24 @@ export default function VenuesClient() {
   const { city, coords } = useLocationPreference();
   const [sport, setSport] = useState("");
   const [radius, setRadius] = useState("");
+  const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [priceRange, setPriceRange] = useState<VenuePriceRange | "">("");
+  const [venueType, setVenueType] = useState<VenueTypeFilter | "">("");
+  const [minRating, setMinRating] = useState("");
   const [venues, setVenues] = useState<Venue[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [verifiedLive, setVerifiedLive] = useState(false);
+  const requestId = useRef(0);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 250);
+    return () => window.clearTimeout(timer);
+  }, [search]);
 
   const loadVenues = useCallback(async () => {
+    const currentRequestId = ++requestId.current;
     setLoading(true);
     setError("");
 
@@ -48,27 +86,36 @@ export default function VenuesClient() {
       const list = await fetchVenues({
         city: coords ? undefined : city,
         sport: sport || undefined,
+        search: debouncedSearch || undefined,
+        priceRange: priceRange || undefined,
+        venueType: venueType || undefined,
+        minRating: minRating ? Number(minRating) : undefined,
         lat: coords?.lat,
         lng: coords?.lng,
         radius: coords && radius ? Number(radius) : undefined,
       });
 
+      if (currentRequestId !== requestId.current) return;
       setVenues(list);
       setVerifiedLive(true);
     } catch (err) {
+      if (currentRequestId !== requestId.current) return;
       setVenues([]);
       setVerifiedLive(false);
       setError(
         err instanceof Error ? err.message : "Failed to load venues."
       );
     } finally {
-      setLoading(false);
+      if (currentRequestId === requestId.current) setLoading(false);
     }
-  }, [city, coords, sport, radius]);
+  }, [city, coords, sport, radius, debouncedSearch, priceRange, venueType, minRating]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- Start the asynchronous venue fetch when its filters change.
     void loadVenues();
+    return () => {
+      requestId.current += 1;
+    };
   }, [loadVenues]);
 
   return (
@@ -96,6 +143,32 @@ export default function VenuesClient() {
                 options={SPORT_FILTERS}
                 onChange={setSport}
               />
+            </div>
+
+            <label className={`${styles.filterField} ${styles.searchField}`}>
+              <span className={styles.filterLabel}>Search venues</span>
+              <input
+                type="search"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Name, address, or city"
+                aria-label="Search venues by name, address, or city"
+              />
+            </label>
+
+            <div className={styles.filterField}>
+              <span className={styles.filterLabel}>Price</span>
+              <FilterDropdown label="Price range" value={priceRange} options={PRICE_OPTIONS} onChange={(value) => setPriceRange(value as VenuePriceRange | "")} />
+            </div>
+
+            <div className={styles.filterField}>
+              <span className={styles.filterLabel}>Venue type</span>
+              <FilterDropdown label="Venue type" value={venueType} options={TYPE_OPTIONS} onChange={(value) => setVenueType(value as VenueTypeFilter | "")} />
+            </div>
+
+            <div className={styles.filterField}>
+              <span className={styles.filterLabel}>Rating</span>
+              <FilterDropdown label="Minimum rating" value={minRating} options={RATING_OPTIONS} onChange={setMinRating} />
             </div>
 
             <div className={styles.filterField}>
@@ -180,7 +253,7 @@ export default function VenuesClient() {
               <p>
                 Nothing matched {coords ? "your GPS search" : `“${city}”`}
                 {sport ? ` for ${sport}` : ""}. Try another city, clear GPS,
-                or widen radius.
+                widen radius, or change your search and filters.
               </p>
               <button
                 type="button"
@@ -203,54 +276,57 @@ export default function VenuesClient() {
                     className="listing-card"
                     key={venue.id}
                   >
-                    <div
-                      className="visual"
-                      style={
-                        image
-                          ? {
-                              backgroundImage: `url(${image})`,
-                              backgroundSize: "cover",
-                              backgroundPosition: "center",
-                            }
-                          : { background: "#171715" }
-                      }
-                    >
-                      <span className="visual-tag">
-                        {venueSportLabel(venue).toUpperCase()}
-                      </span>
-
-                      {distanceLabel ? (
-                        <span className="events-status-chip">
-                          {distanceLabel}
+                    <Link className={styles.cardLink} href={`/venues/${encodeURIComponent(String(venue.id))}`}>
+                      <div
+                        className="visual"
+                        style={
+                          image
+                            ? {
+                                backgroundImage: `url(${image})`,
+                                backgroundSize: "cover",
+                                backgroundPosition: "center",
+                              }
+                            : { background: "#171715" }
+                        }
+                      >
+                        <span className="visual-tag">
+                          {venueSportLabel(venue).toUpperCase()}
                         </span>
-                      ) : null}
-                    </div>
 
-                    <div className="body">
-                      <h3>{venue.name}</h3>
-
-                      <div className="info">
-                        {venue.address}
-                        {venue.city ? ` · ${venue.city}` : ""}
+                        {distanceLabel ? (
+                          <span className="events-status-chip">
+                            {distanceLabel}
+                          </span>
+                        ) : null}
                       </div>
 
-                      <div className="bottom">
-                        <span>
-                          <b>
-                            {venue.rating != null && venue.rating > 0
-                              ? `${venue.rating}★`
-                              : "New"}
-                          </b>
-                          <br />
-                          <small>
-                            {priceLabel ?? "Price on request"}
-                            {venue.availableSlots != null
-                              ? ` · ~${venue.availableSlots} open hours today`
-                              : ""}
-                          </small>
-                        </span>
+                      <div className="body">
+                        <h3>{venue.name}</h3>
+
+                        <div className="info">
+                          {venue.address}
+                          {venue.city ? ` · ${venue.city}` : ""}
+                        </div>
+
+                        <div className="bottom">
+                          <span>
+                            <b>
+                              {venue.rating != null && venue.rating > 0
+                                ? `${venue.rating}★`
+                                : "New"}
+                            </b>
+                            <br />
+                            <small>
+                              {priceLabel ?? "Price on request"}
+                              {venue.availableSlots != null
+                                ? ` · ~${venue.availableSlots} open hours today`
+                                : ""}
+                            </small>
+                          </span>
+                          <span className={styles.cardAction}>View venue →</span>
+                        </div>
                       </div>
-                    </div>
+                    </Link>
                   </Reveal>
                 );
               })}

@@ -1,10 +1,12 @@
+
 import type { Metadata } from "next";
-import FilterBar from "@/components/FilterBar";
+import Link from "next/link";
 import Reveal from "@/components/Reveal";
+import GroupMergerUI from "./GroupMergerUI";
 
 export const metadata: Metadata = {
   title: "Community — PACEE",
-  description: "Explore sports communities and venues on PACEE.",
+  description: "Explore sports communities, venues, and group merger opportunities on PACEE.",
 };
 
 export default function CommunitiesPage() {
@@ -18,11 +20,16 @@ export default function CommunitiesPage() {
               <h1>
                 Find your sports people — and where they play.
               </h1>
-              <p className="subhead" style={{ color: "rgba(255,255,255,.65)" }}>
-                Squads, local groups, recurring games and the venues that help those communities keep moving — under one roof.
+              <p
+                className="subhead"
+                style={{ color: "rgba(255,255,255,.65)" }}
+              >
+                Squads, local groups, recurring games and the venues that help
+                those communities keep moving — under one roof.
               </p>
               <div className="community-subnav">
                 <a href="#communities">Communities</a>
+                <a href="#group-merger-title">Group Merger</a>
                 <a href="#venues">Venues</a>
               </div>
             </div>
@@ -30,14 +37,24 @@ export default function CommunitiesPage() {
         </div>
       </section>
 
+      {/* Group Merger UI — client-side preview, ready for API integration */}
+      <GroupMergerUI />
+
       <section className="section" id="communities">
         <div className="container">
           <div className="live-head">
             <div>
               <div className="eyebrow">Explore communities</div>
-              <h2 className="section-title">People who keep showing up.</h2>
+              <h2 className="section-title">
+                People who keep showing up.
+              </h2>
+              <p className="subhead">
+                The communities below are sample previews. Public community
+                discovery and membership are not connected to a live API yet.
+              </p>
             </div>
           </div>
+
           <div className="listing-grid">
             <Reveal as="article" className="listing-card">
               <span className="demo-badge">DEMO</span>
@@ -50,12 +67,13 @@ export default function CommunitiesPage() {
                 <div className="info">Hinjewadi · 22 members</div>
                 <div className="bottom">
                   <span>31 matches together</span>
-                  <a className="btn btn-dark" href="#">
-                    View →
-                  </a>
+                  <span className="btn btn-dark" aria-disabled="true">
+                    Sample only
+                  </span>
                 </div>
               </div>
             </Reveal>
+
             <Reveal as="article" className="listing-card">
               <span className="demo-badge">DEMO</span>
               <div className="visual" style={{ background: "#FA4402" }}>
@@ -67,12 +85,13 @@ export default function CommunitiesPage() {
                 <div className="info">Baner · 64 members</div>
                 <div className="bottom">
                   <span>4 games this week</span>
-                  <a className="btn btn-dark" href="#">
-                    View →
-                  </a>
+                  <span className="btn btn-dark" aria-disabled="true">
+                    Sample only
+                  </span>
                 </div>
               </div>
             </Reveal>
+
             <Reveal as="article" className="listing-card">
               <span className="demo-badge">DEMO</span>
               <div className="visual" style={{ background: "#173E32" }}>
@@ -84,12 +103,13 @@ export default function CommunitiesPage() {
                 <div className="info">Multi-sport · 128 members</div>
                 <div className="bottom">
                   <span>Preview community</span>
-                  <a className="btn btn-dark" href="#">
-                    View →
-                  </a>
+                  <span className="btn btn-dark" aria-disabled="true">
+                    Sample only
+                  </span>
                 </div>
               </div>
             </Reveal>
+
             <Reveal as="article" className="listing-card">
               <span className="demo-badge">DEMO</span>
               <div className="visual" style={{ background: "#dad8cf" }}>
@@ -101,12 +121,13 @@ export default function CommunitiesPage() {
                 <div className="info">Pickleball · Wakad</div>
                 <div className="bottom">
                   <span>2 sessions this week</span>
-                  <a className="btn btn-dark" href="#">
-                    View →
-                  </a>
+                  <span className="btn btn-dark" aria-disabled="true">
+                    Sample only
+                  </span>
                 </div>
               </div>
             </Reveal>
+
             <Reveal as="article" className="listing-card">
               <span className="demo-badge">DEMO</span>
               <div className="visual" style={{ background: "#222" }}>
@@ -118,12 +139,13 @@ export default function CommunitiesPage() {
                 <div className="info">Aundh · 91 members</div>
                 <div className="bottom">
                   <span>Sun 6 AM weekly</span>
-                  <a className="btn btn-dark" href="#">
-                    View →
-                  </a>
+                  <span className="btn btn-dark" aria-disabled="true">
+                    Sample only
+                  </span>
                 </div>
               </div>
             </Reveal>
+
             <Reveal as="article" className="listing-card">
               <span className="demo-badge">DEMO</span>
               <div className="visual" style={{ background: "#FA4402" }}>
@@ -135,9 +157,9 @@ export default function CommunitiesPage() {
                 <div className="info">8 companies</div>
                 <div className="bottom">
                   <span>Preview only</span>
-                  <a className="btn btn-dark" href="#">
-                    View →
-                  </a>
+                  <span className="btn btn-dark" aria-disabled="true">
+                    Sample only
+                  </span>
                 </div>
               </div>
             </Reveal>
@@ -145,18 +167,29 @@ export default function CommunitiesPage() {
         </div>
       </section>
 
-      <section className="section" id="venues" style={{ background: "#fff" }}>
+      <section
+        className="section"
+        id="venues"
+        style={{ background: "#fff" }}
+      >
         <div className="container">
           <div className="live-head">
             <div>
               <div className="eyebrow">Venue discovery</div>
-              <h2 className="section-title">Where your community plays.</h2>
+              <h2 className="section-title">
+                Where your community plays.
+              </h2>
               <p className="subhead">
-                Discover venues by sport, distance, availability and real player activity — without splitting the community and venue experience into separate worlds.
+                The cards below are sample previews, not live venue results.
+                Browse PACEE&apos;s venue listings to search, check availability,
+                and book.
               </p>
+              <Link className="btn btn-primary" href="/venues">
+                Browse live venues →
+              </Link>
             </div>
           </div>
-          <FilterBar labels={["Near me", "Available tonight", "Football", "Badminton", "Pickleball", "Top rated"]} />
+
           <div className="listing-grid">
             <Reveal as="article" className="listing-card">
               <span className="demo-badge">DEMO</span>
@@ -166,19 +199,22 @@ export default function CommunitiesPage() {
               </div>
               <div className="body">
                 <h3>Arena 45</h3>
-                <div className="info">Hinjewadi · Football · Box Cricket</div>
+                <div className="info">
+                  Hinjewadi · Football · Box Cricket
+                </div>
                 <div className="bottom">
                   <span>
                     <b>₹900/hr</b>
                     <br />
                     <small>4.8★ · 214 plays</small>
                   </span>
-                  <a className="btn btn-primary" href="#">
-                    View →
-                  </a>
+                  <span className="btn btn-primary" aria-disabled="true">
+                    Sample only
+                  </span>
                 </div>
               </div>
             </Reveal>
+
             <Reveal as="article" className="listing-card">
               <span className="demo-badge">DEMO</span>
               <div className="visual" style={{ background: "#FA4402" }}>
@@ -194,12 +230,13 @@ export default function CommunitiesPage() {
                     <br />
                     <small>4.8★ · 382 plays</small>
                   </span>
-                  <a className="btn btn-primary" href="#">
-                    View →
-                  </a>
+                  <span className="btn btn-primary" aria-disabled="true">
+                    Sample only
+                  </span>
                 </div>
               </div>
             </Reveal>
+
             <Reveal as="article" className="listing-card">
               <span className="demo-badge">DEMO</span>
               <div className="visual" style={{ background: "#173E32" }}>
@@ -215,12 +252,13 @@ export default function CommunitiesPage() {
                     <br />
                     <small>4.9★ · 96 plays</small>
                   </span>
-                  <a className="btn btn-primary" href="#">
-                    View →
-                  </a>
+                  <span className="btn btn-primary" aria-disabled="true">
+                    Sample only
+                  </span>
                 </div>
               </div>
             </Reveal>
+
             <Reveal as="article" className="listing-card">
               <span className="demo-badge">DEMO</span>
               <div className="visual" style={{ background: "#dad8cf" }}>
@@ -236,12 +274,13 @@ export default function CommunitiesPage() {
                     <br />
                     <small>4.9★ · 441 plays</small>
                   </span>
-                  <a className="btn btn-primary" href="#">
-                    View →
-                  </a>
+                  <span className="btn btn-primary" aria-disabled="true">
+                    Sample only
+                  </span>
                 </div>
               </div>
             </Reveal>
+
             <Reveal as="article" className="listing-card">
               <span className="demo-badge">DEMO</span>
               <div className="visual" style={{ background: "#222" }}>
@@ -257,12 +296,13 @@ export default function CommunitiesPage() {
                     <br />
                     <small>4.7★ · 173 plays</small>
                   </span>
-                  <a className="btn btn-primary" href="#">
-                    View →
-                  </a>
+                  <span className="btn btn-primary" aria-disabled="true">
+                    Sample only
+                  </span>
                 </div>
               </div>
             </Reveal>
+
             <Reveal as="article" className="listing-card">
               <span className="demo-badge">DEMO</span>
               <div className="visual" style={{ background: "#FA4402" }}>
@@ -278,9 +318,9 @@ export default function CommunitiesPage() {
                     <br />
                     <small>4.8★ · 302 plays</small>
                   </span>
-                  <a className="btn btn-primary" href="#">
-                    View →
-                  </a>
+                  <span className="btn btn-primary" aria-disabled="true">
+                    Sample only
+                  </span>
                 </div>
               </div>
             </Reveal>

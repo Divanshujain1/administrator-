@@ -221,7 +221,7 @@ export default function LocationControl({
               clearCity();
             }}
           >
-            Ã—
+            ×
           </button>
         ) : null}
 
