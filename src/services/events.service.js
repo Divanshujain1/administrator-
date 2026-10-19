@@ -167,6 +167,7 @@ function presentEvent(row, { includeDistance = true } = {}) {
     lng: row.longitude != null ? Number(row.longitude) : null,
     distanceKm,
     myRole: row.my_role || null,
+    myPaymentStatus: row.my_payment_status || null,
   };
 }
 
@@ -425,6 +426,16 @@ export const getEventById = async (eventId, viewer, { lat, lng } = {}) => {
         LIMIT 1
       )`
     : sql`NULL::text`;
+  const myPaymentStatusExpr = userId
+    ? sql`(
+        SELECT er.payment_status
+        FROM event_registrations er
+        WHERE er.event_id = e.id
+          AND er.user_id = ${userId}::uuid
+          AND er.cancelled_at IS NULL
+        LIMIT 1
+      )`
+    : sql`NULL::text`;
 
   const [row] = await sql`
     SELECT
@@ -440,6 +451,7 @@ export const getEventById = async (eventId, viewer, { lat, lng } = {}) => {
           AND er.role = 'player'
       ) AS registered_count,
       ${myRoleExpr} AS my_role,
+      ${myPaymentStatusExpr} AS my_payment_status,
       ${dist} AS distance_km
     FROM events e
     JOIN sports s ON s.id = e.sport_id

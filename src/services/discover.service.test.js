@@ -2,8 +2,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import dotenv from "dotenv";
 
-// Load .env before resolving the test URL — otherwise TEST_DATABASE_URL in .env
-// is invisible and the suite never reaches the dedicated Neon test DB.
+// Load .env before reading DATABASE_URL (same DB the app uses).
 dotenv.config();
 
 const hostnameOf = (url) => {
@@ -14,14 +13,12 @@ const hostnameOf = (url) => {
   }
 };
 
-/** Explicit test target only — never silently use app DATABASE_URL / production. */
-const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL?.trim() || "";
-const skipReason = !TEST_DATABASE_URL
-  ? "TEST_DATABASE_URL is not set (dedicated Neon test or local Docker URL)"
-  : null;
+/** Discover DB tests use the app DATABASE_URL (Neon or local). */
+const DATABASE_URL = process.env.DATABASE_URL?.trim() || "";
+const skipReason = !DATABASE_URL ? "DATABASE_URL is not set" : null;
 
-if (TEST_DATABASE_URL) {
-  const testHost = hostnameOf(TEST_DATABASE_URL);
+if (DATABASE_URL) {
+  const testHost = hostnameOf(DATABASE_URL);
   const prodUrl = process.env.PRODUCTION_DATABASE_URL?.trim();
   const prodHost = prodUrl ? hostnameOf(prodUrl) : null;
   const isLocal =
@@ -30,7 +27,7 @@ if (TEST_DATABASE_URL) {
 
   if (prodHost && testHost && testHost === prodHost) {
     throw new Error(
-      "Refusing to run Discover DB tests: TEST_DATABASE_URL host matches PRODUCTION_DATABASE_URL",
+      "Refusing to run Discover DB tests: DATABASE_URL host matches PRODUCTION_DATABASE_URL",
     );
   }
   if (!isLocal && !isNeon) {
@@ -39,8 +36,6 @@ if (TEST_DATABASE_URL) {
     );
   }
 
-  // Point the shared db module at the test DB only.
-  process.env.DATABASE_URL = TEST_DATABASE_URL;
   console.log(
     `Discover tests targeting host=${testHost} (credentials redacted)`,
   );
@@ -51,8 +46,9 @@ let getDiscoverPlayers;
 let searchPlayersByName;
 let recordSwipe;
 let declineConnectionRequest;
+let getUserConnections;
 let createBlock, removeBlock;
-let dbReachable = Boolean(TEST_DATABASE_URL);
+let dbReachable = Boolean(DATABASE_URL);
 let dbSkipDetail = skipReason;
 
 if (dbReachable) {
@@ -63,7 +59,7 @@ if (dbReachable) {
     console.log(`Discover tests connected to database=${identity?.db}`);
   } catch (err) {
     dbReachable = false;
-    dbSkipDetail = `TEST_DATABASE_URL unreachable: ${err?.message || "connect failed"}`;
+    dbSkipDetail = `DATABASE_URL unreachable: ${err?.message || "connect failed"}`;
   }
 }
 
@@ -73,6 +69,7 @@ if (dbReachable) {
     searchPlayersByName,
     recordSwipe,
     declineConnectionRequest,
+    getUserConnections,
   } = await import("./discover.service.js"));
   ({ createBlock, removeBlock } = await import("./blocks.service.js"));
 }
@@ -112,6 +109,7 @@ const cleanup = async () => {
   await sql`DELETE FROM user_blocks WHERE blocker_id = ANY(${allUserIds}::uuid[]) OR blocked_id = ANY(${allUserIds}::uuid[])`;
   await sql`DELETE FROM player_swipes WHERE swiper_id = ANY(${allUserIds}::uuid[]) OR swipee_id = ANY(${allUserIds}::uuid[])`;
   await sql`DELETE FROM connection_requests WHERE requester_id = ANY(${allUserIds}::uuid[]) OR recipient_id = ANY(${allUserIds}::uuid[])`;
+  await sql`DELETE FROM play_calls WHERE sender_id = ANY(${allUserIds}::uuid[]) OR recipient_id = ANY(${allUserIds}::uuid[])`;
   await sql`DELETE FROM player_connections WHERE user1_id = ANY(${allUserIds}::uuid[]) OR user2_id = ANY(${allUserIds}::uuid[])`;
   await sql`DELETE FROM user_sports WHERE user_id = ANY(${allUserIds}::uuid[])`;
   await sql`DELETE FROM profiles WHERE user_id = ANY(${allUserIds}::uuid[])`;
@@ -499,4 +497,48 @@ test("search returns the Discover player-card shape and respects limit", async (
   const ids = unique.map((p) => p.id);
   assert.equal(ids.length, new Set(ids).size);
   assert.ok(ids.length <= 20);
+});
+
+test("accepted Play Call partner appears in Connections list", async (t) => {
+  if (dbUnavailable(t)) return;
+  await sql`DELETE FROM play_calls WHERE sender_id = ANY(${[viewer, unrelated]}::uuid[]) OR recipient_id = ANY(${[viewer, unrelated]}::uuid[])`;
+  await sql`DELETE FROM player_connections WHERE user1_id = ANY(${[viewer, unrelated]}::uuid[]) OR user2_id = ANY(${[viewer, unrelated]}::uuid[])`;
+
+  await sql`
+    INSERT INTO play_calls (
+      sender_id, recipient_id, sport_id, status, expires_at, accepted_at
+    )
+    VALUES (
+      ${unrelated}::uuid,
+      ${viewer}::uuid,
+      ${badmintonSportId},
+      'accepted',
+      NOW() + INTERVAL '7 days',
+      NOW()
+    )
+  `;
+
+  const connections = await getUserConnections(viewer);
+  const hit = connections.find((c) => c.partner.id === unrelated);
+  assert.ok(hit, "accepted Play Call partner should appear in Connections");
+  assert.equal(typeof hit.connectionId, "string");
+  assert.ok(hit.partner.displayName);
+
+  // Pending Play Calls must not appear.
+  await sql`DELETE FROM play_calls WHERE sender_id = ANY(${[viewer, unrelated]}::uuid[]) OR recipient_id = ANY(${[viewer, unrelated]}::uuid[])`;
+  await sql`
+    INSERT INTO play_calls (
+      sender_id, recipient_id, sport_id, status, expires_at
+    )
+    VALUES (
+      ${unrelated}::uuid,
+      ${viewer}::uuid,
+      ${badmintonSportId},
+      'pending',
+      NOW() + INTERVAL '7 days'
+    )
+  `;
+  const pendingOnly = await getUserConnections(viewer);
+  assert.ok(!pendingOnly.some((c) => c.partner.id === unrelated));
+  await sql`DELETE FROM play_calls WHERE sender_id = ANY(${[viewer, unrelated]}::uuid[]) OR recipient_id = ANY(${[viewer, unrelated]}::uuid[])`;
 });

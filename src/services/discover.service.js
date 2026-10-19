@@ -455,12 +455,71 @@ export const declineConnectionRequest = async (requestId, recipientId) => {
   return { requesterId: reqRow.requester_id };
 };
 
+/**
+ * Connections tab partners.
+ *
+ * Product: an accepted Play Call is the connection. We list distinct partners
+ * from accepted `play_calls` (no schema/write changes).
+ *
+ * Legacy: `player_connections` still exists from older Discover match flows.
+ * Those rows are READ and merged (deduped by partner) so nothing disappears,
+ * but we do not insert/update/delete `player_connections` here.
+ */
 export const getUserConnections = async (userId) => {
-  const rows = await sql`
+  const playCallRows = await sql`
+    WITH accepted AS (
+      SELECT
+        pc.id AS connection_id,
+        COALESCE(pc.accepted_at, pc.updated_at, pc.created_at) AS connected_at,
+        CASE
+          WHEN pc.sender_id = ${userId}::uuid THEN pc.recipient_id
+          ELSE pc.sender_id
+        END AS partner_id
+      FROM play_calls pc
+      WHERE pc.status = 'accepted'
+        AND (pc.sender_id = ${userId}::uuid OR pc.recipient_id = ${userId}::uuid)
+    ),
+    latest AS (
+      SELECT DISTINCT ON (partner_id)
+        connection_id,
+        connected_at,
+        partner_id
+      FROM accepted
+      ORDER BY partner_id, connected_at DESC NULLS LAST
+    )
+    SELECT
+      l.connection_id,
+      l.connected_at,
+      u.id            AS partner_id,
+      u.display_name,
+      p.first_name,
+      p.last_name,
+      p.city,
+      p.reliability_score,
+      p.respect_score,
+      p.matches_played,
+      COALESCE(
+        json_agg(s.name ORDER BY s.name) FILTER (WHERE s.name IS NOT NULL),
+        '[]'
+      ) AS sports
+    FROM latest l
+    JOIN users u ON u.id = l.partner_id
+    LEFT JOIN profiles p ON p.user_id = u.id
+    LEFT JOIN user_sports us ON us.user_id = u.id
+    LEFT JOIN sports s ON s.id = us.sport_id
+    WHERE u.deleted_at IS NULL
+    GROUP BY l.connection_id, l.connected_at, u.id, u.display_name,
+             p.first_name, p.last_name, p.city,
+             p.reliability_score, p.respect_score, p.matches_played
+    ORDER BY l.connected_at DESC NULLS LAST
+  `;
+
+  const legacyRows = await sql`
     SELECT
       c.id            AS connection_id,
       c.created_at    AS connected_at,
       u.id            AS partner_id,
+      u.display_name,
       p.first_name,
       p.last_name,
       p.city,
@@ -476,30 +535,54 @@ export const getUserConnections = async (userId) => {
       WHEN c.user1_id = ${userId}::uuid THEN c.user2_id
       ELSE c.user1_id
     END
-    JOIN profiles p ON p.user_id = u.id
+    LEFT JOIN profiles p ON p.user_id = u.id
     LEFT JOIN user_sports us ON us.user_id = u.id
     LEFT JOIN sports s ON s.id = us.sport_id
-    WHERE c.user1_id = ${userId}::uuid OR c.user2_id = ${userId}::uuid
-    GROUP BY c.id, c.created_at, u.id, p.first_name, p.last_name, p.city,
+    WHERE (c.user1_id = ${userId}::uuid OR c.user2_id = ${userId}::uuid)
+      AND u.deleted_at IS NULL
+    GROUP BY c.id, c.created_at, u.id, u.display_name, p.first_name, p.last_name, p.city,
              p.reliability_score, p.respect_score, p.matches_played
     ORDER BY c.created_at DESC
   `;
 
+  const mapRow = (r) => {
+    const fromProfile = [r.first_name, r.last_name].filter(Boolean).join(" ").trim();
+    const fromUser = typeof r.display_name === "string" ? r.display_name.trim() : "";
+    return {
+      connectionId: r.connection_id,
+      connectedAt: r.connected_at,
+      partnerId: r.partner_id,
+      partner: {
+        id: r.partner_id,
+        displayName: fromProfile || fromUser || "Player",
+        city: r.city ?? null,
+        sports: r.sports ?? [],
+        reliabilityScore: r.reliability_score ?? 0,
+        respectScore: r.respect_score ?? 0,
+        matchesPlayed: r.matches_played ?? 0,
+      },
+    };
+  };
+
+  const byPartner = new Map();
+  for (const row of playCallRows) {
+    byPartner.set(row.partner_id, mapRow(row));
+  }
+  for (const row of legacyRows) {
+    if (!byPartner.has(row.partner_id)) {
+      byPartner.set(row.partner_id, mapRow(row));
+    }
+  }
+
   const ONE_DAY_MS = 24 * 60 * 60 * 1000;
   const now = Date.now();
 
-  return rows.map((r) => ({
-    connectionId: r.connection_id,
-    connectedAt: r.connected_at,
-    isNew: now - new Date(r.connected_at).getTime() < ONE_DAY_MS,
-    partner: {
-      id: r.partner_id,
-      displayName: [r.first_name, r.last_name].filter(Boolean).join(" "),
-      city: r.city,
-      sports: r.sports,
-      reliabilityScore: r.reliability_score ?? 0,
-      respectScore: r.respect_score ?? 0,
-      matchesPlayed: r.matches_played ?? 0,
-    },
-  }));
+  return [...byPartner.values()]
+    .sort((a, b) => new Date(b.connectedAt).getTime() - new Date(a.connectedAt).getTime())
+    .map(({ partnerId: _partnerId, ...rest }) => ({
+      ...rest,
+      isNew:
+        rest.connectedAt != null &&
+        now - new Date(rest.connectedAt).getTime() < ONE_DAY_MS,
+    }));
 };
