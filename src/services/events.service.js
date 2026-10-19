@@ -307,11 +307,23 @@ export const listEvents = async (filters = {}, viewer = null) => {
     WHERE ${filterSql}
   `;
 
+  // Same visibility/type/city/sport filters; only currently open (not full/past/cancelled).
+  const [openCountRow] = await sql`
+    SELECT COUNT(*)::int AS total
+    FROM events e
+    JOIN sports s ON s.id = e.sport_id
+    WHERE ${filterSql}
+      AND e.status = 'open'
+      AND e.event_date >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date
+  `;
+
   const total = countRow?.total ?? 0;
+  const openTotal = openCountRow?.total ?? 0;
   const events = rows.map((row) => presentEvent(row));
 
   return {
     events,
+    openTotal,
     pagination: {
       page,
       limit,
