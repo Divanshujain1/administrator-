@@ -1998,8 +1998,17 @@ html.pacee-welcome .event-mini:nth-of-type(2){animation-delay:1.5s}
   justify-content: center;
   padding: 20px;
   overflow-y: auto;
+  overscroll-behavior: contain;
   background: rgba(17, 17, 15, 0.55);
   backdrop-filter: blur(6px);
+  /* Block any interaction with the page under the sheet */
+  touch-action: manipulation;
+  pointer-events: auto;
+}
+
+.events-detail-page-body[inert] {
+  pointer-events: none;
+  user-select: none;
 }
 
 .events-registration-modal {
@@ -2370,6 +2379,39 @@ html.pacee-welcome .event-mini:nth-of-type(2){animation-delay:1.5s}
   max-width: none;
 }
 
+.events-cancel-modal .events-registration-lead {
+  margin: 12px 0 0;
+}
+
+.events-cancel-terms {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: #f7f6f2;
+}
+
+.events-cancel-terms p {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-body);
+  line-height: var(--lh-body);
+  font-weight: 500;
+}
+
+.events-cancel-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.events-cancel-actions .btn {
+  width: 100%;
+}
+
 @media (max-width: 480px) {
   .events-registration-overlay {
     align-items: flex-start;
@@ -2379,6 +2421,10 @@ html.pacee-welcome .event-mini:nth-of-type(2){animation-delay:1.5s}
   .events-registration-modal {
     max-height: calc(100dvh - 20px);
     padding: 18px;
+  }
+
+  .events-cancel-actions {
+    grid-template-columns: 1fr;
   }
 }
 

@@ -52,6 +52,8 @@ export type PaceeEvent = {
   lng?: number | null;
   distanceKm?: number | null;
   myRole?: "player" | "viewer" | null;
+  /** Active registration payment_status when signed in: pending | paid | not_required | failed */
+  myPaymentStatus?: "pending" | "paid" | "not_required" | "failed" | string | null;
 };
 
 export function eventTypeLabel(type: string): string {

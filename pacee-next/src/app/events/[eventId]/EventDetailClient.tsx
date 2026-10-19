@@ -18,6 +18,7 @@ import {
   type EventStatus,
   type PaceeEvent,
 } from "@/lib/events";
+import { checkoutEventRegistration } from "@/lib/eventPayments";
 import { formatDistanceKm, requestBrowserCoords } from "@/lib/location";
 
 type RegisterRole = "player" | "viewer";
@@ -299,9 +300,7 @@ function SaveDateBlock({
 
       <p className="events-save-note">
         <IconInfo />
-        <span>
-          Times use Asia/Kolkata. Payments aren’t collected yet.
-        </span>
+        <span>Times use Asia/Kolkata. Paid player spots use Razorpay checkout.</span>
       </p>
     </div>
   );
@@ -336,6 +335,37 @@ export default function EventDetailClient({
   const [registerStep, setRegisterStep] = useState<1 | 2 | 3>(1);
   const [form, setForm] = useState<RegistrationFormState>(emptyRegistrationForm);
   const [formError, setFormError] = useState("");
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [cancelAgreeNoRefund, setCancelAgreeNoRefund] = useState(false);
+  const [cancelError, setCancelError] = useState("");
+  const sheetOpen = cancelOpen || registerRole != null;
+
+  useEffect(() => {
+    if (!sheetOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    function onKey(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      if (cancelOpen) {
+        if (!busy) {
+          setCancelOpen(false);
+          setCancelAgreeNoRefund(false);
+          setCancelError("");
+        }
+        return;
+      }
+      if (registerRole && !busy) {
+        setRegisterRole(null);
+        setRegisterStep(1);
+        setFormError("");
+      }
+    }
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [sheetOpen, cancelOpen, registerRole, busy]);
 
   const loadEvent = useCallback(async () => {
     setLoading(true);
@@ -509,23 +539,13 @@ export default function EventDetailClient({
     setRegisterStep(next);
   }
 
-  async function submitRegistration(e?: FormEvent) {
-    e?.preventDefault();
-    if (!event || !registerRole || busy) return;
-    if (!validatePersonalStep() || !validatePlanStep()) {
-      if (!validatePersonalStep()) setRegisterStep(1);
-      else setRegisterStep(2);
-      return;
-    }
+  function registrationNeedsPayment() {
+    return registerRole === "player" && Number(event?.fee ?? 0) > 0;
+  }
 
-    setBusy(true);
-    setFormError("");
+  async function ensureRegistered(token: string) {
+    if (!event || !registerRole) throw new Error("Registration is incomplete.");
     try {
-      const token = await getAuthToken();
-      if (!token) {
-        router.push("/signin");
-        return;
-      }
       const data = await api<{ event: ApiEvent; role: string; upgraded?: boolean }>(
         `/api/v1/events/${encodeURIComponent(eventId)}/register`,
         {
@@ -543,27 +563,128 @@ export default function EventDetailClient({
         },
       );
       setEvent(data.event);
-      setRegisterRole(null);
-      setRegisterStep(1);
-      showToast(
-        data.upgraded
-          ? "Upgraded to player."
-          : registerRole === "viewer"
-            ? "You’re watching this event."
-            : "You’re registered as a player.",
-      );
+      return data;
     } catch (err) {
+      // Backend requires a registration row before create-payment-order; retrying pay is OK.
+      const message = err instanceof Error ? err.message : "";
+      if (/already registered/i.test(message)) {
+        return null;
+      }
+      throw err;
+    }
+  }
+
+  async function finishPaidRegistration() {
+    setRegisterRole(null);
+    setRegisterStep(1);
+    setBusy(false);
+    try {
+      const token = await getAuthToken();
+      if (token) {
+        const data = await api<{ event: ApiEvent }>(
+          `/api/v1/events/${encodeURIComponent(eventId)}`,
+          { token },
+        );
+        setEvent(data.event);
+      }
+    } catch {
+      // registration already succeeded; refresh is best-effort
+    }
+    showToast("Payment successful — you’re registered as a player.");
+  }
+
+  /** Free / viewer: register only. Paid player: register then Razorpay checkout + verify. */
+  async function submitRegistration(e?: FormEvent) {
+    e?.preventDefault();
+    if (!event || !registerRole || busy) return;
+    if (!validatePersonalStep() || !validatePlanStep()) {
+      if (!validatePersonalStep()) setRegisterStep(1);
+      else setRegisterStep(2);
+      return;
+    }
+
+    const needsPayment = registrationNeedsPayment();
+    setBusy(true);
+    setFormError("");
+    try {
+      const token = await getAuthToken();
+      if (!token) {
+        router.push("/signin");
+        return;
+      }
+
+      const data = await ensureRegistered(token);
+
+      if (!needsPayment) {
+        setRegisterRole(null);
+        setRegisterStep(1);
+        showToast(
+          data?.upgraded
+            ? "Upgraded to player."
+            : !data
+              ? "You’re already registered for this event."
+              : registerRole === "viewer"
+                ? "You’re watching this event."
+                : "You’re registered as a player.",
+        );
+        return;
+      }
+
+      await checkoutEventRegistration({
+        token,
+        eventId,
+        description: event.title,
+        prefill: {
+          name: form.fullName.trim(),
+          email: form.email.trim() || undefined,
+          contact: form.phone.trim() || undefined,
+        },
+        onPaid: () => finishPaidRegistration(),
+        onDismiss: () => {
+          setBusy(false);
+          setFormError(
+            "Registration is saved. Complete payment with Razorpay to confirm your spot.",
+          );
+          showToast("Payment cancelled — tap Pay with Razorpay to finish.");
+        },
+      });
+    } catch (err) {
+      setBusy(false);
       setFormError(
         err instanceof Error ? err.message : "Could not register for this event.",
       );
     } finally {
-      setBusy(false);
+      if (!needsPayment) setBusy(false);
     }
+  }
+
+  function registrationIsPaid() {
+    return (event?.myPaymentStatus ?? null) === "paid";
+  }
+
+  function openCancelPanel() {
+    if (!event?.myRole || busy) return;
+    setCancelAgreeNoRefund(false);
+    setCancelError("");
+    setCancelOpen(true);
+  }
+
+  function closeCancelPanel() {
+    if (busy) return;
+    setCancelOpen(false);
+    setCancelAgreeNoRefund(false);
+    setCancelError("");
   }
 
   async function handleCancelRegistration() {
     if (!event || busy) return;
+    if (registrationIsPaid() && !cancelAgreeNoRefund) {
+      setCancelError("Please confirm you understand the refund terms to cancel.");
+      return;
+    }
+
     setBusy(true);
+    setCancelError("");
     try {
       const token = await getAuthToken();
       if (!token) {
@@ -575,13 +696,16 @@ export default function EventDetailClient({
         { method: "DELETE", token },
       );
       setEvent(data.event);
+      setCancelOpen(false);
+      setCancelAgreeNoRefund(false);
       showToast("Registration cancelled.");
     } catch (err) {
-      showToast(
+      const message =
         err instanceof Error
           ? err.message
-          : "Could not cancel your registration.",
-      );
+          : "Could not cancel your registration.";
+      setCancelError(message);
+      showToast(message);
     } finally {
       setBusy(false);
     }
@@ -666,12 +790,18 @@ export default function EventDetailClient({
 
   const primaryDisabled = busy || (!myRole && unavailable);
   const primaryAction = () => {
-    if (myRole) void handleCancelRegistration();
+    if (myRole) openCancelPanel();
     else openRegisterForm("player");
   };
+  const isPaidRegistration = myRole != null && current.myPaymentStatus === "paid";
 
   return (
     <main className="events-detail-page">
+      <div
+        className="events-detail-page-body"
+        inert={sheetOpen ? true : undefined}
+        aria-hidden={sheetOpen || undefined}
+      >
       <div className="events-detail-banner" aria-hidden="true">
         <div className="events-detail-banner-art">
           <span className="events-detail-banner-ring" />
@@ -984,6 +1114,7 @@ export default function EventDetailClient({
           {primaryLabel}
         </button>
       </div>
+      </div>
 
       {registerRole && event ? (
         <div
@@ -1067,7 +1198,9 @@ export default function EventDetailClient({
                 ? "Tell us how to reach you for this event."
                 : registerStep === 2
                   ? "Choose how you want to join this event."
-                  : "Pay securely with Razorpay when it’s enabled."}
+                  : registrationNeedsPayment()
+                    ? "Confirm details, then pay securely with Razorpay."
+                    : "Confirm details to finish registration."}
             </p>
 
             <form
@@ -1248,25 +1381,30 @@ export default function EventDetailClient({
                     </p>
                   </div>
 
-                  <div className="events-registration-payment">
-                    <div className="events-registration-razorpay">
-                      <strong>Razorpay</strong>
-                      <p>
-                        Secure checkout will open here. Payment gateway is not
-                        connected yet — you can finish registration without paying
-                        for now.
-                      </p>
-                      <button
-                        type="button"
-                        className="btn btn-dark"
-                        disabled
-                        title="Razorpay coming soon"
-                      >
-                        Pay with Razorpay
-                      </button>
-                      <span className="events-registration-help">Coming soon</span>
+                  {registrationNeedsPayment() ? (
+                    <div className="events-registration-payment">
+                      <div className="events-registration-razorpay">
+                        <strong>Razorpay</strong>
+                        <p>
+                          You’ll be registered first, then Razorpay Checkout opens
+                          for {formatFee(event.fee)}. Your spot is confirmed after
+                          payment succeeds.
+                        </p>
+                        <button
+                          type="button"
+                          className="btn btn-dark"
+                          disabled={busy || !form.consentAccepted}
+                          onClick={() => void submitRegistration()}
+                        >
+                          {busy ? "Opening checkout…" : "Pay with Razorpay"}
+                        </button>
+                      </div>
                     </div>
-                  </div>
+                  ) : (
+                    <p className="events-registration-help">
+                      No payment needed for this registration.
+                    </p>
+                  )}
                 </>
               ) : null}
 
@@ -1277,15 +1415,124 @@ export default function EventDetailClient({
               ) : null}
 
               <div className="events-registration-buttons">
-                <button type="submit" className="btn btn-primary" disabled={busy}>
-                  {busy
-                    ? "Submitting…"
-                    : registerStep < 3
-                      ? "Next"
-                      : "Complete registration"}
-                </button>
+                {registerStep < 3 || !registrationNeedsPayment() ? (
+                  <button type="submit" className="btn btn-primary" disabled={busy}>
+                    {busy
+                      ? "Submitting…"
+                      : registerStep < 3
+                        ? "Next"
+                        : "Complete registration"}
+                  </button>
+                ) : null}
               </div>
             </form>
+          </div>
+        </div>
+      ) : null}
+
+      {cancelOpen && event ? (
+        <div
+          className="events-registration-overlay"
+          role="presentation"
+          onClick={closeCancelPanel}
+        >
+          <div
+            className="events-registration-modal events-cancel-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="events-cancel-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="events-registration-header">
+              <span className="events-registration-nav-spacer" aria-hidden="true" />
+              <div className="events-registration-header-copy">
+                <p className="eyebrow">Cancel registration</p>
+                <h2 id="events-cancel-title">Leave this event?</h2>
+              </div>
+              <button
+                type="button"
+                className="events-registration-nav-btn"
+                aria-label="Close"
+                disabled={busy}
+                onClick={closeCancelPanel}
+              >
+                ×
+              </button>
+            </div>
+
+            <p className="events-registration-event-title">{event.title}</p>
+
+            <div className="events-registration-summary">
+              <strong>Your spot</strong>
+              <p>
+                {myRole === "viewer" ? "Viewer" : "Player"}
+                {" · "}
+                {isPaidRegistration
+                  ? `${formatFee(event.fee)} paid`
+                  : myRole === "viewer" || event.fee <= 0
+                    ? "Free"
+                    : event.myPaymentStatus === "pending"
+                      ? "Payment pending"
+                      : formatFee(event.fee)}
+              </p>
+            </div>
+
+            {isPaidRegistration ? (
+              <div className="events-cancel-terms">
+                <p>
+                  Cancelling frees your seat on this event. Payment is
+                  non-refundable through PACEE. Exceptional cases are handled by
+                  support outside the app; if a refund is approved, it may take
+                  several business days to appear.
+                </p>
+                <label className="events-registration-consent">
+                  <input
+                    type="checkbox"
+                    checked={cancelAgreeNoRefund}
+                    disabled={busy}
+                    onChange={(e) => {
+                      setCancelAgreeNoRefund(e.target.checked);
+                      setCancelError("");
+                    }}
+                  />
+                  <span>
+                    I understand that cancelling does not automatically refund my
+                    payment, and I still want to cancel.
+                  </span>
+                </label>
+              </div>
+            ) : (
+              <p className="events-registration-lead">
+                {event.myPaymentStatus === "pending"
+                  ? "This cancels your registration. No payment was completed, so nothing will be charged."
+                  : "This cancels your registration and frees your spot. You can register again later if seats remain."}
+              </p>
+            )}
+
+            {cancelError ? (
+              <p className="events-registration-help" role="alert">
+                {cancelError}
+              </p>
+            ) : null}
+
+            <div className="events-registration-buttons events-cancel-actions">
+              <button
+                type="button"
+                className="btn btn-ghost"
+                disabled={busy}
+                onClick={closeCancelPanel}
+              >
+                Keep registration
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={busy || (isPaidRegistration && !cancelAgreeNoRefund)}
+                onClick={() => void handleCancelRegistration()}
+              >
+                {busy ? "Cancelling…" : "Confirm cancel"}
+              </button>
+            </div>
           </div>
         </div>
       ) : null}
