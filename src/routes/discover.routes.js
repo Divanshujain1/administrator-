@@ -2,6 +2,7 @@ import { Router } from "express";
 import { requireAuth } from "../middleware/auth.middleware.js";
 import {
   listPlayers,
+  searchPlayers,
   swipe,
   unswipe,
   listConnections,
@@ -12,6 +13,7 @@ const router = Router();
 router.use(requireAuth);
 
 router.get("/players", listPlayers);
+router.get("/search", searchPlayers);
 router.post("/swipe", swipe);
 router.delete("/swipe/:swipeeId", unswipe);
 router.get("/connections", listConnections);

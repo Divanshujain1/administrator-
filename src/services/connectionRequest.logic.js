@@ -18,7 +18,7 @@ export const decideSwipeOutcome = ({
   alreadyConnected,
   targetRequestedMe,
   targetLikesMe,
-  myExistingRequestStatus,
+  myExistingRequestStatus: _myExistingRequestStatus,
 }) => {
   if (alreadyConnected) return { outcome: "already_connected" };
   if (direction === "pass") return { outcome: "recorded" };
@@ -27,8 +27,10 @@ export const decideSwipeOutcome = ({
   if (targetRequestedMe) return { outcome: "accept_incoming" };
   if (targetLikesMe) return { outcome: "mutual_match" };
 
+  // Declined requests may be reopened by a fresh superlike (upsert sets pending).
+  // Pending is handled by the service (no RETURNING → no duplicate notification).
+  // myExistingRequestStatus is still accepted for callers; reopen is intentional.
   if (direction === "superlike") {
-    if (myExistingRequestStatus === "declined") return { outcome: "recorded" };
     return { outcome: "new_request" };
   }
   return { outcome: "recorded" };

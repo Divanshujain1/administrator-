@@ -27,6 +27,42 @@ const firstNameOf = async (userId) => {
   return row?.first_name || "Someone";
 };
 
+/**
+ * Delete only `fromId` → `toId` like/superlike. Preserves passes and the reverse swipe.
+ * Returns a lazy query suitable for sql.transaction([...]) or awaiting alone.
+ */
+const clearOutgoingPositiveSwipeQuery = (fromId, toId) => sql`
+  DELETE FROM player_swipes
+  WHERE swiper_id = ${fromId}::uuid
+    AND swipee_id = ${toId}::uuid
+    AND direction IN ('like', 'superlike')
+`;
+
+/** @see clearOutgoingPositiveSwipeQuery */
+export const clearOutgoingPositiveSwipe = async (fromId, toId) => {
+  await clearOutgoingPositiveSwipeQuery(fromId, toId);
+};
+
+const mapDiscoverPlayerRow = (r) => {
+  const fromProfile = [r.first_name, r.last_name].filter(Boolean).join(" ").trim();
+  const fromUser = typeof r.display_name === "string" ? r.display_name.trim() : "";
+  return {
+    id: r.id,
+    displayName: fromProfile || fromUser || "Player",
+    firstName: r.first_name,
+    age: r.age,
+    city: r.city ?? null,
+    distance: r.distance_km != null ? Math.round(r.distance_km * 10) / 10 : null,
+    sharedSports: Number(r.shared_sports) || 0,
+    sports: r.sports ?? [],
+    bio: r.bio || "",
+    reliabilityScore: r.reliability_score ?? 0,
+    respectScore: r.respect_score ?? 0,
+    matchesPlayed: r.matches_played ?? 0,
+    skillLevel: r.skill_level || "",
+  };
+};
+
 export const getDiscoverPlayers = async (userId, { limit = 30, city = null } = {}) => {
   const [caller] = await sql`
     SELECT latitude, longitude FROM profiles WHERE user_id = ${userId}::uuid
@@ -110,24 +146,109 @@ export const getDiscoverPlayers = async (userId, { limit = 30, city = null } = {
     LIMIT ${limit}
   `;
 
-  return rows.map((r) => ({
-    id: r.id,
-    displayName: [r.first_name, r.last_name].filter(Boolean).join(" "),
-    firstName: r.first_name,
-    age: r.age,
-    city: r.city,
-    distance: r.distance_km != null ? Math.round(r.distance_km * 10) / 10 : null,
-    sharedSports: Number(r.shared_sports) || 0,
-    sports: r.sports,
-    bio: r.bio || "",
-    reliabilityScore: r.reliability_score ?? 0,
-    respectScore: r.respect_score ?? 0,
-    matchesPlayed: r.matches_played ?? 0,
-    skillLevel: r.skill_level || "",
-  }));
+  return rows.map(mapDiscoverPlayerRow);
+};
+
+/**
+ * Global people name search (Instagram-style). Independent of Discover ranking
+ * eligibility: no sports/city/first_name gates, no swipe/connection exclusions.
+ * Excludes self, blocks either way, and soft-deleted accounts.
+ */
+export const searchPlayersByName = async (userId, q, limit = 20) => {
+  const trimmed = typeof q === "string" ? q.trim() : "";
+  if (trimmed.length < 2) return [];
+  const query = trimmed.length > 100 ? trimmed.slice(0, 100) : trimmed;
+  const cappedLimit = Math.min(Math.max(Number(limit) || 20, 1), 20);
+  // Escape ILIKE wildcards so "%" / "_" match literally (default ESCAPE is backslash).
+  const term = query.replace(/[\\%_]/g, "\\$&");
+
+  const [caller] = await sql`
+    SELECT latitude, longitude FROM profiles WHERE user_id = ${userId}::uuid
+  `;
+  const callerLat = caller?.latitude ?? null;
+  const callerLon = caller?.longitude ?? null;
+
+  const rows = await sql`
+    WITH caller_sports AS (
+      SELECT sport_id FROM user_sports WHERE user_id = ${userId}::uuid
+    )
+    SELECT
+      u.id,
+      u.display_name,
+      p.first_name,
+      p.last_name,
+      p.age,
+      p.city,
+      p.bio,
+      p.skill_level,
+      p.reliability_score,
+      p.respect_score,
+      p.matches_played,
+      CASE
+        WHEN ${callerLat}::float8 IS NOT NULL
+         AND ${callerLon}::float8 IS NOT NULL
+         AND p.latitude IS NOT NULL
+         AND p.longitude IS NOT NULL
+        THEN 6371 * 2 * asin(sqrt(
+          power(sin(radians(p.latitude - ${callerLat}::float8) / 2), 2) +
+          cos(radians(${callerLat}::float8)) * cos(radians(p.latitude)) *
+          power(sin(radians(p.longitude - ${callerLon}::float8) / 2), 2)
+        ))
+        ELSE NULL
+      END AS distance_km,
+      COUNT(DISTINCT us.sport_id) FILTER (
+        WHERE us.sport_id IN (SELECT sport_id FROM caller_sports)
+      ) AS shared_sports,
+      COALESCE(
+        json_agg(s.name ORDER BY s.name) FILTER (WHERE s.name IS NOT NULL),
+        '[]'
+      ) AS sports
+    FROM users u
+    LEFT JOIN profiles p ON p.user_id = u.id
+    LEFT JOIN user_sports us ON us.user_id = u.id
+    LEFT JOIN sports s ON s.id = us.sport_id
+    WHERE u.id != ${userId}::uuid
+      AND u.deleted_at IS NULL
+      AND u.id NOT IN (
+        SELECT blocked_id FROM user_blocks WHERE blocker_id = ${userId}::uuid
+        UNION
+        SELECT blocker_id FROM user_blocks WHERE blocked_id = ${userId}::uuid
+      )
+      AND (
+        NULLIF(TRIM(COALESCE(u.display_name, '')), '') IS NOT NULL
+        OR NULLIF(TRIM(COALESCE(p.first_name, '')), '') IS NOT NULL
+        OR NULLIF(TRIM(COALESCE(p.last_name, '')), '') IS NOT NULL
+      )
+      AND (
+        COALESCE(p.first_name, '') ILIKE '%' || ${term} || '%'
+        OR COALESCE(p.last_name, '') ILIKE '%' || ${term} || '%'
+        OR TRIM(COALESCE(p.first_name, '') || ' ' || COALESCE(p.last_name, '')) ILIKE '%' || ${term} || '%'
+        OR COALESCE(u.display_name, '') ILIKE '%' || ${term} || '%'
+      )
+    GROUP BY u.id, u.display_name, p.first_name, p.last_name, p.age, p.city, p.latitude, p.longitude,
+             p.bio, p.skill_level, p.reliability_score, p.respect_score, p.matches_played
+    ORDER BY COALESCE(p.first_name, u.display_name) ASC, p.last_name ASC NULLS LAST, u.id ASC
+    LIMIT ${cappedLimit}
+  `;
+
+  return rows.map(mapDiscoverPlayerRow);
 };
 
 export const recordSwipe = async (swiperId, swipeeId, direction) => {
+  // Pass: record caller's pass and clear the target's leftover like/superlike so
+  // they can rediscover the passer. Intentional passes are not auto-undone.
+  if (direction === "pass") {
+    await sql.transaction([
+      sql`
+        INSERT INTO player_swipes (swiper_id, swipee_id, direction)
+        VALUES (${swiperId}::uuid, ${swipeeId}::uuid, 'pass')
+        ON CONFLICT (swiper_id, swipee_id) DO UPDATE SET direction = 'pass'
+      `,
+      clearOutgoingPositiveSwipeQuery(swipeeId, swiperId),
+    ]);
+    return { status: "recorded", matched: false, connectionId: null, notify: [] };
+  }
+
   await sql`
     INSERT INTO player_swipes (swiper_id, swipee_id, direction)
     VALUES (${swiperId}::uuid, ${swipeeId}::uuid, ${direction})
@@ -311,7 +432,8 @@ export const acceptConnectionRequest = async (requestId, recipientId) => {
 
 /**
  * Recipient declines a pending request → no connection; record a reciprocal pass
- * so the requester also leaves the recipient's deck. No notification to requester.
+ * so the requester leaves the recipient's deck; clear the requester's leftover
+ * like/superlike so they can rediscover the recipient. No notification to requester.
  */
 export const declineConnectionRequest = async (requestId, recipientId) => {
   const [reqRow] = await sql`
@@ -321,12 +443,15 @@ export const declineConnectionRequest = async (requestId, recipientId) => {
   if (reqRow.recipient_id !== recipientId) throw new Error("NOT_RECIPIENT");
   if (reqRow.status !== "pending") throw new Error("ALREADY_HANDLED");
 
-  await sql`UPDATE connection_requests SET status = 'declined', updated_at = NOW() WHERE id = ${requestId}::uuid`;
-  await sql`
-    INSERT INTO player_swipes (swiper_id, swipee_id, direction)
-    VALUES (${recipientId}::uuid, ${reqRow.requester_id}::uuid, 'pass')
-    ON CONFLICT (swiper_id, swipee_id) DO UPDATE SET direction = 'pass'
-  `;
+  await sql.transaction([
+    sql`UPDATE connection_requests SET status = 'declined', updated_at = NOW() WHERE id = ${requestId}::uuid`,
+    sql`
+      INSERT INTO player_swipes (swiper_id, swipee_id, direction)
+      VALUES (${recipientId}::uuid, ${reqRow.requester_id}::uuid, 'pass')
+      ON CONFLICT (swiper_id, swipee_id) DO UPDATE SET direction = 'pass'
+    `,
+    clearOutgoingPositiveSwipeQuery(reqRow.requester_id, recipientId),
+  ]);
   return { requesterId: reqRow.requester_id };
 };
 

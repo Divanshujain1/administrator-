@@ -1,5 +1,6 @@
 import {
   getDiscoverPlayers,
+  searchPlayersByName,
   recordSwipe,
   removeSwipe,
   getUserConnections,
@@ -18,6 +19,16 @@ export const listPlayers = async (req, res) => {
     res.json({ players });
   } catch (err) {
     sendUnexpectedError(res, "listPlayers error", err, "Failed to fetch players");
+  }
+};
+
+export const searchPlayers = async (req, res) => {
+  try {
+    const q = typeof req.query.q === "string" ? req.query.q : "";
+    const players = await searchPlayersByName(req.userId, q);
+    res.json({ players });
+  } catch (err) {
+    sendUnexpectedError(res, "searchPlayers error", err, "Failed to search players");
   }
 };
 
