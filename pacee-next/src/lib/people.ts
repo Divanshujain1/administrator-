@@ -4,9 +4,9 @@ import type { Connection } from "@/lib/profile";
 export type DiscoverPlayer = {
   id: string;
   displayName: string;
-  firstName?: string;
+  firstName?: string | null;
   age: number | null;
-  city: string;
+  city: string | null;
   distance: number | null;
   sharedSports: number;
   sports: string[];
@@ -144,6 +144,14 @@ export function fetchDiscoverPlayers(token: string, opts?: { city?: string }) {
     `/api/v1/discover/players${qs ? `?${qs}` : ""}`,
     { token },
   ).then((data) => data.players);
+}
+
+export function searchPeople(token: string, q: string) {
+  const params = new URLSearchParams();
+  params.set("q", q);
+  return api<{ players: DiscoverPlayer[] }>(`/api/v1/discover/search?${params.toString()}`, {
+    token,
+  }).then((data) => data.players);
 }
 
 export function swipePass(token: string, swipeeId: string) {

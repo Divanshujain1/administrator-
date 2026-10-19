@@ -1,8 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
-import { avatarGradient, initialsFromName, type DiscoverPlayer } from "@/lib/people";
+import { useEffect, useMemo, useState } from "react";
+import {
+  avatarGradient,
+  initialsFromName,
+  searchPeople,
+  type DiscoverPlayer,
+} from "@/lib/people";
 import type { Connection } from "@/lib/profile";
 
 type CardPerson = {
@@ -144,6 +149,7 @@ type ConnectionsPaneProps = {
   connections: Connection[];
   suggestions: DiscoverPlayer[];
   loading?: boolean;
+  token?: string | null;
 };
 
 function SearchNoResult({ query }: { query: string }) {
@@ -158,11 +164,7 @@ function SearchNoResult({ query }: { query: string }) {
             stroke="#b8b4aa"
             strokeWidth="2.2"
           />
-          <path
-            d="M42 86h116"
-            stroke="#c9c5bb"
-            strokeWidth="2"
-          />
+          <path d="M42 86h116" stroke="#c9c5bb" strokeWidth="2" />
           <rect x="78" y="44" width="44" height="52" rx="6" fill="#f7f6f1" stroke="#b8b4aa" strokeWidth="2" />
           <circle cx="92" cy="64" r="2.2" fill="#8a8680" />
           <circle cx="108" cy="64" r="2.2" fill="#8a8680" />
@@ -188,9 +190,46 @@ export default function ConnectionsPane({
   connections,
   suggestions,
   loading = false,
+  token = null,
 }: ConnectionsPaneProps) {
   const [query, setQuery] = useState("");
   const normalized = query.trim().toLowerCase();
+  const activeSearch = normalized.length >= 2;
+
+  const [peopleResults, setPeopleResults] = useState<DiscoverPlayer[]>([]);
+  const [searchLoading, setSearchLoading] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
+  const [searchedFor, setSearchedFor] = useState("");
+
+  useEffect(() => {
+    if (!activeSearch || !token) return;
+
+    let cancelled = false;
+    const requestQuery = query.trim();
+    const handle = window.setTimeout(() => {
+      setSearchLoading(true);
+      setSearchError(null);
+      void searchPeople(token, requestQuery)
+        .then((players) => {
+          if (cancelled) return;
+          setPeopleResults(players);
+          setSearchedFor(requestQuery.toLowerCase());
+          setSearchLoading(false);
+        })
+        .catch((err: unknown) => {
+          if (cancelled) return;
+          setPeopleResults([]);
+          setSearchedFor(requestQuery.toLowerCase());
+          setSearchLoading(false);
+          setSearchError(err instanceof Error ? err.message : "Search failed");
+        });
+    }, 300);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(handle);
+    };
+  }, [activeSearch, token, query]);
 
   const connectionCards = useMemo(
     () => connections.map(toConnectionCard).filter((person) => matchesQuery(person, normalized)),
@@ -206,12 +245,26 @@ export default function ConnectionsPane({
       .slice(0, 12);
   }, [connections, suggestions, normalized]);
 
+  const resultsStale = !activeSearch || searchedFor !== normalized;
+  const visibleSearchError = resultsStale ? null : searchError;
+  const visibleSearchLoading = activeSearch && (searchLoading || resultsStale);
+
+  const peopleCards = useMemo(() => {
+    if (!activeSearch || resultsStale) return [];
+    const connectedIds = new Set(connectionCards.map((person) => person.id));
+    return peopleResults
+      .filter((player) => !connectedIds.has(player.id))
+      .map(toSuggestionCard);
+  }, [activeSearch, connectionCards, peopleResults, resultsStale]);
+
   const emptyConnections = connections.length === 0;
-  const showSuggestions = emptyConnections;
+  const showSuggestions = emptyConnections && !activeSearch;
   const searchMiss =
-    Boolean(normalized) &&
+    activeSearch &&
+    !visibleSearchLoading &&
+    !visibleSearchError &&
     connectionCards.length === 0 &&
-    suggestionCards.length === 0;
+    peopleCards.length === 0;
 
   if (loading) {
     return <div className="people-loading">Loading connections…</div>;
@@ -252,19 +305,23 @@ export default function ConnectionsPane({
         <SearchNoResult query={query.trim()} />
       ) : (
         <>
-          {!emptyConnections ? (
-            <div className="connections-section">
-              <div className="connections-section-head">
-                <h2 className="connections-section-title">Your connections</h2>
-                <span className="connections-count">{connections.length}</span>
+          {!emptyConnections || (activeSearch && connectionCards.length > 0) ? (
+            connectionCards.length > 0 ? (
+              <div className="connections-section">
+                <div className="connections-section-head">
+                  <h2 className="connections-section-title">Your connections</h2>
+                  <span className="connections-count">
+                    {activeSearch ? connectionCards.length : connections.length}
+                  </span>
+                </div>
+                <div className="connections-grid">
+                  {connectionCards.map((person) => (
+                    <PersonCard key={person.id} person={person} />
+                  ))}
+                </div>
               </div>
-              <div className="connections-grid">
-                {connectionCards.map((person) => (
-                  <PersonCard key={person.id} person={person} />
-                ))}
-              </div>
-            </div>
-          ) : (
+            ) : null
+          ) : !activeSearch ? (
             <div className="connections-section">
               <div className="connections-section-head">
                 <h2 className="connections-section-title">No connections yet</h2>
@@ -274,7 +331,33 @@ export default function ConnectionsPane({
                 people nearby.
               </p>
             </div>
-          )}
+          ) : null}
+
+          {activeSearch ? (
+            <div className="connections-section">
+              <div className="connections-section-head">
+                <h2 className="connections-section-title">People</h2>
+                {!visibleSearchLoading && !visibleSearchError && peopleCards.length ? (
+                  <span className="connections-count">{peopleCards.length}</span>
+                ) : null}
+              </div>
+              {visibleSearchLoading ? (
+                <p className="connections-empty-copy">Searching…</p>
+              ) : visibleSearchError ? (
+                <p className="connections-empty-copy" role="alert">
+                  Couldn’t search people right now. Try again.
+                </p>
+              ) : peopleCards.length ? (
+                <div className="connections-grid">
+                  {peopleCards.map((person) => (
+                    <PersonCard key={person.id} person={person} />
+                  ))}
+                </div>
+              ) : connectionCards.length > 0 ? (
+                <p className="connections-empty-copy">No other people matched that name.</p>
+              ) : null}
+            </div>
+          ) : null}
 
           {showSuggestions ? (
             <div className="connections-section">
@@ -291,9 +374,7 @@ export default function ConnectionsPane({
                   ))}
                 </div>
               ) : (
-                <p className="connections-empty-copy">
-                  No suggestions right now — try Discover.
-                </p>
+                <p className="connections-empty-copy">No suggestions right now — try Discover.</p>
               )}
             </div>
           ) : null}

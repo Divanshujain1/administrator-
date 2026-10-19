@@ -279,6 +279,7 @@ export default function DiscoverPage() {
               connections={connections}
               suggestions={players}
               loading={loadingConnections}
+              token={token}
             />
           )}
         </div>
