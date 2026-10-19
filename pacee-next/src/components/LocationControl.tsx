@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import {
   useEffect,
@@ -89,7 +89,11 @@ export default function LocationControl({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const panelId = useId();
-  const cityOptions = cities.includes(city) || !city ? cities : [city, ...cities];
+
+  const cityOptions = cities.includes(city) || !city
+    ? cities
+    : [city, ...cities];
+
   const hasCityFilter = Boolean(city.trim());
 
   useLayoutEffect(() => {
@@ -109,13 +113,14 @@ export default function LocationControl({
         Math.min(rect.left, window.innerWidth - width - 16),
       );
 
-      // Always open below the trigger; never flip above it.
+      // Keep the panel below the trigger.
       const top = rect.bottom + 8;
+
       setPanelPos({
         top,
         left,
         width,
-        maxHeight: window.innerHeight - top - 16,
+        maxHeight: Math.max(0, window.innerHeight - top - 16),
       });
     }
 
@@ -180,7 +185,11 @@ export default function LocationControl({
   return (
     <div
       ref={rootRef}
-      className={`location-bar${open ? " is-open" : ""}${coords ? " has-gps" : ""}${hasCityFilter ? " has-city" : ""}${className ? ` ${className}` : ""}`}
+      className={`location-bar${open ? " is-open" : ""}${
+        coords ? " has-gps" : ""
+      }${hasCityFilter ? " has-city" : ""}${
+        className ? ` ${className}` : ""
+      }`}
     >
       <div className="location-trigger-wrap">
         <button
@@ -200,6 +209,7 @@ export default function LocationControl({
           </span>
           <ChevronIcon open={open} />
         </button>
+
         {hasCityFilter ? (
           <button
             type="button"
@@ -214,8 +224,12 @@ export default function LocationControl({
             ×
           </button>
         ) : null}
+
         {coords ? (
-          <span className="location-nearby" title="Browser location is active">
+          <span
+            className="location-nearby"
+            title="Browser location is active"
+          >
             Nearby
           </span>
         ) : null}
@@ -248,6 +262,7 @@ export default function LocationControl({
                   : "Showing people in every city"}
               </p>
             </div>
+
             {hasCityFilter ? (
               <button
                 type="button"
@@ -276,14 +291,15 @@ export default function LocationControl({
                   })),
                 ]}
                 disabled={citiesLoading && cities.length === 0}
-                onChange={(next) => {
-                  setCity(next);
+                onChange={(value) => {
+                  setCity(value);
                   setOpen(false);
                 }}
               />
             </div>
+
             {citiesLoading ? (
-              <p className="location-panel-hint">Loading cities…</p>
+              <p className="location-panel-hint">Loading citiesâ€¦</p>
             ) : null}
           </div>
 
@@ -292,8 +308,9 @@ export default function LocationControl({
           <div className="location-panel-section">
             <p className="location-panel-label">Device location</p>
             <p className="location-panel-hint">
-              Nearby ranks by distance. It doesn’t replace your city filter.
+              Nearby ranks by distance. It doesnâ€™t replace your city filter.
             </p>
+
             <div className="location-panel-actions">
               <button
                 type="button"
@@ -302,7 +319,7 @@ export default function LocationControl({
                 onClick={() => void requestLocation()}
               >
                 {geoStatus === "pending"
-                  ? "Locating…"
+                  ? "Locatingâ€¦"
                   : coords
                     ? "Refresh location"
                     : "Use my location"}
