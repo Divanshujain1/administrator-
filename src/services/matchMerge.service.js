@@ -196,7 +196,7 @@ export const respondToMergeRequest = async (requestId, creatorId, action) => {
 
   const rows = await sql`
     SELECT mmr.*, m.creator_id AS match_creator_id, m.title AS match_title,
-           m.current_players, m.max_players,
+           m.current_players, m.max_players, m.status AS match_status,
            mmr.group_name, mmr.conversation_id AS group_conversation_id
     FROM match_merge_requests mmr
     JOIN matches m ON m.id = mmr.match_id
@@ -207,6 +207,7 @@ export const respondToMergeRequest = async (requestId, creatorId, action) => {
   const req = rows[0];
 
   if (req.match_creator_id !== creatorId) throw new Error("NOT_MATCH_CREATOR");
+  if (req.match_status === "merged") throw new Error("MATCH_ALREADY_MERGED");
   if (req.status !== "pending") throw new Error("REQUEST_ALREADY_HANDLED");
 
   const newStatus = action === "accept" ? "accepted" : "declined";
@@ -239,7 +240,7 @@ export const respondToMergeRequest = async (requestId, creatorId, action) => {
         SET current_players = current_players + ${memberCount},
             status = CASE WHEN current_players + ${memberCount} >= max_players THEN 'full' ELSE 'open' END,
             updated_at = NOW()
-        WHERE id = ${req.match_id}::uuid AND current_players + ${memberCount} <= max_players
+        WHERE id = ${req.match_id}::uuid AND status = 'open' AND current_players + ${memberCount} <= max_players
         RETURNING current_players, max_players
       ),
       update_merge AS (

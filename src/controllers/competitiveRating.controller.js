@@ -14,6 +14,7 @@ import { RATING_FORMATS } from "../utils/competitiveRating.js";
 
 const KNOWN_ERROR_STATUS = {
   MATCH_NOT_FOUND: 404,
+  MATCH_ALREADY_MERGED: 409,
   MATCH_NOT_FOUND_OR_NOT_CREATOR: 404,
   NO_RESULT_TO_CORRECT: 404,
   NO_PENDING_RESULT: 404,
@@ -50,6 +51,7 @@ const KNOWN_ERROR_STATUS = {
 
 const KNOWN_ERROR_MESSAGE = {
   MATCH_NOT_FOUND: "Match not found",
+  MATCH_ALREADY_MERGED: "This source match has been merged",
   MATCH_NOT_FOUND_OR_NOT_CREATOR: "Match not found or you are not the creator",
   NO_RESULT_TO_CORRECT: "This match has no confirmed result to correct",
   NO_PENDING_RESULT: "This match has no pending result",

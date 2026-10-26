@@ -5,6 +5,7 @@ import os from "os";
 
 import app from "./app.js";
 import { initSocket } from "./config/socket.js";
+import { startNotificationOutboxWorker } from "./workers/notificationOutbox.worker.js";
 
 globalThis.fetch = fetch;
 
@@ -14,6 +15,7 @@ const PORT = process.env.PORT || 5000;
 
 const httpServer = createServer(app);
 initSocket(httpServer);
+startNotificationOutboxWorker();
 
 httpServer.listen(PORT, "0.0.0.0", () => {
   console.log(`🚀 Server running on port ${PORT}`);

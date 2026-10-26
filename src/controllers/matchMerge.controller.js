@@ -19,6 +19,7 @@ const ERROR_MAP = {
   REQUEST_NOT_FOUND: { status: 404, message: "Merge request not found" },
   NOT_MATCH_CREATOR: { status: 403, message: "Only the match creator can respond" },
   REQUEST_ALREADY_HANDLED: { status: 400, message: "This request has already been handled" },
+  MATCH_ALREADY_MERGED: { status: 409, message: "This source match has been merged" },
   INVALID_ACTION: { status: 400, message: "action must be accept or decline" },
 };
 

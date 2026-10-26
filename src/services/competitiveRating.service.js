@@ -37,7 +37,7 @@ const getMatchParticipantIds = async (matchId) => {
 /** Loads a match's core rating-relevant fields, or null if it doesn't exist. */
 const getMatchCore = async (matchId) => {
   const rows = await sql`
-    SELECT m.id, m.creator_id, m.match_type, m.status, m.format, m.roster_frozen_at,
+    SELECT m.id, m.creator_id, m.match_type, m.status, m.merged_into_match_id, m.format, m.roster_frozen_at,
            m.match_date, m.start_time, s.id AS sport_id, s.name AS sport_name,
            (
              m.match_date < (NOW() AT TIME ZONE ${BUSINESS_TZ})::date
@@ -68,6 +68,7 @@ const getMatchCore = async (matchId) => {
 export const setMatchFormat = async (matchId, creatorId, format) => {
   const match = await getMatchCore(matchId);
   if (!match || match.creator_id !== creatorId) throw new Error("MATCH_NOT_FOUND_OR_NOT_CREATOR");
+  if (match.status === "merged") throw new Error("MATCH_ALREADY_MERGED");
   if (match.roster_frozen_at) throw new Error("ROSTER_ALREADY_FROZEN");
   if (!SIDE_SIZE_BY_FORMAT[format]) throw new Error("INVALID_FORMAT");
 
@@ -95,6 +96,7 @@ export const setMatchFormat = async (matchId, creatorId, format) => {
 export const setMatchSides = async (matchId, creatorId, sideAUserIds, sideBUserIds) => {
   const match = await getMatchCore(matchId);
   if (!match || match.creator_id !== creatorId) throw new Error("MATCH_NOT_FOUND_OR_NOT_CREATOR");
+  if (match.status === "merged") throw new Error("MATCH_ALREADY_MERGED");
   if (match.roster_frozen_at) throw new Error("ROSTER_ALREADY_FROZEN");
   if (!match.format) throw new Error("FORMAT_NOT_SET");
 
@@ -227,6 +229,7 @@ const assertResultEligible = async (match) => {
 export const submitMatchResult = async (matchId, submitterId, { outcome, resultDetail = null }) => {
   const match = await getMatchCore(matchId);
   if (!match) throw new Error("MATCH_NOT_FOUND");
+  if (match.status === "merged") throw new Error("MATCH_ALREADY_MERGED");
   if (match.creator_id !== submitterId) throw new Error("ONLY_CREATOR_CAN_SUBMIT_RESULT");
   if (!["side_a_win", "side_b_win", "draw"].includes(outcome)) throw new Error("INVALID_OUTCOME");
 

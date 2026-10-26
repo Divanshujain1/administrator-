@@ -41,12 +41,16 @@ export const createMatch = async (req, res) => {
     latitude,
     longitude,
     groupId,
+    venueId,
   } = req.body;
 
   if (!sportName) return res.status(400).json({ error: "sportName is required" });
   if (!matchDate) return res.status(400).json({ error: "matchDate is required" });
   if (!timeFlexible && !startTime)
     return res.status(400).json({ error: "startTime is required when time is not flexible" });
+  if (venueId !== undefined && venueId !== null && (!Number.isInteger(Number(venueId)) || Number(venueId) < 1)) {
+    return res.status(400).json({ error: "venueId must be a positive integer" });
+  }
   if (!maxPlayers || maxPlayers < 1) {
     return res.status(400).json({ error: "maxPlayers must be at least 1" });
   }
@@ -90,11 +94,15 @@ export const createMatch = async (req, res) => {
       latitude,
       longitude,
       groupId: groupId || null,
+      venueId: venueId == null ? null : Number(venueId),
     });
 
     return res.status(201).json({ match });
   } catch (err) {
     console.error("Create match error:", err);
+    if (err.message === "VENUE_SPORT_UNAVAILABLE") {
+      return res.status(400).json({ error: "Venue is unavailable for this sport" });
+    }
     if (err.message === "SPORT_NOT_FOUND") {
       return res.status(400).json({ error: "Invalid sport name" });
     }
@@ -211,6 +219,12 @@ export const updateMatch = async (req, res) => {
     }
     return res.json({ match });
   } catch (err) {
+    if (err.message === "MATCH_ALREADY_MERGED") {
+      return res.status(409).json({ error: "This source match has been merged", canonicalMatchId: err.canonicalMatchId ?? null });
+    }
+    if (err.message === "VENUE_SPORT_UNAVAILABLE") {
+      return res.status(400).json({ error: "Venue is unavailable for this sport" });
+    }
     if (err.message === "INVALID_TIME_FORMAT") {
       return res.status(400).json({ error: "startTime/endTime must be valid times" });
     }
@@ -238,6 +252,9 @@ export const cancelMatch = async (req, res) => {
 
     if (result.error === "NOT_FOUND") {
       return res.status(404).json({ error: "Match not found or you are not the creator" });
+    }
+    if (result.error === "MATCH_ALREADY_MERGED") {
+      return res.status(409).json({ error: "This source match has been merged", canonicalMatchId: result.canonicalMatchId });
     }
     if (result.error === "ALREADY_CANCELLED") {
       return res.status(400).json({ error: "Match is already cancelled" });
@@ -290,6 +307,7 @@ export const requestToJoin = async (req, res) => {
 
     const errorMap = {
       MATCH_NOT_FOUND: { status: 404, message: "Match not found" },
+      MATCH_ALREADY_MERGED: { status: 409, message: "This source match has been merged" },
       CANNOT_JOIN_OWN_MATCH: { status: 400, message: "You cannot join your own match" },
       MATCH_NOT_OPEN: { status: 400, message: "Match is not open for joining" },
       MATCH_FULL: { status: 400, message: "Match is already full" },
@@ -437,6 +455,9 @@ export const recordMatchAttendance = async (req, res) => {
     if (err.message === "MATCH_NOT_FOUND_OR_NOT_CREATOR") {
       return res.status(404).json({ error: "Match not found or you are not the creator" });
     }
+    if (err.message === "MATCH_ALREADY_MERGED") {
+      return res.status(409).json({ error: "This source match has been merged" });
+    }
     if (err.message === "EMPTY_ATTENDANCE") {
       return res.status(400).json({ error: "attendance must be a non-empty array" });
     }
@@ -500,6 +521,9 @@ export const setMatchMvp = async (req, res) => {
   } catch (err) {
     if (err.message === "MATCH_NOT_FOUND_OR_NOT_CREATOR") {
       return res.status(404).json({ error: "Match not found or you are not the creator" });
+    }
+    if (err.message === "MATCH_ALREADY_MERGED") {
+      return res.status(409).json({ error: "This source match has been merged" });
     }
     if (err.message === "MATCH_CANCELLED") {
       return res.status(400).json({ error: "MVP cannot be awarded for a cancelled match" });

@@ -14,6 +14,7 @@ import bookingsRoutes from "./routes/bookings.routes.js";
 import paymentsRoutes from "./routes/payments.routes.js";
 import chatRoutes from "./routes/chat.routes.js";
 import matchesRoutes from "./routes/matches.routes.js";
+import matchToMatchMergeRoutes from "./routes/matchToMatchMerge.routes.js";
 import notificationsRoutes from "./routes/notifications.routes.js";
 import discoverRoutes from "./routes/discover.routes.js";
 import groupsRoutes from "./routes/groups.routes.js";
@@ -98,6 +99,7 @@ app.use("/api/v1/bookings", bookingsRoutes);
 app.use("/api/v1", paymentsRoutes);
 app.use("/api/v1/chat", chatRoutes);
 app.use("/api/v1/matches", matchesRoutes);
+app.use("/api/v1/match-merge-offers", matchToMatchMergeRoutes);
 app.use("/api/v1/notifications", notificationsRoutes);
 
 app.use("/api/v1/discover", discoverRoutes);

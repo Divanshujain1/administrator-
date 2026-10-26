@@ -32,9 +32,18 @@ export const createMatch = async ({
   latitude = null,
   longitude = null,
   groupId = null,
+  venueId = null,
 }) => {
   const sportId = await resolveSportId(sportName);
   if (!sportId) throw new Error("SPORT_NOT_FOUND");
+
+  if (venueId !== null) {
+    const venueRows = await sql`
+      SELECT 1 FROM venues v JOIN venue_sports vs ON vs.venue_id = v.id
+      WHERE v.id = ${venueId} AND v.deleted_at IS NULL AND vs.sport_id = ${sportId} LIMIT 1
+    `;
+    if (!venueRows.length) throw new Error("VENUE_SPORT_UNAVAILABLE");
+  }
 
   // Duration is always derived from start_time/end_time, never trusted from
   // a client-supplied field. No-op for flexible-time matches with no
@@ -98,13 +107,13 @@ export const createMatch = async ({
           creator_id, sport_id, title, match_type,
           match_date, start_time, end_time, time_flexible,
           max_players, current_players, skill_level, deposit_amount,
-          visibility, location_text, latitude, longitude, group_id
+          visibility, location_text, latitude, longitude, group_id, venue_id
         )
         VALUES (
           ${creatorId}, ${sportId}, ${title}, ${matchType},
           ${matchDate}, ${startTime}, ${endTime}, ${timeFlexible},
           ${maxPlayers}, ${groupMemberCount}, ${skillLevel}, ${depositAmount},
-          ${visibility}, ${locationText}, ${latitude}, ${longitude}, ${validGroupId}
+          ${visibility}, ${locationText}, ${latitude}, ${longitude}, ${validGroupId}, ${venueId}
         )
         RETURNING *
       ),
@@ -152,13 +161,13 @@ export const createMatch = async ({
           creator_id, sport_id, title, match_type,
           match_date, start_time, end_time, time_flexible,
           max_players, current_players, skill_level, deposit_amount,
-          visibility, location_text, latitude, longitude, group_id
+          visibility, location_text, latitude, longitude, group_id, venue_id
         )
         VALUES (
           ${creatorId}, ${sportId}, ${title}, ${matchType},
           ${matchDate}, ${startTime}, ${endTime}, ${timeFlexible},
           ${maxPlayers}, ${groupMemberCount}, ${skillLevel}, ${depositAmount},
-          ${visibility}, ${locationText}, ${latitude}, ${longitude}, ${null}
+          ${visibility}, ${locationText}, ${latitude}, ${longitude}, ${null}, ${venueId}
         )
         RETURNING *
       ),
@@ -203,13 +212,13 @@ export const createMatch = async ({
           creator_id, sport_id, title, match_type,
           match_date, start_time, end_time, time_flexible,
           max_players, current_players, skill_level, deposit_amount,
-          visibility, location_text, latitude, longitude, group_id
+          visibility, location_text, latitude, longitude, group_id, venue_id
         )
         VALUES (
           ${creatorId}, ${sportId}, ${title}, ${matchType},
           ${matchDate}, ${startTime}, ${endTime}, ${timeFlexible},
           ${maxPlayers}, 1, ${skillLevel}, ${depositAmount},
-          ${visibility}, ${locationText}, ${latitude}, ${longitude}, ${null}
+          ${visibility}, ${locationText}, ${latitude}, ${longitude}, ${null}, ${venueId}
         )
         RETURNING *
       ),
@@ -489,7 +498,7 @@ export const getMatchesPlayedCount = async (userId) => {
       SELECT m.id
       FROM matches m
       WHERE m.creator_id = ${userId}
-        AND m.status != 'cancelled'
+        AND m.status NOT IN ('cancelled', 'merged')
         AND (
           m.match_date < (NOW() AT TIME ZONE ${BUSINESS_TZ})::date
           OR (
@@ -505,7 +514,7 @@ export const getMatchesPlayedCount = async (userId) => {
       JOIN match_join_requests jr ON jr.match_id = m.id
       WHERE jr.requester_id = ${userId}
         AND jr.status = 'accepted'
-        AND m.status != 'cancelled'
+        AND m.status NOT IN ('cancelled', 'merged')
         AND (
           m.match_date < (NOW() AT TIME ZONE ${BUSINESS_TZ})::date
           OR (
@@ -568,7 +577,7 @@ const queryMatchesPreview = async (userId, direction, limit) => {
       SELECT m.id
       FROM matches m
       WHERE m.creator_id = ${userId}
-        AND m.status != 'cancelled'
+        AND m.status NOT IN ('cancelled', 'merged')
         AND ${dateCheck}
 
       UNION
@@ -578,7 +587,7 @@ const queryMatchesPreview = async (userId, direction, limit) => {
       JOIN match_join_requests jr ON jr.match_id = m.id
       WHERE jr.requester_id = ${userId}
         AND jr.status = 'accepted'
-        AND m.status != 'cancelled'
+        AND m.status NOT IN ('cancelled', 'merged')
         AND ${dateCheck}
     )
     SELECT
@@ -638,7 +647,7 @@ export const updateMatch = async (matchId, creatorId, fields) => {
   // to be sent. Sport itself is not editable via this API, so it's always
   // the existing one.
   const existing = await sql`
-    SELECT m.id, s.name AS sport_name, m.start_time, m.end_time
+    SELECT m.id, m.status, m.merged_into_match_id, s.name AS sport_name, m.start_time, m.end_time
     FROM matches m
     JOIN sports s ON s.id = m.sport_id
     WHERE m.id = ${matchId} AND m.creator_id = ${creatorId}
@@ -660,10 +669,24 @@ export const updateMatch = async (matchId, creatorId, fields) => {
     latitude,
     longitude,
     groupId,
+    venueId,
   } = fields;
+
+  if (venueId !== undefined && venueId !== null) {
+    const venueRows = await sql`
+      SELECT 1 FROM venues v JOIN venue_sports vs ON vs.venue_id = v.id
+      WHERE v.id = ${venueId} AND v.deleted_at IS NULL AND vs.sport_id = (SELECT sport_id FROM matches WHERE id = ${matchId}) LIMIT 1
+    `;
+    if (!venueRows.length) throw new Error("VENUE_SPORT_UNAVAILABLE");
+  }
 
   // Duration is always derived from the effective start/end time, never
   // trusted from a client-supplied field — same rule as createMatch.
+  if (existing[0].status === "merged") {
+    const error = new Error("MATCH_ALREADY_MERGED");
+    error.canonicalMatchId = existing[0].merged_into_match_id;
+    throw error;
+  }
   const effectiveStartTime = startTime ?? existing[0].start_time;
   const effectiveEndTime = endTime ?? existing[0].end_time;
   validateMatchDuration(existing[0].sport_name, effectiveStartTime, effectiveEndTime);
@@ -683,8 +706,9 @@ export const updateMatch = async (matchId, creatorId, fields) => {
       latitude      = COALESCE(${latitude ?? null},     latitude),
       longitude     = COALESCE(${longitude ?? null},    longitude),
       group_id      = COALESCE(${groupId ?? null},      group_id),
+      venue_id      = COALESCE(${venueId ?? null},      venue_id),
       updated_at    = NOW()
-    WHERE id = ${matchId} AND creator_id = ${creatorId}
+    WHERE id = ${matchId} AND creator_id = ${creatorId} AND status <> 'merged'
     RETURNING *
   `;
 
@@ -697,17 +721,20 @@ export const updateMatch = async (matchId, creatorId, fields) => {
  */
 export const cancelMatch = async (matchId, creatorId) => {
   const existing = await sql`
-    SELECT id, status FROM matches
+    SELECT id, status, merged_into_match_id FROM matches
     WHERE id = ${matchId} AND creator_id = ${creatorId}
     LIMIT 1
   `;
   if (existing.length === 0) return { error: "NOT_FOUND" };
+  if (existing[0].status === "merged") return { error: "MATCH_ALREADY_MERGED", canonicalMatchId: existing[0].merged_into_match_id };
   if (existing[0].status === "cancelled") return { error: "ALREADY_CANCELLED" };
 
-  await sql`
+  const cancelledRows = await sql`
     UPDATE matches SET status = 'cancelled', updated_at = NOW()
-    WHERE id = ${matchId}
+    WHERE id = ${matchId} AND status <> 'merged'
+    RETURNING id
   `;
+  if (!cancelledRows.length) return { error: "MATCH_ALREADY_MERGED", canonicalMatchId: existing[0].merged_into_match_id };
 
   // Get accepted players for notifications
   const acceptedPlayers = await sql`
@@ -803,7 +830,7 @@ export const respondToJoinRequest = async (requestId, creatorId, action) => {
           current_players = current_players + 1,
           status = CASE WHEN current_players + 1 >= max_players THEN 'full' ELSE 'open' END,
           updated_at = NOW()
-        WHERE id = ${req.match_id} AND current_players < max_players
+        WHERE id = ${req.match_id} AND status = 'open' AND current_players < max_players
         RETURNING current_players, max_players
       ),
       updated_request AS (
@@ -1021,9 +1048,10 @@ export const getMatchAttendance = async (matchId, creatorId) => {
  */
 export const recordMatchAttendance = async (matchId, creatorId, attendance) => {
   const matchRows = await sql`
-    SELECT id FROM matches WHERE id = ${matchId} AND creator_id = ${creatorId} LIMIT 1
+    SELECT id, status FROM matches WHERE id = ${matchId} AND creator_id = ${creatorId} LIMIT 1
   `;
   if (matchRows.length === 0) throw new Error("MATCH_NOT_FOUND_OR_NOT_CREATOR");
+  if (matchRows[0].status === "merged") throw new Error("MATCH_ALREADY_MERGED");
 
   if (!Array.isArray(attendance) || attendance.length === 0) {
     throw new Error("EMPTY_ATTENDANCE");
@@ -1167,6 +1195,7 @@ export const setMatchMvp = async (matchId, creatorId, mvpUserId) => {
   if (matchRows.length === 0) throw new Error("MATCH_NOT_FOUND_OR_NOT_CREATOR");
 
   const match = matchRows[0];
+  if (match.status === "merged") throw new Error("MATCH_ALREADY_MERGED");
   if (match.status === "cancelled") throw new Error("MATCH_CANCELLED");
   if (!match.is_past) throw new Error("MATCH_NOT_PAST");
 
@@ -1379,6 +1408,9 @@ const formatMatch = (row) => ({
   latitude: row.latitude,
   longitude: row.longitude,
   groupId: row.group_id,
+  venueId: row.venue_id ?? null,
+  mergeDepositWarning: row.merge_deposit_warning ?? false,
+  mergedIntoMatchId: row.merged_into_match_id ?? null,
   status: row.status,
   createdAt: row.created_at,
   updatedAt: row.updated_at,

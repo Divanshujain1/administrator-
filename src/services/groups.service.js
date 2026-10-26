@@ -1,3 +1,4 @@
+
 import { sql } from "../config/db.js";
 import { createGroupConversation } from "./chat.service.js";
 
@@ -5,7 +6,9 @@ const DEFAULT_AVATAR_COLOR = "#6366f1";
 
 const resolveSportId = async (sportName) => {
   if (!sportName) return null;
-  const rows = await sql`SELECT id FROM sports WHERE name = ${sportName} LIMIT 1`;
+  const rows = await sql`
+    SELECT id FROM sports WHERE name = ${sportName} LIMIT 1
+  `;
   return rows[0]?.id ?? null;
 };
 
@@ -25,15 +28,41 @@ export const areConnected = async (userA, userB) => {
 /**
  * Create a group. Creator becomes admin member; a linked group chat is created.
  */
-export const createGroup = async ({ creatorId, name, sportName, description, avatarColor }) => {
+export const createGroup = async ({
+  creatorId,
+  name,
+  sportName,
+  description,
+  avatarColor,
+  maxMembers,
+}) => {
+  const limit = Number(maxMembers);
+
+  if (!Number.isInteger(limit) || limit < 1) {
+    throw new Error("INVALID_MAX_MEMBERS");
+  }
+
   const sportId = await resolveSportId(sportName);
   const color = avatarColor || DEFAULT_AVATAR_COLOR;
 
   const groupRows = await sql`
-    INSERT INTO groups (name, description, creator_id, sport_id)
-    VALUES (${name}, ${description ?? null}, ${creatorId}::uuid, ${sportId})
-    RETURNING id, name, description
+    INSERT INTO groups (
+      name,
+      description,
+      creator_id,
+      sport_id,
+      max_members
+    )
+    VALUES (
+      ${name},
+      ${description ?? null},
+      ${creatorId}::uuid,
+      ${sportId},
+      ${limit}
+    )
+    RETURNING id, name, description, max_members
   `;
+
   const group = groupRows[0];
 
   await sql`
@@ -42,7 +71,13 @@ export const createGroup = async ({ creatorId, name, sportName, description, ava
     ON CONFLICT DO NOTHING
   `;
 
-  const conversationId = await createGroupConversation(name, color, creatorId, [], group.id);
+  const conversationId = await createGroupConversation(
+    name,
+    color,
+    creatorId,
+    [],
+    group.id
+  );
 
   return {
     id: group.id,
@@ -50,6 +85,7 @@ export const createGroup = async ({ creatorId, name, sportName, description, ava
     description: group.description,
     sportName: sportName || null,
     memberCount: 1,
+    maxMembers: group.max_members,
     role: "admin",
     avatarColor: color,
     conversationId,
@@ -57,51 +93,61 @@ export const createGroup = async ({ creatorId, name, sportName, description, ava
 };
 
 /**
- * List all groups the user belongs to or admins:
- *  1. Squad groups — via group_members table (groups.mine)
- *  2. Standalone chat groups — conversations of type 'group' with no match_id
- *     where the user is the creator (created_by) — these are groups created from
- *     the chat/new.jsx flow that don't have a corresponding row in the groups table
+ * List groups the user belongs to:
+ * 1. Squad groups from the groups table.
+ * 2. Standalone chat groups created through the chat flow.
  */
 export const getMyGroups = async (userId) => {
-  // ── 1. Squad groups (groups table) ─────────────────────────────────────────
   const squadRows = await sql`
     SELECT
       g.id,
       g.name,
       g.description,
+      g.max_members,
       s.name AS sport_name,
       gm.role AS my_role,
-      (SELECT COUNT(*)::int FROM group_members WHERE group_id = g.id) AS member_count,
+      (
+        SELECT COUNT(*)::int
+        FROM group_members
+        WHERE group_id = g.id
+      ) AS member_count,
       conv.id AS conversation_id,
       conv.avatar_color,
       'squad' AS source
     FROM groups g
-    JOIN group_members gm ON gm.group_id = g.id AND gm.user_id = ${userId}::uuid
+    JOIN group_members gm
+      ON gm.group_id = g.id
+     AND gm.user_id = ${userId}::uuid
     LEFT JOIN sports s ON s.id = g.sport_id
     LEFT JOIN LATERAL (
-      SELECT id, avatar_color FROM conversations
-      WHERE group_id = g.id ORDER BY created_at ASC LIMIT 1
+      SELECT id, avatar_color
+      FROM conversations
+      WHERE group_id = g.id
+      ORDER BY created_at ASC
+      LIMIT 1
     ) conv ON true
     ORDER BY g.created_at DESC
   `;
 
-  // ── 2. Standalone chat groups (conversations table) ─────────────────────────
-  // These are groups created via POST /chat/conversations/group where created_by = userId
-  // and they have no linked groups.id row. Fall back to checking created_by column.
   let chatGroupRows = [];
+
   try {
     chatGroupRows = await sql`
       SELECT
-        c.id             AS id,
-        c.name           AS name,
-        NULL             AS description,
-        NULL             AS sport_name,
-        'admin'          AS my_role,
-        (SELECT COUNT(*)::int FROM conversation_participants WHERE conversation_id = c.id) AS member_count,
-        c.id             AS conversation_id,
+        c.id AS id,
+        c.name AS name,
+        NULL AS description,
+        NULL AS sport_name,
+        NULL AS max_members,
+        'admin' AS my_role,
+        (
+          SELECT COUNT(*)::int
+          FROM conversation_participants
+          WHERE conversation_id = c.id
+        ) AS member_count,
+        c.id AS conversation_id,
         c.avatar_color,
-        'chat'           AS source
+        'chat' AS source
       FROM conversations c
       WHERE c.type = 'group'
         AND c.match_id IS NULL
@@ -110,14 +156,13 @@ export const getMyGroups = async (userId) => {
       ORDER BY c.created_at DESC
     `;
   } catch {
-    // created_by column may not exist yet (pre-migration) — skip chat groups gracefully
+    // created_by may not exist in older database migrations.
   }
 
   const squadIds = new Set(squadRows.map((r) => r.id));
 
   const allRows = [
     ...squadRows,
-    // Only include chat groups that aren't already represented as squad groups
     ...chatGroupRows.filter((r) => !squadIds.has(r.id)),
   ];
 
@@ -126,47 +171,96 @@ export const getMyGroups = async (userId) => {
     name: r.name || "Unnamed Group",
     description: r.description || null,
     sportName: r.sport_name || null,
-    memberCount: r.member_count,
+    memberCount: Number(r.member_count ?? 0),
+    maxMembers:
+      r.max_members == null ? null : Number(r.max_members),
     role: r.my_role,
     avatarColor: r.avatar_color || DEFAULT_AVATAR_COLOR,
     conversationId: r.conversation_id || null,
-    source: r.source, // 'squad' | 'chat' — used by merge to know which group type
+    source: r.source,
   }));
 };
 
 /**
- * Add `targetId` to `groupId` on behalf of `requesterId`.
+ * Add targetId to groupId on behalf of requesterId.
  * Throws coded errors; returns { alreadyMember } or { added, group }.
  */
-export const addMemberToGroup = async (groupId, requesterId, targetId) => {
-  const groupRows =
-    await sql`SELECT id, name, max_members FROM groups WHERE id = ${groupId}::uuid LIMIT 1`;
-  if (groupRows.length === 0) throw new Error("GROUP_NOT_FOUND");
+export const addMemberToGroup = async (
+  groupId,
+  requesterId,
+  targetId
+) => {
+  const groupRows = await sql`
+    SELECT id, name, max_members
+    FROM groups
+    WHERE id = ${groupId}::uuid
+    LIMIT 1
+  `;
+
+  if (groupRows.length === 0) {
+    throw new Error("GROUP_NOT_FOUND");
+  }
+
   const group = groupRows[0];
 
-  if (targetId === requesterId) throw new Error("CANNOT_ADD_SELF");
+  if (targetId === requesterId) {
+    throw new Error("CANNOT_ADD_SELF");
+  }
 
   const requesterMember = await sql`
-    SELECT 1 FROM group_members WHERE group_id = ${groupId}::uuid AND user_id = ${requesterId}::uuid LIMIT 1
+    SELECT 1
+    FROM group_members
+    WHERE group_id = ${groupId}::uuid
+      AND user_id = ${requesterId}::uuid
+    LIMIT 1
   `;
-  if (requesterMember.length === 0) throw new Error("NOT_A_MEMBER");
 
-  const targetUser = await sql`SELECT 1 FROM users WHERE id = ${targetId}::uuid LIMIT 1`;
-  if (targetUser.length === 0) throw new Error("USER_NOT_FOUND");
+  if (requesterMember.length === 0) {
+    throw new Error("NOT_A_MEMBER");
+  }
+
+  const targetUser = await sql`
+    SELECT 1 FROM users
+    WHERE id = ${targetId}::uuid
+    LIMIT 1
+  `;
+
+  if (targetUser.length === 0) {
+    throw new Error("USER_NOT_FOUND");
+  }
 
   const connected = await areConnected(requesterId, targetId);
-  if (!connected) throw new Error("NOT_CONNECTED");
+
+  if (!connected) {
+    throw new Error("NOT_CONNECTED");
+  }
 
   const existing = await sql`
-    SELECT 1 FROM group_members WHERE group_id = ${groupId}::uuid AND user_id = ${targetId}::uuid LIMIT 1
+    SELECT 1
+    FROM group_members
+    WHERE group_id = ${groupId}::uuid
+      AND user_id = ${targetId}::uuid
+    LIMIT 1
   `;
+
   if (existing.length > 0) {
     return { alreadyMember: true };
   }
 
-  const countRows =
-    await sql`SELECT COUNT(*)::int AS cnt FROM group_members WHERE group_id = ${groupId}::uuid`;
-  if (countRows[0].cnt >= group.max_members) throw new Error("GROUP_FULL");
+  const countRows = await sql`
+    SELECT COUNT(*)::int AS cnt
+    FROM group_members
+    WHERE group_id = ${groupId}::uuid
+  `;
+
+  const currentCount = Number(countRows[0].cnt);
+
+  if (
+    group.max_members != null &&
+    currentCount >= Number(group.max_members)
+  ) {
+    throw new Error("GROUP_FULL");
+  }
 
   await sql`
     INSERT INTO group_members (group_id, user_id, role)
@@ -174,13 +268,19 @@ export const addMemberToGroup = async (groupId, requesterId, targetId) => {
     ON CONFLICT DO NOTHING
   `;
 
-  // Add to the linked group conversation (if any).
   const convRows = await sql`
-    SELECT id FROM conversations WHERE group_id = ${groupId}::uuid ORDER BY created_at ASC LIMIT 1
+    SELECT id
+    FROM conversations
+    WHERE group_id = ${groupId}::uuid
+    ORDER BY created_at ASC
+    LIMIT 1
   `;
+
   let conversationId = null;
+
   if (convRows[0]) {
     conversationId = convRows[0].id;
+
     await sql`
       INSERT INTO conversation_participants (conversation_id, user_id)
       VALUES (${conversationId}::uuid, ${targetId}::uuid)
@@ -190,6 +290,15 @@ export const addMemberToGroup = async (groupId, requesterId, targetId) => {
 
   return {
     added: true,
-    group: { id: group.id, name: group.name, memberCount: countRows[0].cnt + 1, conversationId },
+    group: {
+      id: group.id,
+      name: group.name,
+      memberCount: currentCount + 1,
+      maxMembers:
+        group.max_members == null
+          ? null
+          : Number(group.max_members),
+      conversationId,
+    },
   };
 };
