@@ -132,10 +132,12 @@ export async function waitForAuthUser(): Promise<User | null> {
 
 export async function getAuthToken(): Promise<string | null> {
   const user = await waitForAuthUser();
-  if (!user) return null;
-  return user.getIdToken();
-}
 
+  if (!user) return null;
+
+  // Force Firebase to refresh an expired or stale ID token.
+  return user.getIdToken(true);
+}
 export function isGoogleOnlyUser(user: User | null) {
   const providers = user?.providerData?.map((item) => item.providerId) || [];
   return providers.includes("google.com") && !providers.includes("password");

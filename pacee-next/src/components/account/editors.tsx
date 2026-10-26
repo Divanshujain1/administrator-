@@ -626,6 +626,7 @@ export function GroupsEditor({
       await createGroup(token, {
         name: trimmed,
         sportName: sportName || undefined,
+        maxMembers: 10,
       });
       setName("");
       setSportName("");

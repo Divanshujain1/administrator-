@@ -26,6 +26,7 @@ import {
   fetchConnections,
   fetchMyAvailability,
   fetchMyBookings,
+  cancelMyBooking,
   fetchMyEvents,
   fetchMyGroups,
   fetchMyMatchesPreview,
@@ -242,6 +243,10 @@ export default function ProfilePage() {
   const [photoOverride, setPhotoOverride] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
   const [prefs, setPrefs] = useState<Prefs>(defaultPrefs);
+  const [cancellingBookingId, setCancellingBookingId] = useState<string | null>(null);
+  const [bookingActionError, setBookingActionError] = useState("");
+  const [bookingActionSuccess, setBookingActionSuccess] = useState("");
+  const [bookingToCancel, setBookingToCancel] = useState<Booking | null>(null);
 
   useEffect(() => {
     setPrefs(loadPrefs());
@@ -258,6 +263,37 @@ export default function ProfilePage() {
   async function onChanged() {
     await refreshProfile();
     setRevision((value) => value + 1);
+  }
+
+  async function handleCancelBooking(booking: Booking) {
+    if (cancellingBookingId) return;
+
+    // Auth tokens may be nullable in the AuthProvider type, so guard here too.
+    if (!token) {
+      setBookingActionError("Your session has expired. Please sign in again.");
+      return;
+    }
+
+    setCancellingBookingId(booking.id);
+    setBookingActionError("");
+    setBookingActionSuccess("");
+
+    try {
+      await cancelMyBooking(token, booking.id);
+      // Update the profile only after the backend confirms cancellation.
+      setCompanion((current) => ({
+        ...current,
+        bookings: current.bookings.map((item) =>
+          item.id === booking.id ? { ...item, status: "cancelled" } : item,
+        ),
+      }));
+      setBookingToCancel(null);
+      setBookingActionSuccess(`Booking at ${booking.venueName} was cancelled successfully.`);
+    } catch (err) {
+      setBookingActionError(authMessage(err));
+    } finally {
+      setCancellingBookingId(null);
+    }
   }
 
   useEffect(() => {
@@ -628,26 +664,111 @@ export default function ProfilePage() {
               />
             </section>
 
-            <section className="product-card" id="bookings">
-              <h3>Bookings</h3>
-              {companion.bookingsError ? <p className="small">{companion.bookingsError}</p> : null}
+            <section className="product-card" id="bookings" style={{ overflow: "hidden" }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", marginBottom: 18 }}>
+                <div>
+                  <div className="eyebrow" style={{ marginBottom: 5 }}>YOUR GAME PLAN</div>
+                  <h2 style={{ margin: 0 }}>My bookings</h2>
+                  <p className="small" style={{ margin: "6px 0 0" }}>All your turf sessions, together in one place.</p>
+                </div>
+                <Link href="/venues" className="btn btn-primary" style={{ textDecoration: "none" }}>＋ Book a venue</Link>
+              </div>
+
+              {companion.bookingsError ? <p className="small" role="alert">{companion.bookingsError}</p> : null}
+              {bookingActionError ? (
+                <div role="alert" style={{ display: "flex", alignItems: "flex-start", gap: 9, padding: "12px 14px", borderRadius: 12, background: "#fff1f0", color: "#a52822", marginBottom: 14, fontSize: 13 }}>
+                  <span aria-hidden="true">!</span><span>{bookingActionError}</span>
+                </div>
+              ) : null}
+              {bookingActionSuccess ? (
+                <div role="status" style={{ display: "flex", alignItems: "flex-start", gap: 9, padding: "12px 14px", borderRadius: 12, background: "#ecfdf3", color: "#17663a", marginBottom: 14, fontSize: 13 }}>
+                  <span aria-hidden="true">✓</span><span>{bookingActionSuccess}</span>
+                  <button type="button" onClick={() => setBookingActionSuccess("")} aria-label="Dismiss success message" style={{ marginLeft: "auto", border: 0, background: "transparent", color: "inherit", cursor: "pointer", fontSize: 18, lineHeight: 1 }}>×</button>
+                </div>
+              ) : null}
+
               {companionReady && companion.bookings.length === 0 && !companion.bookingsError ? (
-                <p className="profile-empty">
-                  No bookings yet. <Link href="/venues">Find a venue →</Link>
-                </p>
+                <div style={{ textAlign: "center", padding: "32px 18px", border: "1px dashed var(--border, #dce3eb)", borderRadius: 16, background: "var(--surface-muted, #f8fafc)" }}>
+                  <div aria-hidden="true" style={{ width: 52, height: 52, display: "grid", placeItems: "center", margin: "0 auto 12px", borderRadius: 16, background: "#eaf2ff", color: "#2459a9", fontSize: 25 }}>⚽</div>
+                  <strong style={{ display: "block", marginBottom: 6 }}>No bookings yet</strong>
+                  <p className="small" style={{ margin: "0 0 14px" }}>Your next game starts with the right venue.</p>
+                  <Link href="/venues" className="btn btn-primary" style={{ textDecoration: "none" }}>Explore venues →</Link>
+                </div>
               ) : (
-                <div className="match-list">
-                  {companion.bookings.map((booking) => (
-                    <div className="match-line" key={booking.id}>
-                      <div>
-                        <strong>{booking.venueName}</strong>
-                        <span>
-                          {joinMeta([booking.sportName, booking.bookingDate, booking.startTime])}
-                        </span>
-                      </div>
-                      <span className="status-pill">{booking.status}</span>
-                    </div>
-                  ))}
+                <div
+                  aria-label="Your bookings list"
+                  style={{
+                    display: "grid",
+                    gap: 12,
+                    maxHeight: "960px",
+                    overflowY: companion.bookings.length > 7 ? "auto" : "visible",
+                    paddingRight: companion.bookings.length > 7 ? 6 : 0,
+                    overscrollBehavior: "contain",
+                    scrollbarGutter: "stable",
+                  }}
+                >
+                  {companion.bookings.map((booking) => {
+                    const normalizedStatus = booking.status.trim().toLowerCase();
+                    const isCancelled = normalizedStatus === "cancelled";
+                    const isCancelling = cancellingBookingId === booking.id;
+                    const statusLabel = normalizedStatus === "confirmed" ? "Confirmed" : isCancelled ? "Cancelled" : formatStatus(booking.status);
+                    const statusColor = isCancelled
+                      ? { background: "#f1f3f5", color: "#667085", border: "#e2e6ea" }
+                      : normalizedStatus === "confirmed"
+                        ? { background: "#eaf8ef", color: "#187443", border: "#c8ebd4" }
+                        : { background: "#eef4ff", color: "#2459a9", border: "#d8e5ff" };
+                    const dateText = (() => {
+                      const rawDate = String(booking.bookingDate || "");
+                      const dateOnly = rawDate.split("T")[0];
+                      const parsed = new Date(`${dateOnly}T12:00:00`);
+                      return dateOnly && !Number.isNaN(parsed.getTime())
+                        ? parsed.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric" })
+                        : rawDate;
+                    })();
+
+                    return (
+                      <article
+                        key={booking.id}
+                        style={{
+                          display: "grid",
+                          gap: 12,
+                          padding: 16,
+                          border: "1px solid var(--border, #e4e9f0)",
+                          borderRadius: 16,
+                          background: isCancelled ? "var(--surface-muted, #fafbfc)" : "var(--surface, #fff)",
+                          opacity: isCancelled ? 0.82 : 1,
+                          transition: "border-color .18s ease, box-shadow .18s ease",
+                        }}
+                      >
+                        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, minWidth: 0, flexWrap: "wrap" }}>
+                          <h3 style={{ margin: 0, minWidth: 0, flex: "1 1 180px", fontSize: 15, lineHeight: 1.35, overflowWrap: "anywhere" }}>
+                            {booking.venueName}
+                          </h3>
+                          <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 8, flexWrap: "wrap", marginLeft: "auto" }}>
+                            <span style={{ display: "inline-flex", alignItems: "center", whiteSpace: "nowrap", border: `1px solid ${statusColor.border}`, borderRadius: 999, padding: "7px 11px", background: statusColor.background, color: statusColor.color, fontSize: 12, fontWeight: 700 }}>
+                              {statusLabel}
+                            </span>
+                            {!isCancelled ? (
+                              <button
+                                type="button"
+                                disabled={Boolean(cancellingBookingId)}
+                                onClick={() => { setBookingActionError(""); setBookingActionSuccess(""); setBookingToCancel(booking); }}
+                                aria-label={`Cancel booking at ${booking.venueName}`}
+                                style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", whiteSpace: "nowrap", border: "1px solid #f2c7c4", borderRadius: 10, background: "#fff", color: "#b42318", padding: "8px 11px", fontSize: 12, fontWeight: 700, cursor: cancellingBookingId ? "not-allowed" : "pointer", opacity: cancellingBookingId ? 0.6 : 1 }}
+                              >
+                                Cancel booking
+                              </button>
+                            ) : null}
+                          </div>
+                        </div>
+                        <p style={{ margin: 0, color: "var(--muted, #687385)", fontSize: 13 }}>{booking.sportName}</p>
+                        <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 14px", color: "var(--muted, #687385)", fontSize: 13 }}>
+                          <span>{dateText}</span>
+                          <span>{formatEventTime(booking.startTime) || booking.startTime}</span>
+                        </div>
+                      </article>
+                    );
+                  })}
                 </div>
               )}
             </section>
@@ -711,6 +832,54 @@ export default function ProfilePage() {
           </div>
         ) : null}
       </main>
+
+      {bookingToCancel && typeof document !== "undefined"
+        ? createPortal(
+            <div
+              onClick={() => { if (!cancellingBookingId) setBookingToCancel(null); }}
+              style={{ position: "fixed", inset: 0, zIndex: 1200, display: "grid", placeItems: "center", padding: 18, background: "rgba(15, 23, 42, .58)", backdropFilter: "blur(5px)" }}
+            >
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="cancel-booking-title"
+                onClick={(event) => event.stopPropagation()}
+                style={{ width: "min(100%, 440px)", borderRadius: 22, padding: 24, background: "var(--surface, #fff)", color: "var(--foreground, #182230)", boxShadow: "0 24px 80px rgba(0,0,0,.24)" }}
+              >
+                <div style={{ width: 52, height: 52, display: "grid", placeItems: "center", marginBottom: 16, borderRadius: 16, background: "#fff0ef", color: "#b42318", fontSize: 25 }} aria-hidden="true">!</div>
+                <h2 id="cancel-booking-title" style={{ margin: "0 0 8px", fontSize: 21 }}>Cancel this booking?</h2>
+                <p style={{ margin: "0 0 18px", color: "var(--muted, #687385)", fontSize: 14, lineHeight: 1.6 }}>You’re about to cancel your session at <strong style={{ color: "var(--foreground, #182230)" }}>{bookingToCancel.venueName}</strong>. Make sure this is the booking you want to cancel.</p>
+                <div style={{ display: "flex", alignItems: "center", gap: 11, padding: 13, marginBottom: 22, borderRadius: 13, background: "var(--surface-muted, #f6f8fb)" }}>
+                  <span aria-hidden="true" style={{ fontSize: 22 }}>{bookingToCancel.sportName.toLowerCase().includes("football") ? "⚽" : bookingToCancel.sportName.toLowerCase().includes("cricket") ? "🏏" : bookingToCancel.sportName.toLowerCase().includes("basket") ? "🏀" : "🏟️"}</span>
+                  <div>
+                    <strong style={{ display: "block", fontSize: 13 }}>{bookingToCancel.sportName}</strong>
+                    <span style={{ display: "block", marginTop: 3, color: "var(--muted, #687385)", fontSize: 12 }}>{String(bookingToCancel.bookingDate).split("T")[0]} · {formatEventTime(bookingToCancel.startTime) || bookingToCancel.startTime}</span>
+                  </div>
+                </div>
+                {bookingActionError ? <p role="alert" style={{ color: "#b42318", fontSize: 13, margin: "0 0 14px" }}>{bookingActionError}</p> : null}
+                <div style={{ display: "flex", flexDirection: "row-reverse", flexWrap: "wrap", gap: 10 }}>
+                  <button
+                    type="button"
+                    disabled={Boolean(cancellingBookingId)}
+                    onClick={() => void handleCancelBooking(bookingToCancel)}
+                    style={{ flex: "1 1 170px", minHeight: 44, border: 0, borderRadius: 11, background: "#b42318", color: "#fff", padding: "11px 16px", fontSize: 13, fontWeight: 700, cursor: cancellingBookingId ? "wait" : "pointer", opacity: cancellingBookingId ? 0.7 : 1 }}
+                  >
+                    {cancellingBookingId === bookingToCancel.id ? "Cancelling…" : "Yes, cancel booking"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={Boolean(cancellingBookingId)}
+                    onClick={() => setBookingToCancel(null)}
+                    style={{ flex: "1 1 110px", minHeight: 44, border: "1px solid var(--border, #dce3eb)", borderRadius: 11, background: "transparent", color: "inherit", padding: "11px 16px", fontSize: 13, fontWeight: 700, cursor: cancellingBookingId ? "not-allowed" : "pointer" }}
+                  >
+                    Keep booking
+                  </button>
+                </div>
+              </div>
+            </div>,
+            document.body,
+          )
+        : null}
     </div>
   );
 }

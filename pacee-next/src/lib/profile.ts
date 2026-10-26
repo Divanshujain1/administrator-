@@ -87,6 +87,8 @@ export type Group = {
   name: string;
   memberCount: number;
   sportName?: string | null;
+  description?: string | null;
+  maxMembers?: number | null;
 };
 
 export function fetchMyProfile(token: string) {
@@ -266,8 +268,19 @@ export function removeSportSkill(token: string, sportId: string | number) {
   return api(`/api/v1/profile/me/sport-skills/${sportId}`, { method: "DELETE", token });
 }
 
-export function createGroup(token: string, body: { name: string; sportName?: string }) {
-  return api<{ group: Group }>("/api/v1/groups", { method: "POST", token, body });
+export type CreateGroupBody = {
+  name: string;
+  sportName?: string;
+  description?: string;
+  maxMembers: number;
+};
+
+export function createGroup(token: string, body: CreateGroupBody) {
+  return api<{ group: Group }>("/api/v1/groups", {
+    method: "POST",
+    token,
+    body,
+  });
 }
 
 export function addGroupMember(token: string, groupId: string, userId: string) {
@@ -355,4 +368,13 @@ export function profileInitials(profile: Profile) {
     .map((part) => part[0])
     .join("")
     .toUpperCase();
+}
+export function cancelMyBooking(token: string, bookingId: string) {
+  return api<{ booking: { status: string } }>(
+    `/api/v1/bookings/${encodeURIComponent(bookingId)}`,
+    {
+      method: "DELETE",
+      token,
+    },
+  );
 }

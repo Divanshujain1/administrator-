@@ -1,12 +1,15 @@
+
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import FilterBar from "@/components/FilterBar";
 import "./MatchDetail.css";
 import { api } from "@/lib/api";
 import { getAuthToken } from "@/lib/auth";
 import { fetchMyProfile } from "@/lib/profile";
+import MatchToMatchMerger from "./MatchToMatchMerger";
 
 type Match = {
   id: string;
@@ -41,9 +44,7 @@ type Match = {
   groupMemberCount: number | null;
 };
 
-type MatchResponse = {
-  match: Match;
-};
+type MatchResponse = { match: Match };
 
 type JoinRequest = {
   id: string;
@@ -60,22 +61,15 @@ type JoinRequest = {
   } | null;
 };
 
-type JoinRequestsResponse = {
-  joinRequests?: JoinRequest[];
-};
+type JoinRequestsResponse = { joinRequests?: JoinRequest[] };
 
 type MyJoinRequest = {
   matchId?: string;
   status?: string;
-  match?: {
-    id?: string;
-    matchId?: string;
-  };
+  match?: { id?: string; matchId?: string };
 };
 
-type MyJoinRequestsResponse = {
-  joinRequests?: MyJoinRequest[];
-};
+type MyJoinRequestsResponse = { joinRequests?: MyJoinRequest[] };
 
 type AttendanceStatus = "attended" | "no_show" | "late_cancel";
 
@@ -89,9 +83,7 @@ type AttendanceRecord = {
   markedBy: string | null;
 };
 
-type AttendanceResponse = {
-  attendance: AttendanceRecord[];
-};
+type AttendanceResponse = { attendance: AttendanceRecord[] };
 
 type MatchMvp = {
   userId: string;
@@ -101,13 +93,14 @@ type MatchMvp = {
   createdAt: string;
 };
 
-type MvpResponse = {
-  mvp: MatchMvp | null;
-};
+type MvpResponse = { mvp: MatchMvp | null };
 
 type AttendanceSelections = Record<string, AttendanceStatus | "">;
 
-const ATTENDANCE_OPTIONS: { label: string; value: AttendanceStatus | "" }[] = [
+const ATTENDANCE_OPTIONS: {
+  label: string;
+  value: AttendanceStatus | "";
+}[] = [
   { label: "Not marked", value: "" },
   { label: "Attended", value: "attended" },
   { label: "No-show", value: "no_show" },
@@ -115,7 +108,7 @@ const ATTENDANCE_OPTIONS: { label: string; value: AttendanceStatus | "" }[] = [
 ];
 
 function formatDate(date: string) {
-  const parsed = new Date(`${date}T00:00:00`);
+  const parsed = new Date(`${date}T12:00:00`);
 
   if (Number.isNaN(parsed.getTime())) return date;
 
@@ -147,10 +140,6 @@ function formatSkillLevel(level: string) {
     .replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
-/**
- * Formats the match category returned by the existing API.
- * A category such as "casual" does not mean singles or doubles.
- */
 function formatMatchType(type: string) {
   const normalized = (type ?? "")
     .trim()
@@ -159,7 +148,6 @@ function formatMatchType(type: string) {
     .toLowerCase();
 
   if (!normalized) return "Match type not specified";
-
   if (normalized === "casual") return "Casual Match";
 
   return normalized.replace(/\b\w/g, (letter) =>
@@ -181,11 +169,16 @@ function formatDisplayLabel(value: string) {
 }
 
 function getSpotsText(match: Match) {
-  const spotsLeft = Math.max(match.maxPlayers - match.currentPlayers, 0);
+  const spotsLeft = Math.max(
+    match.maxPlayers - match.currentPlayers,
+    0
+  );
 
   if (spotsLeft === 0) return "Match is full";
 
-  return `${spotsLeft} ${spotsLeft === 1 ? "spot" : "spots"} remaining`;
+  return `${spotsLeft} ${
+    spotsLeft === 1 ? "spot" : "spots"
+  } remaining`;
 }
 
 function getStatusLabel(status: string) {
@@ -207,6 +200,8 @@ export default function MatchDetailClient({
 }: {
   matchId: string;
 }) {
+  const router = useRouter();
+
   const [match, setMatch] = useState<Match | null>(null);
   const [loading, setLoading] = useState(true);
   const [joining, setJoining] = useState(false);
@@ -230,7 +225,6 @@ export default function MatchDetailClient({
   const [savingAttendance, setSavingAttendance] = useState(false);
   const [savingMvp, setSavingMvp] = useState(false);
 
-  // Load the match and restore the current user's request status.
   const loadMatch = useCallback(async () => {
     try {
       setLoading(true);
@@ -256,27 +250,25 @@ export default function MatchDetailClient({
 
       setMatch(data.match);
 
-      // Restore the user's join-request status after page refresh.
       try {
         const requestData = await api<MyJoinRequestsResponse>(
           "/api/v1/matches/my/join-requests",
           { token }
         );
 
-        const requests = requestData.joinRequests ?? [];
+        const myRequest = (requestData.joinRequests ?? []).find(
+          (request) => {
+            const requestMatchId =
+              request.matchId ??
+              request.match?.id ??
+              request.match?.matchId;
 
-        const myRequest = requests.find((request) => {
-          const requestMatchId =
-            request.matchId ??
-            request.match?.id ??
-            request.match?.matchId;
-
-          return requestMatchId === data.match.id;
-        });
+            return requestMatchId === data.match.id;
+          }
+        );
 
         setJoinStatus(normalizeJoinStatus(myRequest?.status));
       } catch {
-        // Match details should remain usable if request history fails.
         setJoinStatus("");
       }
     } catch (err) {
@@ -309,7 +301,6 @@ export default function MatchDetailClient({
 
       const { profile } = await fetchMyProfile(token);
 
-      // profile.id is the backend user ID, not the Firebase UID.
       if (profile.id !== match.creatorId) {
         setIsCreator(false);
         setJoinRequests([]);
@@ -325,7 +316,6 @@ export default function MatchDetailClient({
 
       const encodedMatchId = encodeURIComponent(matchId);
 
-      // A failure in one panel should not prevent the others from loading.
       const [requestsResult, attendanceResult, mvpResult] =
         await Promise.allSettled([
           api<JoinRequestsResponse>(
@@ -390,14 +380,32 @@ export default function MatchDetailClient({
     }
   }, [match, matchId]);
 
+  // Defer effect-triggered loading to a microtask. This avoids
+  // synchronously starting state updates during the effect itself.
   useEffect(() => {
-    void loadMatch();
+    let cancelled = false;
+
+    queueMicrotask(() => {
+      if (!cancelled) void loadMatch();
+    });
+
+    return () => {
+      cancelled = true;
+    };
   }, [loadMatch]);
 
   useEffect(() => {
-    if (match) {
-      void loadManagement();
-    }
+    if (!match) return;
+
+    let cancelled = false;
+
+    queueMicrotask(() => {
+      if (!cancelled) void loadManagement();
+    });
+
+    return () => {
+      cancelled = true;
+    };
   }, [match, loadManagement]);
 
   async function handleJoin() {
@@ -413,7 +421,7 @@ export default function MatchDetailClient({
       const token = await getAuthToken();
 
       if (!token) {
-        window.location.href = "/signin";
+        router.push("/signin");
         return;
       }
 
@@ -426,16 +434,11 @@ export default function MatchDetailClient({
 
       await api(
         `/api/v1/matches/${encodeURIComponent(matchId)}/join`,
-        {
-          method: "POST",
-          token,
-        }
+        { method: "POST", token }
       );
 
-      // The existing join endpoint creates a request.
       setJoinStatus("pending");
 
-      // Re-read the server's request state when possible.
       try {
         const requestData = await api<MyJoinRequestsResponse>(
           "/api/v1/matches/my/join-requests",
@@ -453,22 +456,13 @@ export default function MatchDetailClient({
           setJoinStatus(normalizeJoinStatus(myRequest.status));
         }
       } catch {
-        // The successful join request should still be shown as pending.
+        // Keep the successful request displayed as pending.
       }
     } catch (err) {
-      setError(
-        getErrorMessage(err, "Unable to send the join request.")
-      );
+      setError(getErrorMessage(err, "Unable to send the join request."));
     } finally {
       setJoining(false);
     }
-  }
-
-  function handleJoinAsViewer() {
-    setError("");
-    setViewerMessage(
-      "Viewer registration is not available yet. No registration has been submitted."
-    );
   }
 
   async function handleJoinRequest(
@@ -489,7 +483,6 @@ export default function MatchDetailClient({
         return;
       }
 
-      // Existing backend contract: PATCH with { action: "accept" | "reject" }.
       await api(
         `/api/v1/matches/join-requests/${encodeURIComponent(requestId)}`,
         {
@@ -499,7 +492,6 @@ export default function MatchDetailClient({
         }
       );
 
-      // Refresh the match's player count.
       const updatedMatch = await api<MatchResponse>(
         `/api/v1/matches/${encodeURIComponent(matchId)}`,
         { token }
@@ -507,14 +499,12 @@ export default function MatchDetailClient({
 
       setMatch(updatedMatch.match);
 
-      // Refresh the request list immediately so handled requests disappear.
       const requestsData = await api<JoinRequestsResponse>(
         `/api/v1/matches/${encodeURIComponent(matchId)}/join-requests`,
         { token }
       );
 
       setJoinRequests(requestsData.joinRequests ?? []);
-
       setManagementMessage(
         action === "accept"
           ? "Join request accepted."
@@ -532,8 +522,7 @@ export default function MatchDetailClient({
   async function handleSaveAttendance() {
     const records = Object.entries(attendanceSelections)
       .filter(
-        (entry): entry is [string, AttendanceStatus] =>
-          entry[1] !== ""
+        (entry): entry is [string, AttendanceStatus] => entry[1] !== ""
       )
       .map(([userId, status]) => ({ userId, status }));
 
@@ -718,10 +707,13 @@ export default function MatchDetailClient({
             ← Back to Play
           </Link>
 
-          <div className={`match-detail-hero-grid ${!creatorCheckComplete || isCreator ? "is-host-view" : ""}`}>
+          <div
+            className={`match-detail-hero-grid ${
+              !creatorCheckComplete || isCreator ? "is-host-view" : ""
+            }`}
+          >
             <div>
               <div className="eyebrow">Match details</div>
-
               <h1>{match.title}</h1>
 
               <p className="match-detail-description">
@@ -739,58 +731,59 @@ export default function MatchDetailClient({
 
             {creatorCheckComplete && !isCreator && (
               <div className="match-detail-join-card">
-              <div>
-                <span className="match-detail-price-label">Deposit</span>
-                <strong>₹{match.depositAmount}</strong>
-              </div>
+                <div>
+                  <span className="match-detail-price-label">Deposit</span>
+                  <strong>₹{match.depositAmount}</strong>
+                </div>
 
-              <div className="match-detail-spots">
-                {getSpotsText(match)}
-              </div>
+                <div className="match-detail-spots">
+                  {getSpotsText(match)}
+                </div>
 
-              {joinStatus === "pending" || joinStatus === "accepted" ? (
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  disabled
-                >
-                  {joinStatusLabel[joinStatus]}
-                </button>
-              ) : (
-                <>
-                  {joinStatus === "rejected" && (
-                    <p role="status">
-                      Your previous request was rejected. You may submit
-                      another request if the match is still accepting players.
-                    </p>
-                  )}
-
+                {joinStatus === "pending" || joinStatus === "accepted" ? (
                   <button
                     type="button"
                     className="btn btn-primary"
-                    onClick={() => void handleJoin()}
-                    disabled={joining || isFull}
+                    disabled
                   >
-                    {joining
-                      ? "Joining..."
-                      : isFull
-                        ? "Match full"
-                        : "Join match →"}
+                    {joinStatusLabel[joinStatus]}
                   </button>
-                </>
-              )}
+                ) : (
+                  <>
+                    {joinStatus === "rejected" && (
+                      <p role="status">
+                        Your previous request was rejected. You may submit
+                        another request if the match is still accepting
+                        players.
+                      </p>
+                    )}
 
-              {error && (
-                <p className="match-detail-error" role="alert">
-                  {error}
-                </p>
-              )}
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      onClick={() => void handleJoin()}
+                      disabled={joining || isFull}
+                    >
+                      {joining
+                        ? "Joining..."
+                        : isFull
+                          ? "Match full"
+                          : "Join match →"}
+                    </button>
+                  </>
+                )}
 
-              {viewerMessage && (
-                <p className="match-detail-error" role="status">
-                  {viewerMessage}
-                </p>
-              )}
+                {error && (
+                  <p className="match-detail-error" role="alert">
+                    {error}
+                  </p>
+                )}
+
+                {viewerMessage && (
+                  <p className="match-detail-error" role="status">
+                    {viewerMessage}
+                  </p>
+                )}
               </div>
             )}
           </div>
@@ -841,7 +834,7 @@ export default function MatchDetailClient({
                 <div className="match-detail-card-heading">
                   <div>
                     <div className="eyebrow">Players</div>
-                    <h2>Who's playing</h2>
+                    <h2>Who&apos;s playing</h2>
                   </div>
 
                   <span className="match-player-count">
@@ -883,7 +876,6 @@ export default function MatchDetailClient({
                 </div>
               </section>
 
-              {/* Match category, playing format, and side information */}
               <section className="match-detail-card">
                 <div className="match-detail-card-heading">
                   <div>
@@ -949,6 +941,8 @@ export default function MatchDetailClient({
                 </div>
               </section>
 
+              {isCreator && <MatchToMatchMerger matchId={match.id} />}
+
               {isCreator && (
                 <>
                   <section className="match-detail-card">
@@ -970,10 +964,7 @@ export default function MatchDetailClient({
                     ) : (
                       <div className="match-player-list">
                         {pendingRequests.map((request) => (
-                          <div
-                            className="match-player"
-                            key={request.id}
-                          >
+                          <div className="match-player" key={request.id}>
                             <div className="match-player-avatar">
                               {request.requester?.displayName
                                 ?.charAt(0)
@@ -1008,10 +999,7 @@ export default function MatchDetailClient({
                                 className="btn btn-primary"
                                 disabled={respondingRequestId !== ""}
                                 onClick={() =>
-                                  void handleJoinRequest(
-                                    request.id,
-                                    "accept"
-                                  )
+                                  void handleJoinRequest(request.id, "accept")
                                 }
                               >
                                 {respondingRequestId === request.id
@@ -1024,10 +1012,7 @@ export default function MatchDetailClient({
                                 className="btn btn-secondary"
                                 disabled={respondingRequestId !== ""}
                                 onClick={() =>
-                                  void handleJoinRequest(
-                                    request.id,
-                                    "reject"
-                                  )
+                                  void handleJoinRequest(request.id, "reject")
                                 }
                               >
                                 {respondingRequestId === request.id
@@ -1060,10 +1045,7 @@ export default function MatchDetailClient({
                       <>
                         <div className="match-player-list">
                           {attendance.map((record) => (
-                            <div
-                              className="match-player"
-                              key={record.userId}
-                            >
+                            <div className="match-player" key={record.userId}>
                               <div className="match-player-avatar">
                                 {record.displayName
                                   ?.charAt(0)
@@ -1076,9 +1058,7 @@ export default function MatchDetailClient({
                                 </strong>
 
                                 <span>
-                                  {record.isCreator
-                                    ? "Host"
-                                    : "Participant"}
+                                  {record.isCreator ? "Host" : "Participant"}
                                 </span>
                               </div>
 
@@ -1183,7 +1163,9 @@ export default function MatchDetailClient({
                               ),
                             ]}
                             activeValue={selectedMvpUserId}
-                            onChange={(value) => setSelectedMvpUserId(value)}
+                            onChange={(value) =>
+                              setSelectedMvpUserId(value)
+                            }
                           />
                         </div>
 
