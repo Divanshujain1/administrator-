@@ -168,29 +168,212 @@ export const verifyWebhookSignature = (rawBody, signature) => {
  * here, there's no separate per-payment signature field like the client flow.
  */
 export const markOrderPaidFromWebhook = async ({ orderId, paymentId }) => {
-  const rows = await sql`
+  const bookingRows = await sql`
     SELECT id, booking_id, status FROM payments WHERE razorpay_order_id = ${orderId}
   `;
-  const payment = rows[0];
-  if (!payment) {
+  const bookingPayment = bookingRows[0];
+  if (bookingPayment) {
+    if (bookingPayment.status === "paid") {
+      return { status: "paid", alreadyProcessed: true, kind: "booking" };
+    }
+
+    await sql.transaction([
+      sql`
+        UPDATE payments
+        SET razorpay_payment_id = ${paymentId}, status = 'paid', updated_at = NOW()
+        WHERE id = ${bookingPayment.id}
+      `,
+      sql`
+        UPDATE bookings
+        SET payment_status = 'paid', updated_at = NOW()
+        WHERE id = ${bookingPayment.booking_id}
+      `,
+    ]);
+
+    return { status: "paid", alreadyProcessed: false, kind: "booking" };
+  }
+
+  const eventRows = await sql`
+    SELECT id, registration_id, status
+    FROM event_payments
+    WHERE razorpay_order_id = ${orderId}
+  `;
+  const eventPayment = eventRows[0];
+  if (!eventPayment) {
     throw new Error("PAYMENT_ORDER_NOT_FOUND");
   }
-  if (payment.status === "paid") {
-    return { status: "paid", alreadyProcessed: true };
+  if (eventPayment.status === "paid") {
+    return { status: "paid", alreadyProcessed: true, kind: "event" };
   }
 
   await sql.transaction([
     sql`
-      UPDATE payments
+      UPDATE event_payments
       SET razorpay_payment_id = ${paymentId}, status = 'paid', updated_at = NOW()
-      WHERE id = ${payment.id}
+      WHERE id = ${eventPayment.id}
     `,
     sql`
-      UPDATE bookings
+      UPDATE event_registrations
       SET payment_status = 'paid', updated_at = NOW()
-      WHERE id = ${payment.booking_id}
+      WHERE id = ${eventPayment.registration_id}
     `,
   ]);
 
-  return { status: "paid", alreadyProcessed: false };
+  return { status: "paid", alreadyProcessed: false, kind: "event" };
+};
+
+const getOwnedEventRegistration = async (eventId, userId) => {
+  const rows = await sql`
+    SELECT
+      er.id,
+      er.role,
+      er.payment_status,
+      er.cancelled_at,
+      e.fee_inr,
+      e.title,
+      e.status AS event_status,
+      e.event_date
+    FROM event_registrations er
+    JOIN events e ON e.id = er.event_id
+    WHERE er.event_id = ${eventId}::uuid
+      AND er.user_id = ${userId}::uuid
+      AND er.cancelled_at IS NULL
+    LIMIT 1
+  `;
+  return rows[0] || null;
+};
+
+/**
+ * Creates a Razorpay order for an event registration using the event's
+ * stored fee (never a client-supplied amount). Booking payments are untouched.
+ */
+export const createEventPaymentOrder = async (eventId, userId) => {
+  const registration = await getOwnedEventRegistration(eventId, userId);
+  if (!registration) {
+    throw new Error("REGISTRATION_NOT_FOUND");
+  }
+  if (registration.role !== "player") {
+    throw new Error("PAYMENT_NOT_REQUIRED");
+  }
+  if (registration.payment_status === "paid") {
+    throw new Error("ALREADY_PAID");
+  }
+  if (registration.payment_status === "not_required") {
+    throw new Error("PAYMENT_NOT_REQUIRED");
+  }
+
+  const amountInRupees = Number(registration.fee_inr);
+  if (!Number.isFinite(amountInRupees) || amountInRupees <= 0) {
+    throw new Error("PAYMENT_NOT_REQUIRED");
+  }
+  const amountInPaise = rupeesToPaise(amountInRupees);
+
+  const razorpay = getRazorpayClient();
+  const order = await razorpay.orders.create({
+    amount: amountInPaise,
+    currency: "INR",
+    receipt: `event_${String(registration.id).slice(0, 8)}`,
+    notes: {
+      kind: "event_registration",
+      eventId,
+      registrationId: registration.id,
+      userId,
+    },
+  });
+
+  await sql`
+    INSERT INTO event_payments (
+      registration_id, razorpay_order_id, amount, currency, status
+    )
+    VALUES (
+      ${registration.id}::uuid, ${order.id}, ${amountInRupees}, 'INR', 'created'
+    )
+  `;
+
+  return {
+    orderId: order.id,
+    amount: amountInPaise,
+    currency: "INR",
+    keyId: process.env.RAZORPAY_KEY_ID,
+    registrationId: registration.id,
+    eventTitle: registration.title,
+  };
+};
+
+/**
+ * Verifies Razorpay checkout for an event registration (same HMAC as bookings).
+ */
+export const verifyEventPayment = async (
+  eventId,
+  userId,
+  { razorpayOrderId, razorpayPaymentId, razorpaySignature },
+) => {
+  const registration = await getOwnedEventRegistration(eventId, userId);
+  if (!registration) {
+    throw new Error("REGISTRATION_NOT_FOUND");
+  }
+
+  const paymentRows = await sql`
+    SELECT id, status FROM event_payments
+    WHERE registration_id = ${registration.id}::uuid
+      AND razorpay_order_id = ${razorpayOrderId}
+  `;
+  const payment = paymentRows[0];
+  if (!payment) {
+    throw new Error("PAYMENT_ORDER_NOT_FOUND");
+  }
+  if (payment.status === "paid") {
+    return { status: "paid" };
+  }
+
+  const keySecret = process.env.RAZORPAY_KEY_SECRET;
+  if (!keySecret) {
+    throw new Error("RAZORPAY_NOT_CONFIGURED");
+  }
+
+  const expectedSignature = crypto
+    .createHmac("sha256", keySecret)
+    .update(`${razorpayOrderId}|${razorpayPaymentId}`)
+    .digest("hex");
+
+  const expectedBuf = Buffer.from(expectedSignature, "hex");
+  const actualBuf = Buffer.from(String(razorpaySignature || ""), "hex");
+
+  const isValid =
+    expectedBuf.length === actualBuf.length &&
+    crypto.timingSafeEqual(expectedBuf, actualBuf);
+
+  if (!isValid) {
+    await sql`
+      UPDATE event_payments SET status = 'failed', updated_at = NOW()
+      WHERE id = ${payment.id}
+    `;
+    await sql`
+      UPDATE event_registrations
+      SET payment_status = 'failed', updated_at = NOW()
+      WHERE id = ${registration.id}::uuid
+    `;
+    console.warn(
+      `Event payment signature failed ΓÇö event=${eventId} user=${userId} order=${razorpayOrderId}`,
+    );
+    throw new Error("INVALID_SIGNATURE");
+  }
+
+  await sql.transaction([
+    sql`
+      UPDATE event_payments
+      SET razorpay_payment_id = ${razorpayPaymentId},
+          razorpay_signature = ${razorpaySignature},
+          status = 'paid',
+          updated_at = NOW()
+      WHERE id = ${payment.id}
+    `,
+    sql`
+      UPDATE event_registrations
+      SET payment_status = 'paid', updated_at = NOW()
+      WHERE id = ${registration.id}::uuid
+    `,
+  ]);
+
+  return { status: "paid" };
 };

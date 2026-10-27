@@ -24,7 +24,7 @@ import playCallsRoutes from "./routes/playCalls.routes.js";
 import blocksRoutes from "./routes/blocks.routes.js";
 import reportsRoutes from "./routes/reports.routes.js";
 import { sql } from "./config/db.js";
-
+import eventsRoutes from "./routes/events.routes.js";
 const app = express();
 
 app.use(requestId);
@@ -44,7 +44,6 @@ app.use((req, res, next) => {
 });
 
 app.use(helmet());
-
 app.use(
   cors({
     origin: checkOrigin,
@@ -90,6 +89,7 @@ app.get("/", async (req, res) => {
   res.status(statusCode).json(health);
 });
 
+app.use("/api/v1/events", eventsRoutes);
 app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/profile", profileRoutes);
 app.use("/api/v1/venues", venuesRoutes);

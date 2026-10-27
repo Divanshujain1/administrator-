@@ -48,3 +48,29 @@ export const requireAdmin = async (req, res, next) => {
     return res.status(500).json({ error: "Authorization check failed" });
   }
 };
+
+/**
+ * Optional Firebase authentication.
+ * Allows anonymous requests, but attaches user info when a valid
+ * Bearer token is supplied.
+ */
+export const optionalAuth = async (req, res, next) => {
+  const authHeader = req.headers.authorization || "";
+
+  if (!authHeader.startsWith("Bearer ")) {
+    return next();
+  }
+
+  try {
+    const decoded = await verifyFirebaseIdToken(authHeader.slice(7));
+    const userId = await getUserIdByFirebaseUid(decoded.uid);
+
+    req.firebaseUid = decoded.uid;
+    req.firebaseEmail = decoded.email || null;
+    req.userId = userId;
+  } catch {
+    // Optional authentication: continue as anonymous if verification fails.
+  }
+
+  return next();
+};
