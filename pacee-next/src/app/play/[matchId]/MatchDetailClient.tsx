@@ -10,7 +10,7 @@ import { api } from "@/lib/api";
 import { getAuthToken } from "@/lib/auth";
 import { fetchMyProfile } from "@/lib/profile";
 import MatchToMatchMerger from "./MatchToMatchMerger";
-
+import MatchMergeOffers from "./MatchMergeOffers";
 type Match = {
   id: string;
   creatorId: string;
@@ -519,62 +519,80 @@ export default function MatchDetailClient({
     }
   }
 
-  async function handleSaveAttendance() {
-    const records = Object.entries(attendanceSelections)
-      .filter(
-        (entry): entry is [string, AttendanceStatus] => entry[1] !== ""
-      )
-      .map(([userId, status]) => ({ userId, status }));
 
-    if (records.length === 0) {
-      setManagementError(
-        "Choose an attendance status for at least one participant."
-      );
+async function handleSaveAttendance() {
+  const records = Object.entries(attendanceSelections)
+    .filter(
+      (entry): entry is [string, AttendanceStatus] => entry[1] !== ""
+    )
+    .map(([userId, status]) => ({ userId, status }));
+
+  if (records.length === 0) {
+    setManagementError(
+      "Choose an attendance status for at least one participant."
+    );
+    return;
+  }
+
+  try {
+    setSavingAttendance(true);
+    setManagementError("");
+    setManagementMessage("");
+
+    const token = await getAuthToken();
+
+    if (!token) {
+      setManagementError("Please sign in again to record attendance.");
       return;
     }
 
-    try {
-      setSavingAttendance(true);
-      setManagementError("");
-      setManagementMessage("");
-
-      const token = await getAuthToken();
-
-      if (!token) {
-        setManagementError("Please sign in again to record attendance.");
-        return;
+    const result = await api<AttendanceResponse>(
+      `/api/v1/matches/${encodeURIComponent(matchId)}/attendance`,
+      {
+        method: "POST",
+        token,
+        body: { attendance: records },
       }
+    );
 
-      const result = await api<AttendanceResponse>(
-        `/api/v1/matches/${encodeURIComponent(matchId)}/attendance`,
-        {
-          method: "POST",
-          token,
-          body: { attendance: records },
-        }
+    const updatedAttendance = (result.attendance ?? []).map((updatedRecord) => {
+      const existingRecord = attendance.find(
+        (record) => record.userId === updatedRecord.userId
       );
 
-      const updatedAttendance = result.attendance ?? [];
+      return {
+        ...existingRecord,
+        ...updatedRecord,
+        displayName:
+          updatedRecord.displayName?.trim() &&
+          updatedRecord.displayName.trim() !== "PACEE player"
+            ? updatedRecord.displayName
+            : existingRecord?.displayName ?? updatedRecord.displayName,
+        photoUrl: updatedRecord.photoUrl ?? existingRecord?.photoUrl ?? null,
+      };
+    });
 
-      setAttendance(updatedAttendance);
-      setAttendanceSelections(
-        Object.fromEntries(
-          updatedAttendance.map((record) => [
-            record.userId,
-            record.status ?? "",
-          ])
-        )
-      );
+    setAttendance(updatedAttendance);
 
-      setManagementMessage("Attendance saved successfully.");
-    } catch (err) {
-      setManagementError(
-        getErrorMessage(err, "Unable to save attendance.")
-      );
-    } finally {
-      setSavingAttendance(false);
-    }
+    setAttendanceSelections(
+      Object.fromEntries(
+        updatedAttendance.map((record) => [
+          record.userId,
+          record.status ?? "",
+        ])
+      )
+    );
+
+    setManagementMessage("Attendance saved successfully.");
+  } catch (err) {
+    setManagementError(
+      getErrorMessage(err, "Unable to save attendance.")
+    );
+  } finally {
+    setSavingAttendance(false);
   }
+}
+
 
   async function handleSaveMvp() {
     if (!selectedMvpUserId) {
@@ -941,7 +959,9 @@ export default function MatchDetailClient({
                 </div>
               </section>
 
-              {isCreator && <MatchToMatchMerger matchId={match.id} />}
+              <MatchMergeOffers matchId={match.id} />
+
+{isCreator && <MatchToMatchMerger matchId={match.id} />}
 
               {isCreator && (
                 <>
