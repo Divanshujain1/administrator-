@@ -156,7 +156,22 @@ const handleKnownError = (res, err, context) => {
     return res.status(mapped[0]).json({ error: mapped[1] });
   }
 
-  return sendUnexpectedError(res, context, err, "Failed to process match merge offer");
+  console.error(`[${context}]`, {
+  message: err?.message,
+  code: err?.code,
+  details: err?.details,
+  hint: err?.hint,
+  constraint: err?.constraint,
+  table: err?.table,
+  stack: err?.stack,
+});
+
+return sendUnexpectedError(
+  res,
+  context,
+  err,
+  "Failed to process match merge offer",
+);
 };
 
 export const getCandidates = async (req, res) => {

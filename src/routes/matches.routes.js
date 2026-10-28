@@ -17,6 +17,7 @@ import {
   recordMatchAttendance,
   getMatchMvp,
   setMatchMvp,
+  getUpcomingMatchesForMerger,
 } from "../controllers/matches.controller.js";
 import { requireAuth } from "../middleware/auth.middleware.js";
 import { matchWriteLimiter } from "../middleware/rateLimit.middleware.js";
@@ -144,7 +145,11 @@ router.post("/", requireAuth, matchWriteLimiter, createMatch);
  *         description: Server error
  */
 router.get("/feed", requireAuth, getMatchesFeed);
-
+/**
+ * GET /api/v1/matches/upcoming
+ * Upcoming public matches for the host's match-to-match screen.
+ */
+router.get("/upcoming", requireAuth, getUpcomingMatchesForMerger);
 /**
  * @swagger
  * /api/v1/matches/my/created:

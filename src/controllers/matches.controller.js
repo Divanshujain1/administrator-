@@ -16,14 +16,50 @@ import {
   recordMatchAttendance as recordMatchAttendanceService,
   getMatchMvp as getMatchMvpService,
   setMatchMvp as setMatchMvpService,
+  getUpcomingMatchesForMerger as getUpcomingMatchesForMergerService,
 } from "../services/matches.service.js";
+
 import { notifyUser } from "../utils/notify.js";
 import { sendUnexpectedError } from "../utils/errorResponse.js";
-
 /**
  * POST /matches
  * Create a new match.
  */
+/**
+ * GET /matches/upcoming
+ * Upcoming public matches for the host's match-to-match screen.
+ */
+
+/**
+ * GET /matches/upcoming
+ * Upcoming public matches for the host's match-to-match screen.
+ */
+export const getUpcomingMatchesForMerger = async (req, res) => {
+  const {
+    excludeMatchId,
+    page = 1,
+    limit = 50,
+  } = req.query;
+
+  try {
+    const result = await getUpcomingMatchesForMergerService({
+      excludeMatchId: excludeMatchId || null,
+      page: Math.max(1, parseInt(page, 10) || 1),
+      limit: Math.min(50, Math.max(1, parseInt(limit, 10) || 50)),
+    });
+
+    return res.json(result);
+  } catch (err) {
+    return sendUnexpectedError(
+      res,
+      "Get upcoming matches for merger error",
+      err,
+      "Failed to fetch upcoming matches",
+    );
+  }
+};
+
+
 export const createMatch = async (req, res) => {
   const {
     sportName,

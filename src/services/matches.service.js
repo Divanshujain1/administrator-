@@ -10,7 +10,113 @@ const resolveSportId = async (sportName) => {
   const rows = await sql`SELECT id FROM sports WHERE name = ${sportName} LIMIT 1`;
   return rows[0]?.id ?? null;
 };
+/**
+ * Get upcoming public matches for the host's match-to-match screen.
+ *
+ * Does not exclude the user's own matches, dismissed matches, or matches
+ * with existing join requests. Does not enforce merge compatibility rules.
+ *
+ * Private and group-only matches are intentionally excluded.
+ */
+export const getUpcomingMatchesForMerger = async ({
+  excludeMatchId = null,
+  limit = 50,
+  page = 1,
+} = {}) => {
+  // const safeLimit = Math.min(Math.max(Number(limit) || 50, 1), 100);
+  // const safePage = Math.max(Number(page) || 1, 1);
+  const parsedLimit = Number.parseInt(limit, 10);
+const parsedPage = Number.parseInt(page, 10);
 
+const safeLimit = Number.isFinite(parsedLimit)
+  ? Math.min(Math.max(parsedLimit, 1), 100)
+  : 50;
+
+const safePage = Number.isFinite(parsedPage)
+  ? Math.max(parsedPage, 1)
+  : 1;
+  const offset = (safePage - 1) * safeLimit;
+
+  let conditions = sql`
+    m.status IN ('open', 'full')
+    AND m.visibility = 'public'
+    AND (
+      m.match_date > (NOW() AT TIME ZONE ${BUSINESS_TZ})::date
+      OR (
+        m.match_date = (NOW() AT TIME ZONE ${BUSINESS_TZ})::date
+        AND m.start_time > (NOW() AT TIME ZONE ${BUSINESS_TZ})::time
+      )
+    )
+  `;
+
+  if (excludeMatchId) {
+    conditions = sql`${conditions} AND m.id <> ${excludeMatchId}`;
+  }
+
+  const rows = await sql`
+    SELECT
+      m.*,
+      s.name AS sport_name,
+      COALESCE(
+        NULLIF(
+          TRIM(
+            COALESCE(p.first_name, '') || ' ' ||
+            COALESCE(p.last_name, '')
+          ),
+          ''
+        ),
+        u.display_name
+      ) AS creator_display_name,
+      u.photo_url AS creator_photo_url,
+      p.skill_level AS creator_skill_level,
+      g.name AS group_name,
+      (
+        SELECT COUNT(*)::int
+        FROM group_members gm
+        WHERE gm.group_id = m.group_id
+      ) AS group_member_count
+    FROM matches m
+    JOIN sports s ON s.id = m.sport_id
+    JOIN users u ON u.id = m.creator_id
+    LEFT JOIN profiles p ON p.user_id = m.creator_id
+    LEFT JOIN groups g ON g.id = m.group_id
+    WHERE ${conditions}
+    ORDER BY m.match_date ASC, m.start_time ASC
+    LIMIT ${safeLimit}
+    OFFSET ${offset}
+  `;
+
+  const countRows = await sql`
+    SELECT COUNT(*)::int AS total
+    FROM matches m
+    WHERE ${conditions}
+  `;
+
+  const total = countRows[0]?.total ?? 0;
+
+  const matches = rows.map((row) => ({
+    ...formatMatch(row),
+    sport: row.sport_name,
+    groupName: row.group_name ?? null,
+    groupMemberCount: row.group_member_count ?? null,
+    creator: {
+      id: row.creator_id,
+      displayName: row.creator_display_name,
+      photoUrl: row.creator_photo_url,
+      skillLevel: row.creator_skill_level,
+    },
+  }));
+
+  return {
+    matches,
+    pagination: {
+      page: safePage,
+      limit: safeLimit,
+      total,
+      hasMore: offset + safeLimit < total,
+    },
+  };
+};
 /**
  * Create a new match.
  * Title is auto-generated as "<Sport> pickup".
