@@ -3,6 +3,7 @@
   padding: 48px 24px 100px;
   background: #f8f8f6;
   color: #171715;
+  box-sizing: border-box;
 }
 
 .groups-page__header,

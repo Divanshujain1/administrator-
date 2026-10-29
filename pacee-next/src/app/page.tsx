@@ -280,53 +280,72 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section className="section">
-        <div className="container venues-grid">
-          <div>
-            <Reveal className="eyebrow">Places that keep communities moving</Reveal>
-            <Reveal as="h2" className="section-title">
-              Find the people. Find the place.
-            </Reveal>
-            <Reveal as="p" className="subhead">
-              Browse venues around the same way you browse games — by sport, distance, availability and real player activity.
-            </Reveal>
-            <HomeVenueList />
-          </div>
-          <Reveal className="venue-feature">
-            <div className="eyebrow">For venue owners</div>
-            <h2 className="section-title">
-              Something new is coming for sports venues.
-            </h2>
-            <p style={{ maxWidth: 520, color: "rgba(255,255,255,.62)" }}>
-              PACEE is building a business experience for venue partners. Early access conversations are open.
-            </p>
-            <Link className="btn btn-primary" href="/business">
-              For Business →
-            </Link>
-            <div className="screen venue-teaser-screen">
-              <div className="screen-top">
-                <span>VENUEOS · ARENA 45</span>
-                <span>LIVE</span>
-              </div>
-              <div className="screen-kpis">
-                <div className="screen-kpi">
-                  <b>78%</b>
-                  <span>OCCUPANCY</span>
-                </div>
-                <div className="screen-kpi">
-                  <b>₹84K</b>
-                  <span>WEEK REVENUE</span>
-                </div>
-                <div className="screen-kpi">
-                  <b>31</b>
-                  <span>PACEE MATCHES</span>
-                </div>
-              </div>
-              <div className="screen-chart"></div>
-            </div>
-          </Reveal>
+<section className="section">
+  <div className="container venues-grid">
+    <div>
+      <Reveal className="eyebrow">
+        Places that keep communities moving
+      </Reveal>
+
+      <Reveal as="h2" className="section-title">
+        Find the people. Find the place.
+      </Reveal>
+
+      <Reveal as="p" className="subhead">
+        Browse venues around the same way you browse games — by sport,
+        distance, availability and real player activity.
+      </Reveal>
+
+      <HomeVenueList />
+    </div>
+
+    <Reveal className="venue-feature">
+      <div className="eyebrow">For venue owners</div>
+
+      <h2 className="section-title">
+        Something new is coming for sports venues.
+      </h2>
+
+      <p style={{ maxWidth: 520, color: "rgba(255,255,255,.62)" }}>
+        PACEE is building a business experience for venue partners. Early
+        access conversations are open.
+      </p>
+
+      <Link className="btn btn-primary" href="/business">
+        For Business →
+      </Link>
+
+      {/* Dashboard content retained; green overlay removed */}
+      <div className="venue-teaser-content">
+        <div className="screen-top">
+          <span>VENUEOS · ARENA 45</span>
+          <span className="venue-live">
+  <span className="venue-live-dot" />
+  LIVE NOW
+</span>
         </div>
-      </section>
+
+        <div className="screen-kpis">
+          <div className="screen-kpi">
+            <b>78%</b>
+            <span>OCCUPANCY</span>
+          </div>
+
+          <div className="screen-kpi">
+            <b>₹84K</b>
+            <span>WEEK REVENUE</span>
+          </div>
+
+          <div className="screen-kpi">
+            <b>31</b>
+            <span>PACEE MATCHES</span>
+          </div>
+        </div>
+      </div>
+    </Reveal>
+  </div>
+</section>
+
 
       <section className="final-cta" id="download">
         <div className="container wrap">

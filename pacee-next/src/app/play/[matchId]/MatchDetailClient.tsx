@@ -26,7 +26,8 @@ type Match = {
   skillLevel: string;
   depositAmount: number;
   visibility: string;
-  locationText: string | null;
+  city: string | null;
+locationText: string | null;
   latitude: number | null;
   longitude: number | null;
   groupId: string | null;
@@ -821,31 +822,31 @@ async function handleSaveAttendance() {
                 </div>
 
                 <div className="match-info-grid">
-                  <div className="match-info-item">
-                    <span>Date</span>
-                    <strong>{formatDate(match.matchDate)}</strong>
-                  </div>
+  <div className="match-info-item">
+    <span>Date</span>
+    <strong>{formatDate(match.matchDate)}</strong>
+  </div>
 
-                  <div className="match-info-item">
-                    <span>Time</span>
-                    <strong>
-                      {formatTime(match.startTime)} –{" "}
-                      {formatTime(match.endTime)}
-                    </strong>
-                  </div>
+  <div className="match-info-item">
+    <span>Time</span>
+    <strong>
+      {formatTime(match.startTime)} – {formatTime(match.endTime)}
+    </strong>
+  </div>
 
-                  <div className="match-info-item">
-                    <span>Location</span>
-                    <strong>
-                      {match.locationText || "Location to be shared"}
-                    </strong>
-                  </div>
+  <div className="match-info-item">
+    <span>Location / Venue</span>
+    <strong>
+      {match.locationText || "Location to be shared"}
+      {match.city?.trim() && ` (${match.city.trim()})`}
+    </strong>
+  </div>
 
-                  <div className="match-info-item">
-                    <span>Match type</span>
-                    <strong>{formatMatchType(match.matchType)}</strong>
-                  </div>
-                </div>
+  <div className="match-info-item">
+    <span>Match type</span>
+    <strong>{formatMatchType(match.matchType)}</strong>
+  </div>
+</div>
               </section>
 
               <section className="match-detail-card">

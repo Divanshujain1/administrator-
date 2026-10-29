@@ -87,6 +87,7 @@ type CreateMatchForm = {
   depositAmount: string;
   visibility: string;
   locationText: string;
+  city: string;
 };
 
 const SKILL_LEVEL_FILTERS = [
@@ -156,6 +157,7 @@ function getInitialForm(): CreateMatchForm {
     depositAmount: "0",
     visibility: "public",
     locationText: "",
+    city: "",
   };
 }
 
@@ -890,6 +892,7 @@ export default function PlayClient() {
           depositAmount,
           visibility: createForm.visibility,
           locationText,
+          city: createForm.city.trim(),
         },
       });
 
@@ -1974,23 +1977,38 @@ export default function PlayClient() {
                     />
                     <span>My match time is flexible</span>
                   </label>
+                  <label className={carouselStyles.field}>
+  City *
+  <input
+    id="city"
+    name="city"
+    type="text"
+    value={createForm.city}
+    onChange={(event) =>
+      updateCreateField("city", event.target.value)
+    }
+    placeholder="e.g. Pune"
+    maxLength={100}
+    required
+    disabled={creatingMatch}
+    className={carouselStyles.input}
+  />
+</label>
 
-                  <label
-                    className={`${carouselStyles.field} ${carouselStyles.spanAll}`}
-                  >
-                    Location
-                    <input
-                      name="locationText"
-                      value={createForm.locationText}
-                      onChange={(event) =>
-                        updateCreateField("locationText", event.target.value)
-                      }
-                      placeholder="Venue or area"
-                      maxLength={250}
-                      disabled={creatingMatch}
-                      className={carouselStyles.input}
-                    />
-                  </label>
+<label className={carouselStyles.field}>
+  Location
+  <input
+    name="locationText"
+    value={createForm.locationText}
+    onChange={(event) =>
+      updateCreateField("locationText", event.target.value)
+    }
+    placeholder="Venue or area"
+    maxLength={250}
+    disabled={creatingMatch}
+    className={carouselStyles.input}
+  />
+</label>
                 </div>
 
                 <div className={carouselStyles.modalActions}>
