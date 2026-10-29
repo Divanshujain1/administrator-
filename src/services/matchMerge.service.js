@@ -8,21 +8,38 @@ import { sql } from "../config/db.js";
  */
 const resolveGroup = async (groupId) => {
   // Try squad group first
-  const squadRows = await sql`
-    SELECT g.id, g.name,
-      (SELECT COUNT(*)::int FROM group_members gm WHERE gm.group_id = g.id) AS member_count,
-      (SELECT id FROM conversations WHERE group_id = g.id ORDER BY created_at ASC LIMIT 1) AS conversation_id
-    FROM groups g WHERE g.id = ${groupId}::uuid LIMIT 1
-  `;
-  if (squadRows.length > 0) {
-    return {
-      id: squadRows[0].id,
-      name: squadRows[0].name,
-      memberCount: squadRows[0].member_count,
-      conversationId: squadRows[0].conversation_id,
-      isSquadGroup: true,
-    };
-  }
+const squadRows = await sql`
+  SELECT
+    g.id,
+    g.name,
+    g.max_members,
+    (
+      SELECT COUNT(*)::int
+      FROM group_members gm
+      WHERE gm.group_id = g.id
+    ) AS member_count,
+    (
+      SELECT id
+      FROM conversations
+      WHERE group_id = g.id
+      ORDER BY created_at ASC
+      LIMIT 1
+    ) AS conversation_id
+  FROM groups g
+  WHERE g.id = ${groupId}::uuid
+  LIMIT 1
+`;
+
+if (squadRows.length > 0) {
+  return {
+    id: squadRows[0].id,
+    name: squadRows[0].name,
+    memberCount: squadRows[0].member_count,
+    maxMembers: squadRows[0].max_members,
+    conversationId: squadRows[0].conversation_id,
+    isSquadGroup: true,
+  };
+}
 
   // Try chat group (conversation UUID passed as groupId)
   const convRows = await sql`
@@ -77,60 +94,102 @@ const verifyGroupAdmin = async (groupId, requesterId, isSquadGroup) => {
   }
 };
 
-// ─── Create merge request ─────────────────────────────────────────────────────
+ // ─── Create merge request ─────────────────────────────────────────────────────
 
 export const createMergeRequest = async (matchId, requesterId, groupId, message = null) => {
   // 1. Validate match
   const matchRows = await sql`
     SELECT id, creator_id, status, max_players, current_players, title, group_id
-    FROM matches WHERE id = ${matchId} LIMIT 1
+    FROM matches
+    WHERE id = ${matchId}
+    LIMIT 1
   `;
+
   if (matchRows.length === 0) throw new Error("MATCH_NOT_FOUND");
+
   const match = matchRows[0];
 
-  if (match.creator_id === requesterId) throw new Error("CANNOT_MERGE_OWN_MATCH");
-  if (match.status !== "open") throw new Error("MATCH_NOT_OPEN");
+  if (match.creator_id === requesterId) {
+    throw new Error("CANNOT_MERGE_OWN_MATCH");
+  }
 
-  // 2. Resolve the group (squad or chat)
-  const group = await resolveGroup(groupId);
-  if (!group) throw new Error("GROUP_NOT_FOUND");
+  if (match.status !== "open") {
+    throw new Error("MATCH_NOT_OPEN");
+  }
 
-  // Can't merge the match's own linked group
-  if (match.group_id === groupId) throw new Error("GROUP_ALREADY_LINKED");
+const group = await resolveGroup(groupId);
 
-  // 3. Verify admin
-  const isAdmin = await verifyGroupAdmin(groupId, requesterId, group.isSquadGroup);
-  if (!isAdmin) throw new Error("NOT_GROUP_ADMIN");
+if (!group) throw new Error("GROUP_NOT_FOUND");
 
-  // 4. Check available slots
+if (match.group_id === groupId) {
+  throw new Error("GROUP_ALREADY_LINKED");
+}
+
+// Block groups that have reached or exceeded their defined capacity.
+if (
+  group.maxMembers != null &&
+  Number(group.memberCount) >= Number(group.maxMembers)
+) {
+  throw new Error("GROUP_AT_CAPACITY");
+}
+
+// Preserve the existing admin validation for groups within capacity.
+const isAdmin = await verifyGroupAdmin(
+  groupId,
+  requesterId,
+  group.isSquadGroup
+);
+
+if (!isAdmin) throw new Error("NOT_GROUP_ADMIN");
+
+  // 6. Check available match slots
   const available = match.max_players - match.current_players;
-  if (group.memberCount > available) throw new Error("NOT_ENOUGH_SLOTS");
 
-  // 5. Check for duplicate request (use conversationId as the stored key)
+  if (group.memberCount > available) {
+    throw new Error("NOT_ENOUGH_SLOTS");
+  }
+
+  // 7. Check for duplicate request
   const conversationId = group.conversationId;
+
   if (conversationId) {
     const existing = await sql`
-      SELECT id, status FROM match_merge_requests
-      WHERE match_id = ${matchId}::uuid AND conversation_id = ${conversationId}::uuid
+      SELECT id, status
+      FROM match_merge_requests
+      WHERE match_id = ${matchId}::uuid
+        AND conversation_id = ${conversationId}::uuid
       LIMIT 1
     `;
+
     if (existing.length > 0) {
-      if (existing[0].status === "accepted") throw new Error("ALREADY_MERGED");
-      if (existing[0].status === "pending") throw new Error("MERGE_REQUEST_PENDING");
-      // declined → delete and allow re-request
-      await sql`DELETE FROM match_merge_requests WHERE id = ${existing[0].id}::uuid`;
+      if (existing[0].status === "accepted") {
+        throw new Error("ALREADY_MERGED");
+      }
+
+      if (existing[0].status === "pending") {
+        throw new Error("MERGE_REQUEST_PENDING");
+      }
+
+      // Declined request: delete it and allow a new request.
+      await sql`
+        DELETE FROM match_merge_requests
+        WHERE id = ${existing[0].id}::uuid
+      `;
     }
   }
 
-  // 6. Insert — store conversationId (works for both group types) + group name
+  // 8. Insert merge request
   const rows = await sql`
     INSERT INTO match_merge_requests
       (match_id, requester_id, conversation_id, group_name, message)
     VALUES
-      (${matchId}::uuid, ${requesterId}::uuid,
-       ${conversationId ?? null},
-       ${group.name},
-       ${message ?? null})
+      (
+        ${matchId}::uuid,
+        ${requesterId}::uuid,
+        ${conversationId ?? null},
+        ${group.name},
+        ${message ?? null}
+      )
     RETURNING *
   `;
 
@@ -138,7 +197,7 @@ export const createMergeRequest = async (matchId, requesterId, groupId, message 
     id: rows[0].id,
     matchId: rows[0].match_id,
     requesterId: rows[0].requester_id,
-    groupId, // original ID passed by client
+    groupId,
     conversationId,
     groupName: group.name,
     groupMemberCount: group.memberCount,
@@ -191,107 +250,166 @@ export const getMergeRequestsForMatch = async (matchId, requesterId) => {
 
 // ─── Respond to merge request ─────────────────────────────────────────────────
 
+
 export const respondToMergeRequest = async (requestId, creatorId, action) => {
-  if (!["accept", "decline"].includes(action)) throw new Error("INVALID_ACTION");
+  if (!["accept", "decline"].includes(action)) {
+    throw new Error("INVALID_ACTION");
+  }
 
   const rows = await sql`
-    SELECT mmr.*, m.creator_id AS match_creator_id, m.title AS match_title,
-           m.current_players, m.max_players, m.status AS match_status,
-           mmr.group_name, mmr.conversation_id AS group_conversation_id
+    SELECT
+      mmr.*,
+      m.creator_id AS match_creator_id,
+      m.title AS match_title,
+      m.id AS target_match_id,
+      c.id AS group_conversation_id,
+      c.group_id AS squad_group_id
     FROM match_merge_requests mmr
     JOIN matches m ON m.id = mmr.match_id
+    LEFT JOIN conversations c
+      ON c.id = mmr.conversation_id
     WHERE mmr.id = ${requestId}::uuid
     LIMIT 1
   `;
-  if (rows.length === 0) throw new Error("REQUEST_NOT_FOUND");
-  const req = rows[0];
 
-  if (req.match_creator_id !== creatorId) throw new Error("NOT_MATCH_CREATOR");
-  if (req.match_status === "merged") throw new Error("MATCH_ALREADY_MERGED");
-  if (req.status !== "pending") throw new Error("REQUEST_ALREADY_HANDLED");
+  if (rows.length === 0) {
+    throw new Error("REQUEST_NOT_FOUND");
+  }
 
-  const newStatus = action === "accept" ? "accepted" : "declined";
+  const request = rows[0];
 
-  if (action === "accept" && req.group_conversation_id) {
-    // Get the group's members (from conversation_participants of the group chat)
-    const memberRows = await sql`
-      SELECT user_id FROM conversation_participants
-      WHERE conversation_id = ${req.group_conversation_id}::uuid
-        AND user_id != ${creatorId}::uuid
-    `;
-    const memberIds = memberRows.map((r) => r.user_id);
-    const memberCount = memberIds.length;
+  if (String(request.match_creator_id) !== String(creatorId)) {
+    throw new Error("NOT_MATCH_CREATOR");
+  }
 
-    // Get the match's conversation for adding participants to chat
-    const matchConvRows = await sql`
-      SELECT id FROM conversations WHERE match_id = ${req.match_id}::uuid LIMIT 1
-    `;
-    const matchConvId = matchConvRows[0]?.id;
+  if (request.status !== "pending") {
+    throw new Error("REQUEST_ALREADY_HANDLED");
+  }
 
-    // Atomic: guard capacity, bump current_players, update merge status, add
-    // all members as accepted join requests, and add them to the match
-    // conversation — in one round-trip. If a concurrent accept already used
-    // up the remaining slots, current_players + memberCount <= max_players is
-    // false, guarded_match returns no rows, and every dependent write below
-    // no-ops instead of overfilling the match.
-    const guardRows = await sql`
-      WITH guarded_match AS (
-        UPDATE matches
-        SET current_players = current_players + ${memberCount},
-            status = CASE WHEN current_players + ${memberCount} >= max_players THEN 'full' ELSE 'open' END,
-            updated_at = NOW()
-        WHERE id = ${req.match_id}::uuid AND status = 'open' AND current_players + ${memberCount} <= max_players
-        RETURNING current_players, max_players
-      ),
-      update_merge AS (
-        UPDATE match_merge_requests
-        SET status = 'accepted', updated_at = NOW()
-        WHERE id = ${requestId}::uuid AND EXISTS (SELECT 1 FROM guarded_match)
-      ),
-      add_join_requests AS (
-        INSERT INTO match_join_requests (match_id, requester_id, status)
-        SELECT ${req.match_id}::uuid, unnest(${memberIds}::uuid[]), 'accepted'
-        WHERE EXISTS (SELECT 1 FROM guarded_match)
-        ON CONFLICT (match_id, requester_id) DO UPDATE SET status = 'accepted', updated_at = NOW()
-      ),
-      add_to_chat AS (
-        INSERT INTO conversation_participants (conversation_id, user_id)
-        SELECT ${matchConvId}::uuid, unnest(${memberIds}::uuid[])
-        WHERE ${matchConvId}::uuid IS NOT NULL AND EXISTS (SELECT 1 FROM guarded_match)
-        ON CONFLICT DO NOTHING
-      )
-      SELECT current_players, max_players FROM guarded_match
+  if (action === "decline") {
+    const updated = await sql`
+      UPDATE match_merge_requests
+      SET status = 'declined', updated_at = NOW()
+      WHERE id = ${requestId}::uuid
+        AND status = 'pending'
+      RETURNING id
     `;
 
-    if (guardRows.length === 0) throw new Error("NOT_ENOUGH_SLOTS");
+    if (updated.length === 0) {
+      throw new Error("REQUEST_ALREADY_HANDLED");
+    }
 
     return {
-      status: newStatus,
-      matchId: req.match_id,
-      matchTitle: req.match_title,
-      conversationId: req.group_conversation_id,
-      groupName: req.group_name,
-      requesterId: req.requester_id,
-      addedMembers: memberCount,
-      matchFull: guardRows[0].current_players >= guardRows[0].max_players,
+      status: "declined",
+      matchId: request.target_match_id,
+      matchTitle: request.match_title,
+      addedMembers: 0,
+      matchFull: false,
     };
   }
 
-  // Decline — just update status
-  await sql`
-    UPDATE match_merge_requests
-    SET status = ${newStatus}, updated_at = NOW()
-    WHERE id = ${requestId}::uuid
+  if (!request.group_conversation_id) {
+    throw new Error("GROUP_NOT_FOUND");
+  }
+
+  const matchCreatorId = String(request.match_creator_id);
+
+  // Squad group: add the match creator to group_members.
+  // Chat-only group: add the match creator to conversation_participants.
+  if (request.squad_group_id) {
+    const result = await sql`
+      WITH pending_request AS (
+        SELECT id
+        FROM match_merge_requests
+        WHERE id = ${requestId}::uuid
+          AND status = 'pending'
+        FOR UPDATE
+      ),
+      added_member AS (
+        INSERT INTO group_members (group_id, user_id, role)
+        SELECT
+          ${request.squad_group_id}::uuid,
+          ${matchCreatorId}::uuid,
+          'member'
+        WHERE EXISTS (SELECT 1 FROM pending_request)
+        ON CONFLICT (group_id, user_id) DO NOTHING
+        RETURNING user_id
+      ),
+      accepted_request AS (
+        UPDATE match_merge_requests
+        SET status = 'accepted', updated_at = NOW()
+        WHERE id = ${requestId}::uuid
+          AND status = 'pending'
+          AND EXISTS (SELECT 1 FROM pending_request)
+        RETURNING id
+      )
+      SELECT
+        EXISTS (SELECT 1 FROM accepted_request) AS accepted,
+        EXISTS (SELECT 1 FROM added_member) AS member_added
+    `;
+
+    if (!result[0]?.accepted) {
+      throw new Error("REQUEST_ALREADY_HANDLED");
+    }
+
+    return {
+      status: "accepted",
+      matchId: request.target_match_id,
+      matchTitle: request.match_title,
+      conversationId: request.group_conversation_id,
+      groupName: request.group_name,
+      requesterId: request.requester_id,
+      addedMembers: result[0].member_added ? 1 : 0,
+      matchFull: false,
+    };
+  }
+
+  // Chat-only group: there is no squad group_members row.
+  const result = await sql`
+    WITH pending_request AS (
+      SELECT id
+      FROM match_merge_requests
+      WHERE id = ${requestId}::uuid
+        AND status = 'pending'
+      FOR UPDATE
+    ),
+    added_member AS (
+      INSERT INTO conversation_participants (
+        conversation_id,
+        user_id
+      )
+      SELECT
+        ${request.group_conversation_id}::uuid,
+        ${matchCreatorId}::uuid
+      WHERE EXISTS (SELECT 1 FROM pending_request)
+      ON CONFLICT DO NOTHING
+      RETURNING user_id
+    ),
+    accepted_request AS (
+      UPDATE match_merge_requests
+      SET status = 'accepted', updated_at = NOW()
+      WHERE id = ${requestId}::uuid
+        AND status = 'pending'
+        AND EXISTS (SELECT 1 FROM pending_request)
+      RETURNING id
+    )
+    SELECT
+      EXISTS (SELECT 1 FROM accepted_request) AS accepted,
+      EXISTS (SELECT 1 FROM added_member) AS member_added
   `;
 
+  if (!result[0]?.accepted) {
+    throw new Error("REQUEST_ALREADY_HANDLED");
+  }
+
   return {
-    status: newStatus,
-    matchId: req.match_id,
-    matchTitle: req.match_title,
-    conversationId: req.group_conversation_id,
-    groupName: req.group_name,
-    requesterId: req.requester_id,
-    addedMembers: 0,
+    status: "accepted",
+    matchId: request.target_match_id,
+    matchTitle: request.match_title,
+    conversationId: request.group_conversation_id,
+    groupName: request.group_name,
+    requesterId: request.requester_id,
+    addedMembers: result[0].member_added ? 1 : 0,
     matchFull: false,
   };
 };

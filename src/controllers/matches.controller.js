@@ -60,116 +60,116 @@ export const getUpcomingMatchesForMerger = async (req, res) => {
 };
 
 
-export const createMatch = async (req, res) => {
-  const {
-    sportName,
-    title,
-    matchType,
-    matchDate,
-    startTime,
-    endTime,
-    timeFlexible,
-    maxPlayers,
-    skillLevel,
-    depositAmount,
-    visibility,
-    locationText,
-    latitude,
-    longitude,
-    groupId,
-    venueId,
-  } = req.body;
+// export const createMatch = async (req, res) => {
+//   const {
+//     sportName,
+//     title,
+//     matchType,
+//     matchDate,
+//     startTime,
+//     endTime,
+//     timeFlexible,
+//     maxPlayers,
+//     skillLevel,
+//     depositAmount,
+//     visibility,
+//     locationText,
+//     latitude,
+//     longitude,
+//     groupId,
+//     venueId,
+//   } = req.body;
 
-  if (!sportName) return res.status(400).json({ error: "sportName is required" });
-  if (!matchDate) return res.status(400).json({ error: "matchDate is required" });
-  if (!timeFlexible && !startTime)
-    return res.status(400).json({ error: "startTime is required when time is not flexible" });
-  if (venueId !== undefined && venueId !== null && (!Number.isInteger(Number(venueId)) || Number(venueId) < 1)) {
-    return res.status(400).json({ error: "venueId must be a positive integer" });
-  }
-  if (!maxPlayers || maxPlayers < 1) {
-    return res.status(400).json({ error: "maxPlayers must be at least 1" });
-  }
+//   if (!sportName) return res.status(400).json({ error: "sportName is required" });
+//   if (!matchDate) return res.status(400).json({ error: "matchDate is required" });
+//   if (!timeFlexible && !startTime)
+//     return res.status(400).json({ error: "startTime is required when time is not flexible" });
+//   if (venueId !== undefined && venueId !== null && (!Number.isInteger(Number(venueId)) || Number(venueId) < 1)) {
+//     return res.status(400).json({ error: "venueId must be a positive integer" });
+//   }
+//   if (!maxPlayers || maxPlayers < 1) {
+//     return res.status(400).json({ error: "maxPlayers must be at least 1" });
+//   }
 
-  const validMatchTypes = ["casual", "competitive", "practice"];
-  if (matchType && !validMatchTypes.includes(matchType)) {
-    return res
-      .status(400)
-      .json({ error: `matchType must be one of: ${validMatchTypes.join(", ")}` });
-  }
+//   const validMatchTypes = ["casual", "competitive", "practice"];
+//   if (matchType && !validMatchTypes.includes(matchType)) {
+//     return res
+//       .status(400)
+//       .json({ error: `matchType must be one of: ${validMatchTypes.join(", ")}` });
+//   }
 
-  const validSkillLevels = ["beginner", "intermediate", "advanced"];
-  if (skillLevel && !validSkillLevels.includes(skillLevel)) {
-    return res
-      .status(400)
-      .json({ error: `skillLevel must be one of: ${validSkillLevels.join(", ")}` });
-  }
+//   const validSkillLevels = ["beginner", "intermediate", "advanced"];
+//   if (skillLevel && !validSkillLevels.includes(skillLevel)) {
+//     return res
+//       .status(400)
+//       .json({ error: `skillLevel must be one of: ${validSkillLevels.join(", ")}` });
+//   }
 
-  const validVisibilities = ["public", "group_only", "private"];
-  if (visibility && !validVisibilities.includes(visibility)) {
-    return res
-      .status(400)
-      .json({ error: `visibility must be one of: ${validVisibilities.join(", ")}` });
-  }
+//   const validVisibilities = ["public", "group_only", "private"];
+//   if (visibility && !validVisibilities.includes(visibility)) {
+//     return res
+//       .status(400)
+//       .json({ error: `visibility must be one of: ${validVisibilities.join(", ")}` });
+//   }
 
-  try {
-    const match = await createMatchService({
-      creatorId: req.userId,
-      sportName,
-      title: title || null,
-      matchType,
-      matchDate,
-      startTime: startTime || null,
-      endTime: endTime || null,
-      timeFlexible: !!timeFlexible,
-      maxPlayers,
-      skillLevel,
-      depositAmount,
-      visibility,
-      locationText,
-      latitude,
-      longitude,
-      groupId: groupId || null,
-      venueId: venueId == null ? null : Number(venueId),
-    });
+//   try {
+//     const match = await createMatchService({
+//       creatorId: req.userId,
+//       sportName,
+//       title: title || null,
+//       matchType,
+//       matchDate,
+//       startTime: startTime || null,
+//       endTime: endTime || null,
+//       timeFlexible: !!timeFlexible,
+//       maxPlayers,
+//       skillLevel,
+//       depositAmount,
+//       visibility,
+//       locationText,
+//       latitude,
+//       longitude,
+//       groupId: groupId || null,
+//       venueId: venueId == null ? null : Number(venueId),
+//     });
 
-    return res.status(201).json({ match });
-  } catch (err) {
-    console.error("Create match error:", err);
-    if (err.message === "VENUE_SPORT_UNAVAILABLE") {
-      return res.status(400).json({ error: "Venue is unavailable for this sport" });
-    }
-    if (err.message === "SPORT_NOT_FOUND") {
-      return res.status(400).json({ error: "Invalid sport name" });
-    }
-    if (err.message === "GROUP_NOT_FOUND" || err.code === "23503") {
-      return res.status(400).json({ error: "Invalid group ID — group does not exist" });
-    }
-    if (err.message === "GROUP_TOO_LARGE") {
-      return res.status(400).json({ error: "Group has more members than the max players allowed" });
-    }
-    if (err.message === "INVALID_TIME_FORMAT") {
-      return res.status(400).json({ error: "startTime/endTime must be valid times" });
-    }
-    if (err.message === "END_NOT_AFTER_START") {
-      return res.status(400).json({ error: "endTime must be after startTime" });
-    }
-    if (err.message === "DURATION_TOO_SHORT") {
-      return res.status(400).json({
-        error: `Match duration must be at least ${err.minDuration} minutes for ${err.sportName}.`,
-      });
-    }
-    // Not routed through sendUnexpectedError: this catch already logs
-    // unconditionally above (for the known-error branches too), so calling
-    // the helper here would double-log. Just drop the err.message leak.
-    return res.status(500).json({ error: "Failed to create match" });
-  }
-};
+//     return res.status(201).json({ match });
+//   } catch (err) {
+//     console.error("Create match error:", err);
+//     if (err.message === "VENUE_SPORT_UNAVAILABLE") {
+//       return res.status(400).json({ error: "Venue is unavailable for this sport" });
+//     }
+//     if (err.message === "SPORT_NOT_FOUND") {
+//       return res.status(400).json({ error: "Invalid sport name" });
+//     }
+//     if (err.message === "GROUP_NOT_FOUND" || err.code === "23503") {
+//       return res.status(400).json({ error: "Invalid group ID — group does not exist" });
+//     }
+//     if (err.message === "GROUP_TOO_LARGE") {
+//       return res.status(400).json({ error: "Group has more members than the max players allowed" });
+//     }
+//     if (err.message === "INVALID_TIME_FORMAT") {
+//       return res.status(400).json({ error: "startTime/endTime must be valid times" });
+//     }
+//     if (err.message === "END_NOT_AFTER_START") {
+//       return res.status(400).json({ error: "endTime must be after startTime" });
+//     }
+//     if (err.message === "DURATION_TOO_SHORT") {
+//       return res.status(400).json({
+//         error: `Match duration must be at least ${err.minDuration} minutes for ${err.sportName}.`,
+//       });
+//     }
+//     // Not routed through sendUnexpectedError: this catch already logs
+//     // unconditionally above (for the known-error branches too), so calling
+//     // the helper here would double-log. Just drop the err.message leak.
+//     return res.status(500).json({ error: "Failed to create match" });
+//   }
+// };
 
-/**
- * GET /matches/feed
- * Get matches for the user's home feed (swipe discovery).
- */
+// /**
+//  * GET /matches/feed
+//  * Get matches for the user's home feed (swipe discovery).
+//  */
 export const getMatchesFeed = async (req, res) => {
   const { sport, skill_level, match_type, visibility, page = 1, limit = 10 } = req.query;
 
@@ -642,5 +642,167 @@ export const dismissMatch = async (req, res) => {
       return res.status(404).json({ error: "Match not found" });
     }
     return res.status(500).json({ error: "Failed to dismiss match" });
+  }
+};
+
+export const createMatch = async (req, res) => {
+  const {
+    sportName,
+    title,
+    matchType,
+    matchDate,
+    startTime,
+    endTime,
+    timeFlexible,
+    maxPlayers,
+    skillLevel,
+    depositAmount,
+    visibility,
+    locationText,
+    city,
+    latitude,
+    longitude,
+    groupId,
+    venueId,
+  } = req.body;
+
+  if (!sportName) {
+    return res.status(400).json({ error: "sportName is required" });
+  }
+
+  if (
+    city != null &&
+    (typeof city !== "string" || city.trim().length > 100)
+  ) {
+    return res.status(400).json({
+      error: "city must be a string of 100 characters or fewer",
+    });
+  }
+
+  if (!matchDate) {
+    return res.status(400).json({ error: "matchDate is required" });
+  }
+
+  if (!timeFlexible && !startTime) {
+    return res.status(400).json({
+      error: "startTime is required when time is not flexible",
+    });
+  }
+
+  if (
+    venueId !== undefined &&
+    venueId !== null &&
+    (!Number.isInteger(Number(venueId)) || Number(venueId) < 1)
+  ) {
+    return res.status(400).json({
+      error: "venueId must be a positive integer",
+    });
+  }
+
+  if (!maxPlayers || maxPlayers < 1) {
+    return res.status(400).json({
+      error: "maxPlayers must be at least 1",
+    });
+  }
+
+  const validMatchTypes = ["casual", "competitive", "practice"];
+
+  if (matchType && !validMatchTypes.includes(matchType)) {
+    return res.status(400).json({
+      error: `matchType must be one of: ${validMatchTypes.join(", ")}`,
+    });
+  }
+
+  const validSkillLevels = ["beginner", "intermediate", "advanced"];
+
+  if (skillLevel && !validSkillLevels.includes(skillLevel)) {
+    return res.status(400).json({
+      error: `skillLevel must be one of: ${validSkillLevels.join(", ")}`,
+    });
+  }
+
+  const validVisibilities = ["public", "group_only", "private"];
+
+  if (visibility && !validVisibilities.includes(visibility)) {
+    return res.status(400).json({
+      error: `visibility must be one of: ${validVisibilities.join(", ")}`,
+    });
+  }
+
+  try {
+    const match = await createMatchService({
+      creatorId: req.userId,
+      sportName,
+      title: title || null,
+      matchType,
+      matchDate,
+      startTime: startTime || null,
+      endTime: endTime || null,
+      timeFlexible: !!timeFlexible,
+      maxPlayers,
+      skillLevel,
+      depositAmount,
+      visibility,
+      locationText,
+      city: typeof city === "string" ? city.trim() : null,
+      latitude,
+      longitude,
+      groupId: groupId || null,
+      venueId: venueId == null ? null : Number(venueId),
+    });
+
+    return res.status(201).json({ match });
+  } catch (err) {
+    console.error("Create match error:", err);
+
+    if (err.message === "VENUE_SPORT_UNAVAILABLE") {
+      return res.status(400).json({
+        error: "Venue is unavailable for this sport",
+      });
+    }
+
+    if (err.message === "SPORT_NOT_FOUND") {
+      return res.status(400).json({ error: "Invalid sport name" });
+    }
+
+    if (err.message === "GROUP_NOT_FOUND" || err.code === "23503") {
+      return res.status(400).json({
+        error: "Invalid group ID — group does not exist",
+      });
+    }
+
+    if (err.message === "GROUP_TOO_LARGE") {
+      return res.status(400).json({
+        error: "Group has more members than the max players allowed",
+      });
+    }
+
+    if (err.message === "INVALID_TIME_FORMAT") {
+      return res.status(400).json({
+        error: "startTime/endTime must be valid times",
+      });
+    }
+
+    if (err.message === "END_NOT_AFTER_START") {
+      return res.status(400).json({
+        error: "endTime must be after startTime",
+      });
+    }
+
+    if (err.message === "DURATION_TOO_SHORT") {
+      return res.status(400).json({
+        error: `Match duration must be at least ${err.minDuration} minutes for ${err.sportName}.`,
+      });
+    }
+
+    if (err.message === "CITY_TOO_LONG") {
+      return res.status(400).json({
+        error: "City must be 100 characters or fewer",
+      });
+    }
+
+    return res.status(500).json({
+      error: "Failed to create match",
+    });
   }
 };

@@ -135,6 +135,7 @@ export const createMatch = async ({
   depositAmount = 0,
   visibility = "public",
   locationText = null,
+  city = null,
   latitude = null,
   longitude = null,
   groupId = null,
@@ -158,6 +159,15 @@ export const createMatch = async ({
 
   const title = customTitle?.trim() || `${sportName} pickup`;
 
+
+const normalizedCity =
+  typeof city === "string"
+    ? city.trim().replace(/\s+/g, " ") || null
+    : null;
+
+if (normalizedCity && normalizedCity.length > 100) {
+  throw new Error("CITY_TOO_LONG");
+}
   // Validate group exists if groupId is provided
   // Supports both squad groups (groups table) and chat groups (conversations table)
   let validGroupId = null;
@@ -213,13 +223,13 @@ export const createMatch = async ({
           creator_id, sport_id, title, match_type,
           match_date, start_time, end_time, time_flexible,
           max_players, current_players, skill_level, deposit_amount,
-          visibility, location_text, latitude, longitude, group_id, venue_id
+          visibility, location_text, city, latitude, longitude, group_id, venue_id
         )
         VALUES (
           ${creatorId}, ${sportId}, ${title}, ${matchType},
           ${matchDate}, ${startTime}, ${endTime}, ${timeFlexible},
           ${maxPlayers}, ${groupMemberCount}, ${skillLevel}, ${depositAmount},
-          ${visibility}, ${locationText}, ${latitude}, ${longitude}, ${validGroupId}, ${venueId}
+          ${visibility}, ${locationText}, ${normalizedCity}, ${latitude}, ${longitude}, ${validGroupId}, ${venueId}
         )
         RETURNING *
       ),
@@ -264,16 +274,16 @@ export const createMatch = async ({
     rows = await sql`
       WITH new_match AS (
         INSERT INTO matches (
-          creator_id, sport_id, title, match_type,
-          match_date, start_time, end_time, time_flexible,
-          max_players, current_players, skill_level, deposit_amount,
-          visibility, location_text, latitude, longitude, group_id, venue_id
-        )
+  creator_id, sport_id, title, match_type,
+  match_date, start_time, end_time, time_flexible,
+  max_players, current_players, skill_level, deposit_amount,
+  visibility, location_text, city, latitude, longitude, group_id, venue_id
+)
         VALUES (
           ${creatorId}, ${sportId}, ${title}, ${matchType},
           ${matchDate}, ${startTime}, ${endTime}, ${timeFlexible},
           ${maxPlayers}, ${groupMemberCount}, ${skillLevel}, ${depositAmount},
-          ${visibility}, ${locationText}, ${latitude}, ${longitude}, ${null}, ${venueId}
+          ${visibility}, ${locationText}, ${normalizedCity}, ${latitude}, ${longitude}, ${null}, ${venueId}
         )
         RETURNING *
       ),
@@ -314,17 +324,17 @@ export const createMatch = async ({
     // ── Path 3: No group — just creator ──────────────────────────────────────
     rows = await sql`
       WITH new_match AS (
-        INSERT INTO matches (
-          creator_id, sport_id, title, match_type,
-          match_date, start_time, end_time, time_flexible,
-          max_players, current_players, skill_level, deposit_amount,
-          visibility, location_text, latitude, longitude, group_id, venue_id
-        )
+       INSERT INTO matches (
+  creator_id, sport_id, title, match_type,
+  match_date, start_time, end_time, time_flexible,
+  max_players, current_players, skill_level, deposit_amount,
+  visibility, location_text, city, latitude, longitude, group_id, venue_id
+)
         VALUES (
           ${creatorId}, ${sportId}, ${title}, ${matchType},
           ${matchDate}, ${startTime}, ${endTime}, ${timeFlexible},
           ${maxPlayers}, 1, ${skillLevel}, ${depositAmount},
-          ${visibility}, ${locationText}, ${latitude}, ${longitude}, ${null}, ${venueId}
+          ${visibility}, ${locationText}, ${normalizedCity}, ${latitude}, ${longitude}, ${null}, ${venueId}
         )
         RETURNING *
       ),
@@ -1511,6 +1521,7 @@ const formatMatch = (row) => ({
   depositAmount: Number(row.deposit_amount),
   visibility: row.visibility,
   locationText: row.location_text,
+  city: row.city ?? null,
   latitude: row.latitude,
   longitude: row.longitude,
   groupId: row.group_id,

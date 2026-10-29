@@ -12,6 +12,11 @@ const ERROR_MAP = {
   MATCH_NOT_OPEN: { status: 400, message: "Match is not open" },
   GROUP_ALREADY_LINKED: { status: 400, message: "This group is already linked to the match" },
   NOT_GROUP_ADMIN: { status: 403, message: "Only a group admin can request a merge" },
+GROUP_AT_CAPACITY: {
+  status: 400,
+  message:
+    "Your group has reached its member limit and cannot request a merge.",
+},
   GROUP_NOT_FOUND: { status: 404, message: "Group not found" },
   NOT_ENOUGH_SLOTS: { status: 400, message: "Not enough open slots for your group" },
   ALREADY_MERGED: { status: 409, message: "This group has already been merged" },
