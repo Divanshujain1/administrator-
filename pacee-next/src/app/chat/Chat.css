@@ -1020,35 +1020,46 @@
 
 
 
+/* Message row layout */
 .chat-message-row {
-
   display: flex;
-
   max-width: 78%;
-
   align-items: flex-end;
-
   gap: 8px;
-
 }
 
 
 
-.chat-message-row\.mine {
-
+/* Your messages: right side */
+.chat-message-row.mine {
   align-self: flex-end;
-
+  flex-direction: row-reverse;
 }
 
 
-
-.chat-message-row\.theirs {
-
+/* Other people's messages: left side */
+.chat-message-row.theirs {
   align-self: flex-start;
-
 }
 
+/* Your message bubble */
+.chat-message-row.mine .chat-message-bubble {
+  border-color: #f2d2c3;
+  border-radius: 14px 14px 4px 14px;
+  background: #fff0e8;
+}
 
+/* Their message bubble */
+.chat-message-row.theirs .chat-message-bubble {
+  border-color: #ece9e2;
+  border-radius: 14px 14px 14px 4px;
+  background: #fff;
+}
+
+/* Your timestamp */
+.chat-message-row.mine .chat-message-content time {
+  text-align: right;
+}
 
 .chat-message-avatar {
 
