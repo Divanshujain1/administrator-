@@ -1,8 +1,10 @@
+
 "use client";
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
+import Loader from "@/components/ui/Loader";
 import { authMessage } from "@/lib/auth";
 import {
   FORMAT_LABEL,
@@ -141,7 +143,7 @@ export default function PlayCallsPage() {
   if (!ready) {
     return (
       <main className="people-page">
-        <div className="people-loading">Loading…</div>
+        <Loader variant="page" label="Loading Play Calls..." />
       </main>
     );
   }
@@ -186,7 +188,7 @@ export default function PlayCallsPage() {
       <section className="section" style={{ paddingTop: 8 }}>
         <div className="container">
           {loading ? (
-            <div className="people-loading">Loading Play Calls…</div>
+            <Loader variant="section" label="Loading Play Calls..." />
           ) : error ? (
             <div className="people-deck-empty" style={{ margin: "0 auto" }}>
               <h3>Couldn’t load Play Calls</h3>

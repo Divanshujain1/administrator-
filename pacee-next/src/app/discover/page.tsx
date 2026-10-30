@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from "next/link";
@@ -7,6 +8,7 @@ import LocationControl from "@/components/LocationControl";
 import { useLocationPreference } from "@/components/LocationProvider";
 import ConnectionsPane from "@/components/people/ConnectionsPane";
 import SwipeDeck from "@/components/people/SwipeDeck";
+import Loader from "@/components/ui/Loader";
 import { ApiError } from "@/lib/api";
 import { authMessage } from "@/lib/auth";
 import {
@@ -217,7 +219,7 @@ export default function DiscoverPage() {
       <main className="people-page people-page-fit">
         {hero}
         <div className="people-body">
-          <div className="people-loading">Loading…</div>
+          <Loader variant="section" label="Loading discover..." />
         </div>
       </main>
     );
@@ -251,7 +253,7 @@ export default function DiscoverPage() {
         <div className="container people-body-inner">
           {tab === "discover" ? (
             loadingPlayers ? (
-              <div className="people-loading">Finding players…</div>
+              <Loader variant="section" label="Finding players..." />
             ) : error ? (
               <div className="people-deck-empty" style={{ margin: "0 auto" }}>
                 <h3>Couldn’t load players</h3>

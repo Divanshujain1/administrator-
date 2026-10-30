@@ -1,5 +1,6 @@
 "use client";
 
+import Loader from "@/components/ui/Loader";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import FilterBar from "@/components/FilterBar";
@@ -1230,7 +1231,11 @@ export default function PlayClient() {
                   onClick={() => void loadMyCreatedMatches()}
                   disabled={loadingCreatedMatches}
                 >
-                  {loadingCreatedMatches ? "Refreshing..." : "Refresh"}
+                  {loadingCreatedMatches ? (
+  <Loader variant="button" label="Refreshing..." />
+) : (
+  "Refresh"
+)}
                 </button>
               </div>
             </div>
@@ -1255,10 +1260,8 @@ export default function PlayClient() {
             )}
 
             {loadingCreatedMatches ? (
-              <p role="status" style={{ color: "#666" }}>
-                Loading your matches...
-              </p>
-            ) : visibleCreatedMatches.length === 0 ? (
+  <Loader variant="section" label="Loading your matches..." />
+) : visibleCreatedMatches.length === 0 ? (
               !createdMatchesError && (
                 <div className="empty-state">
                   <p>You haven't created any matches yet.</p>
@@ -1527,7 +1530,11 @@ export default function PlayClient() {
                   onClick={() => void loadMatches(page + 1, true)}
                   disabled={loadingMore}
                 >
-                  {loadingMore ? "Loading..." : "Load more"}
+                  {loadingMore ? (
+  <Loader variant="button" label="Loading..." />
+) : (
+  "Load more"
+)}
                 </button>
               )}
             </div>
@@ -1652,11 +1659,13 @@ export default function PlayClient() {
                                 match.currentPlayers >= match.maxPlayers
                               }
                             >
-                              {joining
-                                ? "Joining..."
-                                : match.currentPlayers >= match.maxPlayers
-                                  ? "Match full"
-                                  : "Join →"}
+                              {joining ? (
+  <Loader variant="button" label="Joining..." />
+) : match.currentPlayers >= match.maxPlayers ? (
+  "Match full"
+) : (
+  "Join →"
+)}
                             </button>
                           )}
                         </div>
@@ -1785,8 +1794,8 @@ export default function PlayClient() {
             )}
 
             {loadingSports ? (
-              <p role="status">Loading available sports...</p>
-            ) : (
+  <Loader variant="section" label="Loading available sports..." />
+) : (
               <form onSubmit={handleCreateMatch}>
                 <div className={carouselStyles.formGrid}>
                   <label
@@ -2029,7 +2038,11 @@ export default function PlayClient() {
                     className="btn btn-primary"
                     disabled={creatingMatch || sports.length === 0}
                   >
-                    {creatingMatch ? "Creating match..." : "Create Match"}
+                    {creatingMatch ? (
+  <Loader variant="button" label="Creating match..." />
+) : (
+  "Create Match"
+)}
                   </button>
                 </div>
               </form>

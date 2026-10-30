@@ -1,3 +1,4 @@
+
 "use client";
 
 import {
@@ -11,6 +12,7 @@ import {
 import Link from "next/link";
 import { useAuth } from "@/components/AuthProvider";
 import FilterDropdown from "@/components/FilterDropdown";
+import Loader from "@/components/ui/Loader";
 import { api } from "@/lib/api";
 import { getAuthToken } from "@/lib/auth";
 import {
@@ -50,11 +52,12 @@ type ApiEvent = {
   organizer?: string | null;
   skillLevel?: string | null;
   distanceKm?: number | null;
+  myRole?: "player" | "viewer" | null;
+  myPaymentStatus?: string | null;
 };
 
 type EventsResponse = {
   events: ApiEvent[];
-  /** Count of effectively open events for the current filters (not page size). */
   openTotal?: number;
   pagination: {
     page: number;
@@ -180,8 +183,6 @@ export default function EventsClient() {
           ];
         });
 
-        // Totals come with every list response — set on first page so the hero
-        // doesn't climb as infinite scroll appends more rows.
         if (!append) {
           const total =
             typeof data.pagination?.total === "number"
@@ -352,17 +353,14 @@ export default function EventsClient() {
           </div>
 
           {isRefreshing ? (
-            <p className="events-inline-status" role="status" aria-live="polite">
-              Refreshing…
-            </p>
+            <Loader variant="inline" label="Refreshing events..." />
           ) : null}
 
           {loading ? (
-            <div className="events-empty" role="status" aria-live="polite">
-              <h3>Loading events</h3>
-              <p>Finding what’s on near you.</p>
-            </div>
-          ) : error ? (
+  <div className="events-empty">
+    <Loader variant="section" label="Finding events near you..." />
+  </div>
+) : error ? (
             <div className="events-empty" role="alert">
               <h3>Unable to load events</h3>
               <p>{error}</p>
@@ -390,11 +388,21 @@ export default function EventsClient() {
                 {visibleEvents.map((event) => {
                   const openSpots = spotsLeft(event);
                   const distanceLabel = formatDistanceKm(event.distanceKm);
+
+                  const alreadyJoined =
+                    event.myRole === "player" || event.myRole === "viewer";
+
                   const unavailable =
                     event.status === "closed" ||
                     event.status === "cancelled" ||
                     event.status === "full" ||
                     openSpots === 0;
+
+                  const ctaLabel = alreadyJoined
+                    ? "View"
+                    : unavailable
+                      ? "View event"
+                      : "View & join";
 
                   return (
                     <Link
@@ -458,7 +466,7 @@ export default function EventsClient() {
                       </dl>
 
                       <span className="btn events-outline-btn events-browse-cta">
-                        {unavailable ? "View event" : "View & join"}
+                        {ctaLabel}
                       </span>
                     </Link>
                   );
@@ -490,7 +498,11 @@ export default function EventsClient() {
                     disabled={loadingMore}
                     onClick={() => void loadEvents(page + 1, true)}
                   >
-                    {loadingMore ? "Loading…" : "Load more"}
+                    {loadingMore ? (
+                      <Loader variant="button" label="Loading..." />
+                    ) : (
+                      "Load more"
+                    )}
                   </button>
                 </div>
               ) : null}

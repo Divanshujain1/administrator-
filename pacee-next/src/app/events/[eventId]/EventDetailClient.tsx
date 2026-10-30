@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import { api, ApiError } from "@/lib/api";
 import { getAuthToken } from "@/lib/auth";
+import Loader from "@/components/ui/Loader";
 import {
   buildGoogleCalendarUrl,
   buildIcsContent,
@@ -712,19 +713,19 @@ export default function EventDetailClient({
   }
 
   if (loading) {
-    return (
-      <main className="events-detail-page">
-        <section className="events-detail-hero">
-          <div className="container">
-            <Link href="/events" className="page-back-link events-back-link">
-              ← Back to Events
-            </Link>
-            <p className="events-detail-lead">Loading event…</p>
-          </div>
-        </section>
-      </main>
-    );
-  }
+  return (
+    <main className="events-detail-page">
+      <section className="events-detail-hero">
+        <div className="container">
+          <Link href="/events" className="page-back-link events-back-link">
+            ← Back to Events
+          </Link>
+          <Loader variant="section" label="Loading event details..." />
+        </div>
+      </section>
+    </main>
+  );
+}
 
   if (notFound) {
     return (
@@ -776,17 +777,20 @@ export default function EventDetailClient({
       ? `${current.description.slice(0, 160).trimEnd()}…`
       : current.description;
 
-  const primaryLabel = busy
-    ? myRole
-      ? "Updating…"
-      : "Registering…"
-    : myRole
-      ? "Cancel registration"
-      : unavailable
-        ? current.status === "closed" || current.status === "cancelled"
-          ? "Registration closed"
-          : "Event full"
-        : "Register as player";
+  const primaryLabel = busy ? (
+  <Loader
+    variant="button"
+    label={myRole ? "Updating..." : "Registering..."}
+  />
+) : myRole ? (
+  "Cancel registration"
+) : unavailable ? (
+  current.status === "closed" || current.status === "cancelled"
+    ? "Registration closed"
+    : "Event full"
+) : (
+  "Register as player"
+);
 
   const primaryDisabled = busy || (!myRole && unavailable);
   const primaryAction = () => {
@@ -1396,7 +1400,11 @@ export default function EventDetailClient({
                           disabled={busy || !form.consentAccepted}
                           onClick={() => void submitRegistration()}
                         >
-                          {busy ? "Opening checkout…" : "Pay with Razorpay"}
+                          {busy ? (
+  <Loader variant="button" label="Opening checkout..." />
+) : (
+  "Pay with Razorpay"
+)}
                         </button>
                       </div>
                     </div>
@@ -1417,11 +1425,13 @@ export default function EventDetailClient({
               <div className="events-registration-buttons">
                 {registerStep < 3 || !registrationNeedsPayment() ? (
                   <button type="submit" className="btn btn-primary" disabled={busy}>
-                    {busy
-                      ? "Submitting…"
-                      : registerStep < 3
-                        ? "Next"
-                        : "Complete registration"}
+                    {busy ? (
+  <Loader variant="button" label="Submitting..." />
+) : registerStep < 3 ? (
+  "Next"
+) : (
+  "Complete registration"
+)}
                   </button>
                 ) : null}
               </div>
@@ -1530,7 +1540,11 @@ export default function EventDetailClient({
                 disabled={busy || (isPaidRegistration && !cancelAgreeNoRefund)}
                 onClick={() => void handleCancelRegistration()}
               >
-                {busy ? "Cancelling…" : "Confirm cancel"}
+                {busy ? (
+  <Loader variant="button" label="Cancelling..." />
+) : (
+  "Confirm cancel"
+)}
               </button>
             </div>
           </div>

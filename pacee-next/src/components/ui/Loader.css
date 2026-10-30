@@ -1,0 +1,94 @@
+.pacee-loader {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: #242424;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.pacee-loader__spinner {
+  display: inline-block;
+  width: 22px;
+  height: 22px;
+  flex: 0 0 auto;
+  border: 2.5px solid rgba(255, 255, 255, 0.2);
+  border-top-color: #ff6b35;
+  border-right-color: #ff6b35;
+  border-radius: 50%;
+  animation: pacee-loader-spin 0.75s linear infinite;
+}
+
+.pacee-loader__label {
+  line-height: 1.4;
+}
+
+.pacee-loader--page {
+  min-height: 60vh;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.pacee-loader--page .pacee-loader__spinner {
+  width: 34px;
+  height: 34px;
+  border-width: 3px;
+}
+
+.pacee-loader--section {
+  min-height: 160px;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.pacee-loader--inline {
+  display: inline-flex;
+  min-height: 24px;
+}
+
+.pacee-loader--button {
+  display: inline-flex;
+  gap: 8px;
+  font: inherit;
+}
+
+.pacee-loader--button .pacee-loader__spinner {
+  width: 15px;
+  height: 15px;
+  border-width: 2px;
+}
+
+.pacee-loader--overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(10, 12, 16, 0.72);
+  backdrop-filter: blur(5px);
+}
+
+.pacee-loader__content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 28px 36px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 16px;
+  background: #171a20;
+}
+
+@keyframes pacee-loader-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pacee-loader__spinner {
+    animation-duration: 2s;
+  }
+}

@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from "next/link";
@@ -5,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import FilterDropdown from "@/components/FilterDropdown";
+import Loader from "@/components/ui/Loader";
 import { authMessage } from "@/lib/auth";
 import { EVENT_TYPE_LABELS, EVENT_TYPES, type EventTypeId } from "@/lib/events";
 import { DEFAULT_CITY, fetchVenueCities, readStoredCity } from "@/lib/location";
@@ -172,7 +174,7 @@ export default function CreateEventClient() {
     return (
       <main className="event-create">
         <div className="container event-create-shell">
-          <p className="event-create-loading">Loading…</p>
+          <Loader variant="section" label="Loading event form..." />
         </div>
       </main>
     );
@@ -325,7 +327,7 @@ export default function CreateEventClient() {
               ) : null}
               <div className="event-create-field event-create-field-full event-create-venue-meta">
                 {venuesLoading ? (
-                  <small>Loading available venues…</small>
+                  <Loader variant="inline" label="Loading available venues..." />
                 ) : venuesError ? (
                   <small className="warn">{venuesError} Enter a custom venue name to continue.</small>
                 ) : venues.length ? (
@@ -466,7 +468,11 @@ export default function CreateEventClient() {
 
           <div className="event-create-actions">
             <button type="submit" className="btn btn-primary" disabled={submitting}>
-              {submitting ? "Creating…" : "Create event"}
+              {submitting ? (
+                <Loader variant="button" label="Creating event..." />
+              ) : (
+                "Create event"
+              )}
             </button>
             <Link className="btn btn-ghost" href="/events">
               Cancel

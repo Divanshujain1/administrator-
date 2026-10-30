@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { api, ApiError } from "@/lib/api";
 import { getAuthToken } from "@/lib/auth";
-
+import Loader from "@/components/ui/Loader";
 /* ────────────────────────────────────────────────────────────────────────────
  * 1. API types — existing API contract preserved
  * ──────────────────────────────────────────────────────────────────────────── */
@@ -1957,7 +1957,11 @@ export default function GroupMergerUI() {
                 disabled={offersLoading}
                 onClick={() => refreshMergerOffers().catch(() => undefined)}
               >
-                {offersLoading ? "Refreshing…" : "Refresh live offers"}
+                {offersLoading ? (
+  <Loader variant="button" label="Refreshing offers..." />
+) : (
+  "Refresh live offers"
+)}
               </button>
             </div>
 
@@ -1993,7 +1997,11 @@ export default function GroupMergerUI() {
                     disabled={candidateLoading || anyBusy}
                     onClick={reloadCandidates}
                   >
-                    {candidateLoading ? "Checking…" : "Reload candidates"}
+                    {candidateLoading ? (
+  <Loader variant="button" label="Checking candidates..." />
+) : (
+  "Reload candidates"
+)}
                   </button>
                 ) : null}
               </div>
@@ -2008,7 +2016,11 @@ export default function GroupMergerUI() {
                     disabled={refreshing}
                     onClick={() => void loadData(true)}
                   >
-                    {refreshing ? "Refreshing…" : "Retry"}
+                    {refreshing ? (
+  <Loader variant="button" label="Refreshing matches..." />
+) : (
+  "Retry"
+)}
                   </button>
                 </div>
               ) : null}
@@ -2158,7 +2170,11 @@ export default function GroupMergerUI() {
                         disabled={candidateLoading || anyBusy}
                         onClick={reloadCandidates}
                       >
-                        {candidateLoading ? "Checking…" : "Retry candidates"}
+                        {candidateLoading ? (
+  <Loader variant="button" label="Checking candidates..." />
+) : (
+  "Retry candidates"
+)}
                       </button>
                     </div>
                   ) : null}
@@ -2195,11 +2211,8 @@ export default function GroupMergerUI() {
                   ) : activeCandidates ? (
                     <>
                       {candidateLoading ? (
-                        <div className="gm-live-copy" role="status">
-                          Refreshing candidates…
-                        </div>
-                      ) : null}
-
+  <Loader variant="inline" label="Refreshing candidates..." />
+) : null}
                       <div className="gm-live-grid">
                         {activeCandidates.candidates.map((candidate) => (
                           <CandidateCard
@@ -2258,7 +2271,11 @@ export default function GroupMergerUI() {
                       refreshMergerOffers().catch(() => undefined)
                     }
                   >
-                    {offersLoading ? "Refreshing…" : "Retry offers"}
+                    {offersLoading ? (
+  <Loader variant="button" label="Refreshing offers..." />
+) : (
+  "Retry offers"
+)}
                   </button>
                 </div>
               ) : null}
@@ -2280,10 +2297,8 @@ export default function GroupMergerUI() {
               ) : null}
 
               {offersLoading && offersLoaded ? (
-                <div className="gm-live-copy" role="status">
-                  Refreshing offers…
-                </div>
-              ) : null}
+  <Loader variant="inline" label="Refreshing offers..." />
+) : null}
 
               {mergerOffers.map((offer) => {
                 const view = describeOffer(offer, ownMatchIds);
@@ -2412,9 +2427,11 @@ export default function GroupMergerUI() {
                           disabled={offerDetailLoading !== null}
                           onClick={() => void openMergerOffer(offer.id)}
                         >
-                          {offerDetailLoading === offer.id
-                            ? "Loading details…"
-                            : "View offer details"}
+                          {offerDetailLoading === offer.id ? (
+  <Loader variant="button" label="Loading details..." />
+) : (
+  "View offer details"
+)}
                         </button>
 
                         {view.actionable ? (
@@ -2427,7 +2444,11 @@ export default function GroupMergerUI() {
                                 void decideMergerOffer(offer.id, "accept")
                               }
                             >
-                              {busyHere ? "Saving…" : "Accept merge"}
+                              {busyHere ? (
+  <Loader variant="button" label="Saving..." />
+) : (
+  "Accept merge"
+)}
                             </button>
 
                             <button
@@ -2521,11 +2542,13 @@ export default function GroupMergerUI() {
                       disabled={Boolean(creatingOfferFor)}
                       onClick={() => void createMergerOffer()}
                     >
-                      {creatingOfferFor
-                        ? "Sending offer…"
-                        : createError
-                          ? "Try sending again"
-                          : "Send merger offer"}
+                      {creatingOfferFor ? (
+  <Loader variant="button" label="Sending offer..." />
+) : createError ? (
+  "Try sending again"
+) : (
+  "Send merger offer"
+)}
                     </button>
                   </>
                 }
@@ -2639,11 +2662,13 @@ export default function GroupMergerUI() {
                           : cancelMergerOffer(confirm.offerId))
                       }
                     >
-                      {mergerActionId === confirm.offerId
-                        ? "Saving…"
-                        : confirm.kind === "decline"
-                          ? "Decline merger"
-                          : "Cancel offer"}
+                      {mergerActionId === confirm.offerId ? (
+  <Loader variant="button" label="Saving..." />
+) : confirm.kind === "decline" ? (
+  "Decline merger"
+) : (
+  "Cancel offer"
+)}
                     </button>
                   </>
                 }

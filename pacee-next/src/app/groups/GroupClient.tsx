@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import Loader from "@/components/ui/Loader";
 import { api } from "@/lib/api";
 import { getAuthToken } from "@/lib/auth";
 import GroupManagement from "@/app/play/GroupManagement";
@@ -100,10 +101,13 @@ export default function GroupsClient() {
 
       <div className="groups-page__content">
         {loading ? (
-          <div className="groups-page__state" role="status">
-            Loading your groups and matches...
-          </div>
-        ) : error ? (
+  <div className="groups-page__state">
+    <Loader
+      variant="section"
+      label="Loading your groups and matches..."
+    />
+  </div>
+) : error ? (
           <div className="groups-page__state groups-page__state--error">
             <p role="alert">{error}</p>
 

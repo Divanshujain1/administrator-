@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { CSSProperties, FormEvent } from "react";
 import Link from "next/link";
 import { api } from "@/lib/api";
+import Loader from "@/components/ui/Loader";
 import { getAuthToken } from "@/lib/auth";
 import { fetchMyGroups, type Group } from "@/lib/profile";
 
@@ -1068,7 +1069,11 @@ export default function CommunityGroupsUI() {
                   sourceGroupId === targetGroupId
                 }
               >
-                {busy ? "Processing…" : "Send merger proposal"}
+                {busy ? (
+  <Loader variant="button" label="Processing..." />
+) : (
+  "Send merger proposal"
+)}
               </button>
             </div>
           </form>
