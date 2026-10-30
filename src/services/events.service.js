@@ -207,16 +207,22 @@ function visibilityClause(viewer) {
 
 /**
  * List discoverable events with filters, distance, and sort.
+ * Status priority: open → closed → full.
+ * Existing nearest/soonest ordering is preserved within each status group.
  */
 export const listEvents = async (filters = {}, viewer = null) => {
+  const userId = viewer?.userId || null;
+
   const type =
     typeof filters.type === "string" && EVENT_TYPES.has(filters.type)
       ? filters.type
       : null;
+
   const city =
     typeof filters.city === "string" && filters.city.trim()
       ? filters.city.trim()
       : null;
+
   const sport =
     typeof filters.sport === "string" && filters.sport.trim()
       ? filters.sport.trim()
@@ -228,6 +234,7 @@ export const listEvents = async (filters = {}, viewer = null) => {
 
   const lat = Number(filters.lat);
   const lng = Number(filters.lng);
+
   const hasCoords =
     Number.isFinite(lat) &&
     lat >= -90 &&
@@ -236,9 +243,11 @@ export const listEvents = async (filters = {}, viewer = null) => {
     lng >= -180 &&
     lng <= 180;
 
-  let sort = filters.sort === "nearest" || filters.sort === "soonest"
-    ? filters.sort
-    : null;
+  let sort =
+    filters.sort === "nearest" || filters.sort === "soonest"
+      ? filters.sort
+      : null;
+
   if (!sort) sort = hasCoords ? "nearest" : "soonest";
   if (sort === "nearest" && !hasCoords) sort = "soonest";
 
@@ -255,14 +264,53 @@ export const listEvents = async (filters = {}, viewer = null) => {
     AND (${sport}::text IS NULL OR lower(s.name) = lower(${sport}))
   `;
 
+  // Status order: Open → Closed → Full.
+  // Past IST dates are treated as closed.
+  const statusPriority = sql`
+    CASE
+      WHEN e.event_date < (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date
+        THEN 1
+      WHEN e.status = 'full'
+        THEN 2
+      ELSE 0
+    END
+  `;
+
   const rows =
     sort === "nearest"
       ? await sql`
           SELECT
-            e.id, e.title, e.type, e.city, e.venue, e.event_date::text AS event_date, e.start_time, e.end_time,
-            e.capacity, e.fee_inr, e.description, e.status, e.visibility, e.company_domain,
-            e.organizer_name, e.skill_level, e.highlights, e.rules, e.latitude, e.longitude,
+            e.id,
+            e.title,
+            e.type,
+            e.city,
+            e.venue,
+            e.event_date::text AS event_date,
+            e.start_time,
+            e.end_time,
+            e.capacity,
+            e.fee_inr,
+            e.description,
+            e.status,
+            e.visibility,
+            e.company_domain,
+            e.organizer_name,
+            e.skill_level,
+            e.highlights,
+            e.rules,
+            e.latitude,
+            e.longitude,
             s.name AS sport_name,
+
+            (
+              SELECT er.role
+              FROM event_registrations er
+              WHERE er.event_id = e.id
+                AND er.user_id = ${userId}::uuid
+                AND er.cancelled_at IS NULL
+              LIMIT 1
+            ) AS my_role,
+
             (
               SELECT COUNT(*)::int
               FROM event_registrations er
@@ -270,20 +318,55 @@ export const listEvents = async (filters = {}, viewer = null) => {
                 AND er.cancelled_at IS NULL
                 AND er.role = 'player'
             ) AS registered_count,
+
             ${dist} AS distance_km
+
           FROM events e
           JOIN sports s ON s.id = e.sport_id
           WHERE ${filterSql}
-          ORDER BY distance_km ASC NULLS LAST, e.event_date ASC, e.start_time ASC
+
+          ORDER BY
+            ${statusPriority} ASC,
+            distance_km ASC NULLS LAST,
+            e.event_date ASC,
+            e.start_time ASC
+
           LIMIT ${limit}
           OFFSET ${offset}
         `
       : await sql`
           SELECT
-            e.id, e.title, e.type, e.city, e.venue, e.event_date::text AS event_date, e.start_time, e.end_time,
-            e.capacity, e.fee_inr, e.description, e.status, e.visibility, e.company_domain,
-            e.organizer_name, e.skill_level, e.highlights, e.rules, e.latitude, e.longitude,
+            e.id,
+            e.title,
+            e.type,
+            e.city,
+            e.venue,
+            e.event_date::text AS event_date,
+            e.start_time,
+            e.end_time,
+            e.capacity,
+            e.fee_inr,
+            e.description,
+            e.status,
+            e.visibility,
+            e.company_domain,
+            e.organizer_name,
+            e.skill_level,
+            e.highlights,
+            e.rules,
+            e.latitude,
+            e.longitude,
             s.name AS sport_name,
+
+            (
+              SELECT er.role
+              FROM event_registrations er
+              WHERE er.event_id = e.id
+                AND er.user_id = ${userId}::uuid
+                AND er.cancelled_at IS NULL
+              LIMIT 1
+            ) AS my_role,
+
             (
               SELECT COUNT(*)::int
               FROM event_registrations er
@@ -291,11 +374,18 @@ export const listEvents = async (filters = {}, viewer = null) => {
                 AND er.cancelled_at IS NULL
                 AND er.role = 'player'
             ) AS registered_count,
+
             ${dist} AS distance_km
+
           FROM events e
           JOIN sports s ON s.id = e.sport_id
           WHERE ${filterSql}
-          ORDER BY e.event_date ASC, e.start_time ASC
+
+          ORDER BY
+            ${statusPriority} ASC,
+            e.event_date ASC,
+            e.start_time ASC
+
           LIMIT ${limit}
           OFFSET ${offset}
         `;
@@ -307,7 +397,6 @@ export const listEvents = async (filters = {}, viewer = null) => {
     WHERE ${filterSql}
   `;
 
-  // Same visibility/type/city/sport filters; only currently open (not full/past/cancelled).
   const [openCountRow] = await sql`
     SELECT COUNT(*)::int AS total
     FROM events e
@@ -332,7 +421,6 @@ export const listEvents = async (filters = {}, viewer = null) => {
     },
   };
 };
-
 /**
  * Events the user has an active registration for (player or viewer).
  * Visibility still enforced — company-only leaks are blocked even via /mine.
