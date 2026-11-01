@@ -4,13 +4,14 @@ import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { api } from "@/lib/api";
 import { getAuthToken } from "@/lib/auth";
+import { fetchHomeEvents, fetchHomeVenues } from "@/lib/homeListings";
 import {
   formatEventDate,
   formatEventTime,
   spotsLeft,
   type PaceeEvent,
 } from "@/lib/events";
-import { fetchVenues, venueSportLabel, type Venue } from "@/lib/venues";
+import { venueSportLabel, type Venue } from "@/lib/venues";
 
 type TabId = "games" | "communities" | "events" | "venues";
 
@@ -233,24 +234,18 @@ export default function ActivityTabs({ children }: { children: ReactNode }) {
     let cancelled = false;
     void (async () => {
       try {
-        const token = await getAuthToken();
-
-        const eventsPromise = api<{ events?: PaceeEvent[] }>(
-          `/api/v1/events?${new URLSearchParams({
-            sort: "soonest",
-            limit: "8",
-            city: "Pune",
-          }).toString()}`,
-        ).then((data) =>
-          (Array.isArray(data.events) ? data.events : [])
-            .filter((e) => e.status === "open" || e.status === "full")
-            .slice(0, 4)
-            .map(mapEvent),
+        const eventsPromise = fetchHomeEvents("Pune", 8).then((list) =>
+          list.slice(0, 4).map(mapEvent),
         );
-
-        const venuesPromise = fetchVenues({ city: "Pune" }).then((list) =>
+        const venuesPromise = fetchHomeVenues("Pune").then((list) =>
           list.slice(0, 4).map((venue) => mapVenue(venue)),
         );
+        const tokenPromise = getAuthToken();
+        const [liveEvents, liveVenues, token] = await Promise.all([
+          eventsPromise,
+          venuesPromise,
+          tokenPromise,
+        ]);
 
         const gamesPromise = (async () => {
           if (!token) return [] as ActivityItem[];
@@ -282,13 +277,10 @@ export default function ActivityTabs({ children }: { children: ReactNode }) {
           }
         })();
 
-        const [liveEvents, liveVenues, liveGames, liveCommunities] =
-          await Promise.all([
-            eventsPromise,
-            venuesPromise,
-            gamesPromise,
-            communitiesPromise,
-          ]);
+        const [liveGames, liveCommunities] = await Promise.all([
+          gamesPromise,
+          communitiesPromise,
+        ]);
 
         if (cancelled) return;
         setEvents(liveEvents);

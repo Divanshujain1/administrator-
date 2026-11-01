@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import Reveal from "@/components/Reveal";
-import { fetchVenues, venueSportLabel, type Venue } from "@/lib/venues";
+import { fetchHomeVenues } from "@/lib/homeListings";
+import { venueSportLabel, type Venue } from "@/lib/venues";
 
 const THUMB_FALLBACKS = [
   "linear-gradient(135deg,#111,#555)",
@@ -19,7 +20,7 @@ export default function HomeVenueList() {
     let cancelled = false;
     void (async () => {
       try {
-        const list = await fetchVenues({ city: "Pune" });
+        const list = await fetchHomeVenues("Pune");
         if (!cancelled) setVenues(list.slice(0, 3));
       } catch {
         if (!cancelled) setVenues([]);

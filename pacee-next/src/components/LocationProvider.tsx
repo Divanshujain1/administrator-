@@ -7,6 +7,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -34,6 +35,7 @@ type LocationContextValue = {
   citiesLoading: boolean;
   citiesError: string;
   reloadCities: () => Promise<void>;
+  ensureCitiesLoaded: () => void;
 };
 
 const LocationContext = createContext<LocationContextValue | null>(null);
@@ -89,8 +91,10 @@ export function LocationProvider({ children }: { children: ReactNode }) {
   const [coords, setCoords] = useState<Coords | null>(null);
   const [geoStatus, setGeoStatus] = useState<GeoStatus>("idle");
   const [cities, setCities] = useState<string[]>(mergeCities([DEFAULT_CITY]));
-  const [citiesLoading, setCitiesLoading] = useState(true);
+  const [citiesLoading, setCitiesLoading] = useState(false);
   const [citiesError, setCitiesError] = useState("");
+  const citiesLoadedRef = useRef(false);
+  const citiesRequestRef = useRef<Promise<void> | null>(null);
 
   useEffect(() => {
     const stored = readStoredCity();
@@ -110,29 +114,34 @@ export function LocationProvider({ children }: { children: ReactNode }) {
   }, [auth?.profile?.city]);
 
   const reloadCities = useCallback(async () => {
+    if (citiesRequestRef.current) return citiesRequestRef.current;
     setCitiesLoading(true);
     setCitiesError("");
-
+    const request = (async () => {
+      try {
+        const list = await fetchVenueCities();
+        setCities(mergeCities(list));
+        citiesLoadedRef.current = true;
+      } catch (err) {
+        setCities(mergeCities([DEFAULT_CITY]));
+        setCitiesError(
+          err instanceof Error ? err.message : "Could not load cities.",
+        );
+        citiesLoadedRef.current = false;
+      } finally {
+        setCitiesLoading(false);
+      }
+    })();
+    citiesRequestRef.current = request;
     try {
-      const list = await fetchVenueCities();
-
-      // Keep backend-provided cities and append the existing requested options.
-      // Duplicate names are removed without changing the backend API.
-      setCities(mergeCities(list));
-    } catch (err) {
-      // The dropdown remains usable if the cities endpoint is unavailable.
-      setCities(mergeCities([DEFAULT_CITY]));
-      setCitiesError(
-        err instanceof Error ? err.message : "Could not load cities.",
-      );
+      await request;
     } finally {
-      setCitiesLoading(false);
+      if (citiesRequestRef.current === request) citiesRequestRef.current = null;
     }
   }, []);
 
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- Start the asynchronous city fetch when the provider mounts.
-    void reloadCities();
+  const ensureCitiesLoaded = useCallback(() => {
+    if (!citiesLoadedRef.current && !citiesRequestRef.current) void reloadCities();
   }, [reloadCities]);
 
   const setCity = useCallback((next: string) => {
@@ -184,6 +193,7 @@ export function LocationProvider({ children }: { children: ReactNode }) {
       citiesLoading,
       citiesError,
       reloadCities,
+      ensureCitiesLoaded,
     }),
     [
       city,
@@ -197,6 +207,7 @@ export function LocationProvider({ children }: { children: ReactNode }) {
       citiesLoading,
       citiesError,
       reloadCities,
+      ensureCitiesLoaded,
     ],
   );
 

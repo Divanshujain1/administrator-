@@ -11,6 +11,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { useAuth } from "@/components/AuthProvider";
 import { api } from "@/lib/api";
 import { getAuthToken } from "@/lib/auth";
 import {
@@ -195,6 +196,7 @@ function getErrorMessage(error: unknown) {
 }
 
 export default function ChatClient() {
+  const { profile } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
   const requestedConversationId = searchParams.get("conversation");
@@ -216,47 +218,18 @@ const [detailsError, setDetailsError] = useState("");
   const [messageError, setMessageError] = useState("");
   const [socketConnected, setSocketConnected] = useState(false);
   const [typingUser, setTypingUser] = useState("");
-  const [currentUserId, setCurrentUserId] = useState("");
+  const currentUserId = profile?.id || "";
   const [mobileChatOpen, setMobileChatOpen] = useState(false);
 
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const selectedIdRef = useRef<string | null>(selectedId);
-useEffect(() => {
-  let active = true;
-
-  async function loadCurrentUser() {
-    try {
-      const token = await getAuthToken();
-      if (!token) return;
-
-      const response = await api<unknown>("/api/v1/profile/me", {
-        token,
-      });
-
-      const root = asObject(response);
-      const profile = asObject(
-        root.profile ?? root.user ?? root.data ?? response
-      );
-
-      const id = asString(
-        profile.id ?? profile.userId ?? profile.user_id
-      );
-
-      if (active && id) {
-        setCurrentUserId(id);
-      }
-    } catch (error) {
-      console.error("Failed to load current chat user:", error);
-    }
-  }
-
-  void loadCurrentUser();
-
-  return () => {
-    active = false;
-  };
-}, []);
+  const currentUserIdRef = useRef(currentUserId);
+  const messagesRequestIdRef = useRef(0);
+  const conversationsRequestIdRef = useRef(0);
+  useEffect(() => {
+    currentUserIdRef.current = currentUserId;
+  }, [currentUserId]);
   const selectedConversation = useMemo(
     () => conversations.find((conversation) => conversation.id === selectedId) ?? null,
     [conversations, selectedId],
@@ -283,12 +256,14 @@ useEffect(() => {
   );
 
   const loadConversations = useCallback(async () => {
+    const requestId = ++conversationsRequestIdRef.current;
     setLoadingConversations(true);
     setError("");
 
     try {
       const token = await getAuthToken();
       if (!token) {
+        if (requestId !== conversationsRequestIdRef.current) return;
         router.push("/login");
         return;
       }
@@ -297,6 +272,8 @@ useEffect(() => {
         "/api/v1/chat/conversations",
         { token },
       );
+
+      if (requestId !== conversationsRequestIdRef.current) return;
 
       const items = extractArray(response, "conversations")
         .map(normalizeConversation)
@@ -312,13 +289,18 @@ useEffect(() => {
         return items[0]?.id ?? null;
       });
     } catch (loadError) {
-      setError(getErrorMessage(loadError));
+      if (requestId === conversationsRequestIdRef.current) {
+        setError(getErrorMessage(loadError));
+      }
     } finally {
-      setLoadingConversations(false);
+      if (requestId === conversationsRequestIdRef.current) {
+        setLoadingConversations(false);
+      }
     }
   }, [requestedConversationId, router]);
 
   const loadMessages = useCallback(async (conversationId: string) => {
+    const requestId = ++messagesRequestIdRef.current;
     setLoadingMessages(true);
     setMessageError("");
 
@@ -331,16 +313,24 @@ useEffect(() => {
         { token },
       );
 
+      if (requestId !== messagesRequestIdRef.current) return false;
+
       const items = extractArray(response, "messages")
         .map((item) => normalizeMessage(item, conversationId))
         .filter((item) => item.content);
 
       setMessages(items.reverse());
+      return true;
     } catch (loadError) {
-      setMessages([]);
-      setMessageError(getErrorMessage(loadError));
+      if (requestId === messagesRequestIdRef.current) {
+        setMessages([]);
+        setMessageError(getErrorMessage(loadError));
+      }
+      return false;
     } finally {
-      setLoadingMessages(false);
+      if (requestId === messagesRequestIdRef.current) {
+        setLoadingMessages(false);
+      }
     }
   }, []);
 
@@ -395,6 +385,8 @@ const openConversationDetails = async () => {
   const selectConversation = useCallback((conversationId: string) => {
     selectedIdRef.current = conversationId;
     setSelectedId(conversationId);
+    setMessages([]);
+    setLoadingMessages(true);
     setMobileChatOpen(true);
     setTypingUser("");
     setMessageError("");
@@ -405,26 +397,95 @@ const openConversationDetails = async () => {
   }, [selectedId]);
 
   useEffect(() => {
-    void loadConversations();
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (!cancelled) void loadConversations();
+    });
 
     return () => {
+      cancelled = true;
       if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
       disconnectChatSocket();
     };
   }, [loadConversations]);
 
   useEffect(() => {
+    let cancelled = false;
     if (!selectedId) {
-      setMessages([]);
-      return;
+      messagesRequestIdRef.current += 1;
+      queueMicrotask(() => {
+        if (!cancelled) setMessages([]);
+      });
+      return () => {
+        cancelled = true;
+      };
     }
 
-    void loadMessages(selectedId);
-    void markConversationRead(selectedId);
+    queueMicrotask(() => {
+      if (cancelled) return;
+      void (async () => {
+        const loaded = await loadMessages(selectedId);
+        if (loaded && !cancelled && selectedIdRef.current === selectedId) {
+          await markConversationRead(selectedId);
+        }
+      })();
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [selectedId, loadMessages, markConversationRead]);
 
   useEffect(() => {
     let mounted = true;
+    let activeSocket: ReturnType<typeof getChatSocket> = null;
+
+    const onConnect = () => setSocketConnected(true);
+    const onDisconnect = () => setSocketConnected(false);
+    const onNewMessage = (payload: unknown) => {
+      const incoming = normalizeMessage(payload);
+      if (!incoming.id || !incoming.content) return;
+
+      const conversationId = incoming.conversationId || asString(asObject(payload).conversation_id);
+      if (!conversationId) return;
+      incoming.conversationId = conversationId;
+
+      setConversations((current) => {
+        const exists = current.some((item) => item.id === conversationId);
+        if (!exists) return current;
+
+        return current
+          .map((item) => {
+            if (item.id !== conversationId) return item;
+            return {
+              ...item,
+              lastMessage: incoming,
+              lastMessageAt: incoming.createdAt,
+              unreadCount:
+                selectedIdRef.current === conversationId
+                  ? 0
+                  : item.unreadCount + (incoming.senderId === currentUserIdRef.current ? 0 : 1),
+            };
+          })
+          .sort((a, b) => new Date(b.lastMessageAt ?? 0).getTime() - new Date(a.lastMessageAt ?? 0).getTime());
+      });
+
+      if (selectedIdRef.current === conversationId) {
+        setMessages((current) => current.some((item) => item.id === incoming.id)
+          ? current
+          : [...current, incoming]);
+        void markConversationRead(conversationId);
+      }
+    };
+    const onUserTyping = (payload: unknown) => {
+      const item = asObject(payload);
+      if (asString(item.conversationId) !== selectedIdRef.current) return;
+      if (asString(item.userId) === currentUserIdRef.current) return;
+      setTypingUser("Someone is typing");
+    };
+    const onUserStoppedTyping = (payload: unknown) => {
+      const item = asObject(payload);
+      if (asString(item.conversationId) === selectedIdRef.current) setTypingUser("");
+    };
 
     const setupSocket = async () => {
       try {
@@ -434,68 +495,13 @@ const openConversationDetails = async () => {
         const socket = await connectChatSocket();
         if (!mounted) return;
 
+        activeSocket = socket;
         setSocketConnected(socket.connected);
-
-        socket.on("connect", () => setSocketConnected(true));
-        socket.on("disconnect", () => setSocketConnected(false));
-
-        socket.on("new_message", (payload: unknown) => {
-          const incoming = normalizeMessage(payload);
-          if (!incoming.id || !incoming.content) return;
-
-          const conversationId =
-            incoming.conversationId ??
-            asString(asObject(payload).conversation_id);
-
-          if (!conversationId) return;
-
-          setConversations((current) => {
-            const exists = current.some((item) => item.id === conversationId);
-            if (!exists) return current;
-
-            return current
-              .map((item) => {
-                if (item.id !== conversationId) return item;
-
-                return {
-                  ...item,
-                  lastMessage: incoming,
-                  lastMessageAt: incoming.createdAt,
-                  unreadCount:
-                    selectedIdRef.current === conversationId
-                      ? 0
-                      : item.unreadCount + (incoming.senderId === currentUserId ? 0 : 1),
-                };
-              })
-              .sort((a, b) => {
-                const aTime = new Date(a.lastMessageAt ?? 0).getTime();
-                const bTime = new Date(b.lastMessageAt ?? 0).getTime();
-                return bTime - aTime;
-              });
-          });
-
-          if (selectedIdRef.current === conversationId) {
-            setMessages((current) => {
-              if (current.some((item) => item.id === incoming.id)) return current;
-              return [...current, incoming];
-            });
-            void markConversationRead(conversationId);
-          }
-        });
-
-        socket.on("user_typing", (payload: unknown) => {
-          const item = asObject(payload);
-          if (asString(item.conversationId) !== selectedIdRef.current) return;
-          if (asString(item.userId) === currentUserId) return;
-          setTypingUser("Someone is typing");
-        });
-
-        socket.on("user_stopped_typing", (payload: unknown) => {
-          const item = asObject(payload);
-          if (asString(item.conversationId) === selectedIdRef.current) {
-            setTypingUser("");
-          }
-        });
+        socket.on("connect", onConnect);
+        socket.on("disconnect", onDisconnect);
+        socket.on("new_message", onNewMessage);
+        socket.on("user_typing", onUserTyping);
+        socket.on("user_stopped_typing", onUserStoppedTyping);
       } catch {
         if (mounted) setSocketConnected(false);
       }
@@ -505,8 +511,13 @@ const openConversationDetails = async () => {
 
     return () => {
       mounted = false;
+      activeSocket?.off("connect", onConnect);
+      activeSocket?.off("disconnect", onDisconnect);
+      activeSocket?.off("new_message", onNewMessage);
+      activeSocket?.off("user_typing", onUserTyping);
+      activeSocket?.off("user_stopped_typing", onUserStoppedTyping);
     };
-  }, [currentUserId, markConversationRead]);
+  }, [markConversationRead]);
 
   useEffect(() => {
     if (!selectedId) return;
@@ -529,19 +540,21 @@ const openConversationDetails = async () => {
     event.preventDefault();
 
     const content = draft.trim();
-    if (!content || !selectedId || sending) return;
+    const conversationId = selectedId;
+    if (!content || !conversationId || sending) return;
 
     setSending(true);
     setMessageError("");
 
     try {
       const socket = getChatSocket();
+      let sentMessage: Message | null = null;
 
       if (socket?.connected) {
-        await new Promise<void>((resolve, reject) => {
+        sentMessage = await new Promise<Message>((resolve, reject) => {
           socket.timeout(10000).emit(
             "send_message",
-            { conversationId: selectedId, content },
+            { conversationId, content },
             (timeoutError: Error | null, response: unknown) => {
               if (timeoutError) {
                 reject(new Error("Message could not be sent. Please try again."));
@@ -554,8 +567,8 @@ const openConversationDetails = async () => {
                 return;
               }
 
-              const sent = normalizeMessage(result.message, selectedId);
-              if (sent.id) {
+              const sent = normalizeMessage(result.message, conversationId);
+              if (sent.id && selectedIdRef.current === conversationId) {
                 setMessages((current) =>
                   current.some((item) => item.id === sent.id)
                     ? current
@@ -563,7 +576,7 @@ const openConversationDetails = async () => {
                 );
               }
 
-              resolve();
+              resolve(sent);
             },
           );
         });
@@ -572,7 +585,7 @@ const openConversationDetails = async () => {
         if (!token) throw new Error("Please sign in again.");
 
         const response = await api<unknown>(
-          `/api/v1/chat/conversations/${encodeURIComponent(selectedId)}/messages`,
+          `/api/v1/chat/conversations/${encodeURIComponent(conversationId)}/messages`,
           {
             method: "POST",
             token,
@@ -581,9 +594,10 @@ const openConversationDetails = async () => {
         );
 
         const root = asObject(response);
-        const sent = normalizeMessage(root.message ?? root.data ?? response, selectedId);
+        const sent = normalizeMessage(root.message ?? root.data ?? response, conversationId);
+        sentMessage = sent;
 
-        if (sent.content) {
+        if (sent.content && selectedIdRef.current === conversationId) {
           setMessages((current) =>
             sent.id && current.some((item) => item.id === sent.id)
               ? current
@@ -592,24 +606,22 @@ const openConversationDetails = async () => {
         }
       }
 
-      setDraft("");
-      setConversations((current) =>
-        current.map((item) =>
-          item.id === selectedId
-            ? {
-                ...item,
-                lastMessage: {
-                  id: `local-${Date.now()}`,
-                  content,
-                  createdAt: new Date().toISOString(),
-                  senderId: currentUserId,
-                  senderName: "You",
-                },
-                lastMessageAt: new Date().toISOString(),
-              }
-            : item,
-        ),
-      );
+      setDraft((current) => current === content ? "" : current);
+      const preview = sentMessage?.content
+        ? sentMessage
+        : {
+            id: `local-${Date.now()}`,
+            conversationId,
+            content,
+            createdAt: new Date().toISOString(),
+            senderId: currentUserId,
+            senderName: "You",
+          };
+      setConversations((current) => current
+        .map((item) => item.id === conversationId
+          ? { ...item, lastMessage: preview, lastMessageAt: preview.createdAt }
+          : item)
+        .sort((a, b) => new Date(b.lastMessageAt ?? 0).getTime() - new Date(a.lastMessageAt ?? 0).getTime()));
     } catch (sendError) {
       setMessageError(getErrorMessage(sendError));
     } finally {
@@ -833,7 +845,7 @@ const filterOptions: { value: ChatFilter; label: string }[] = [
                   </button>
                   <span className={`chat-live-status ${socketConnected ? "connected" : ""}`}>
                     <i />
-                    {socketConnected ? "Live" : "Connecting"}
+                    {socketConnected ? "Live" : "Offline · retrying"}
                   </span>
                 </header>
 {detailsOpen && (
@@ -1058,7 +1070,7 @@ const filterOptions: { value: ChatFilter; label: string }[] = [
                     />
                     <button
                       type="submit"
-                      disabled={!draft.trim() || sending}
+                      disabled={!draft.trim() || sending || loadingMessages}
                       aria-label="Send message"
                     >
                       {sending ? <span className="chat-send-spinner" /> : "Send"}

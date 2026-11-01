@@ -81,6 +81,7 @@ export default function LocationControl({
     citiesLoading,
     citiesError,
     reloadCities,
+    ensureCitiesLoaded,
   } = useLocationPreference();
 
   const [open, setOpen] = useState(false);
@@ -199,7 +200,10 @@ export default function LocationControl({
           aria-haspopup="dialog"
           aria-expanded={open}
           aria-controls={panelId}
-          onClick={() => setOpen((value) => !value)}
+          onClick={() => {
+            if (!open) ensureCitiesLoaded();
+            setOpen((value) => !value);
+          }}
         >
           <span className="location-trigger-icon" aria-hidden="true">
             <PinIcon />

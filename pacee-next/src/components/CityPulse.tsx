@@ -3,13 +3,11 @@
 import { useCallback, useEffect, useState } from "react";
 import Reveal from "@/components/Reveal";
 import HomeMapClient from "@/components/HomeMapClient";
-import { api } from "@/lib/api";
 import {
   buildCityPulse,
   type CityAreaPulse,
 } from "@/lib/cityPulse";
-import type { PaceeEvent } from "@/lib/events";
-import { fetchVenues } from "@/lib/venues";
+import { fetchHomeEvents, fetchHomeVenues } from "@/lib/homeListings";
 
 const POLL_MS = 45_000;
 
@@ -20,19 +18,10 @@ export default function CityPulse() {
 
   const load = useCallback(async () => {
     try {
-      const [eventsData, venues] = await Promise.all([
-        api<{ events?: PaceeEvent[] }>(
-          `/api/v1/events?${new URLSearchParams({
-            sort: "soonest",
-            limit: "40",
-            city: "Pune",
-          }).toString()}`,
-        ),
-        fetchVenues({ city: "Pune" }),
+      const [events, venues] = await Promise.all([
+        fetchHomeEvents("Pune", 40),
+        fetchHomeVenues("Pune"),
       ]);
-      const events = (Array.isArray(eventsData.events) ? eventsData.events : []).filter(
-        (e) => e.status === "open" || e.status === "full",
-      );
       const pulse = buildCityPulse(events, venues);
       setAreas(pulse);
       setActiveId((current) =>
@@ -46,11 +35,17 @@ export default function CityPulse() {
   }, []);
 
   useEffect(() => {
-    void load();
+    let active = true;
+    queueMicrotask(() => {
+      if (active) void load();
+    });
     const timer = window.setInterval(() => {
       void load();
     }, POLL_MS);
-    return () => window.clearInterval(timer);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
   }, [load]);
 
   const listAreas = areas.slice(0, 4);

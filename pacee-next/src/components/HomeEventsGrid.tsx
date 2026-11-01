@@ -197,7 +197,7 @@
 import Link from "next/link";
 import { useEffect, useState, type CSSProperties } from "react";
 import Reveal from "@/components/Reveal";
-import { api } from "@/lib/api";
+import { fetchHomeEvents } from "@/lib/homeListings";
 import {
   eventTypeLabel,
   formatEventDate,
@@ -206,10 +206,6 @@ import {
   spotsLeft,
   type PaceeEvent,
 } from "@/lib/events";
-
-type EventsResponse = {
-  events?: PaceeEvent[];
-};
 
 const SPORT_IMAGES: Record<string, string> = {
   football: "/assets/1_football.jpeg",
@@ -286,20 +282,9 @@ export default function HomeEventsGrid() {
 
     void (async () => {
       try {
-        const data = await api<EventsResponse>(
-          `/api/v1/events?${new URLSearchParams({
-            sort: "soonest",
-            limit: "8",
-            city: "Pune",
-          }).toString()}`,
-        );
+        const list = await fetchHomeEvents("Pune", 8);
 
         if (cancelled) return;
-
-        const list = (Array.isArray(data.events) ? data.events : []).filter(
-          (e) => e.status === "open" || e.status === "full",
-        );
-
         setEvents(list);
       } catch {
         if (!cancelled) setEvents([]);
