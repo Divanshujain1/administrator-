@@ -4,9 +4,11 @@ import {
   cancelEventHandler,
   cancelRegistrationHandler,
   createEventHandler,
+  eventPermissionsHandler,
   getEventHandler,
   listEventsHandler,
   listMyEventsHandler,
+  listEventRegistrationsHandler,
   patchEventHandler,
   registerHandler,
 } from "../controllers/events.controller.js";
@@ -121,6 +123,7 @@ router.post("/", requireAuth, createEventHandler);
  *         description: Missing or invalid token
  */
 router.get("/mine", requireAuth, listMyEventsHandler);
+router.get("/permissions", requireAuth, eventPermissionsHandler);
 
 /**
  * @swagger
@@ -162,6 +165,7 @@ router.get("/mine", requireAuth, listMyEventsHandler);
  *         description: Not the organiser
  */
 router.get("/:eventId", optionalAuth, getEventHandler);
+router.get("/:eventId/registrations", requireAuth, listEventRegistrationsHandler);
 router.patch("/:eventId", requireAuth, patchEventHandler);
 
 /**

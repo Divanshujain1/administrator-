@@ -20,6 +20,7 @@ export const toPublicProfile = (row, sportsRows = [], contextSportSkill = null) 
 
   return {
     id: row.user_id,
+    joinedAt: row.created_at ?? null,
     displayName,
     photoURL: row.photo_url ?? null,
     age: row.age ?? null,
@@ -31,6 +32,7 @@ export const toPublicProfile = (row, sportsRows = [], contextSportSkill = null) 
     reliabilityScore: row.reliability_score ?? 0,
     respectScore: row.respect_score ?? 0,
     matchesPlayed: row.matches_played ?? 0,
+    mutualConnectionsCount: row.mutual_connections_count ?? null,
     sports: sportsRows.map((s) => s.name),
     // Only present when the caller supplied sport context (see above).
     contextSportSkill: contextSportSkill

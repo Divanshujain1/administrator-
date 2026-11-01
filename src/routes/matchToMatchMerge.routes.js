@@ -69,7 +69,7 @@ router.get("/candidates/:matchId", requireAuth, getCandidates);
  * /api/v1/match-merge-offers:
  *   post:
  *     summary: Create a match-to-match merger offer
- *     description: The caller must organise one source match and the other match must have a different organiser. A valid offer reserves both matches and expires 20 minutes after creation using database time. Each organiser records an independent decision.
+ *     description: The caller must organise one source match and the other match must have a different organiser. A valid offer reserves both matches and expires 60 minutes after creation using database time. Each organiser records an independent decision.
  *     tags: [Match Merger]
  *     security:
  *       - bearerAuth: []
@@ -178,7 +178,7 @@ router.get("/:offerId", requireAuth, getMatchMergeOffer);
  * /api/v1/match-merge-offers/{offerId}/decision:
  *   post:
  *     summary: Record the caller organiser's decision
- *     description: Only a source match organiser can decide. Each organiser records their own accept or decline. Either decline ends the offer; both accepts atomically create a canonical match. Offers expire at expiresAt, 20 minutes after creation, according to database time.
+ *     description: Only a source match organiser can decide. Each organiser records their own accept or decline. Either decline ends the offer; both accepts atomically create a canonical match. Offers expire at expiresAt, 60 minutes after creation, according to database time.
  *     tags: [Match Merger]
  *     security:
  *       - bearerAuth: []

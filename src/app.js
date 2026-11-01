@@ -6,6 +6,7 @@ import swaggerUi from "swagger-ui-express";
 import { swaggerSpec } from "./config/swagger.js";
 import { checkOrigin } from "./config/corsOrigins.js";
 import { requestId } from "./middleware/requestId.middleware.js";
+import { healthHandler } from "./controllers/health.controller.js";
 
 import authRoutes from "./routes/auth.routes.js";
 import profileRoutes from "./routes/profile.routes.js";
@@ -23,7 +24,6 @@ import competitiveRatingRoutes from "./routes/competitiveRating.routes.js";
 import playCallsRoutes from "./routes/playCalls.routes.js";
 import blocksRoutes from "./routes/blocks.routes.js";
 import reportsRoutes from "./routes/reports.routes.js";
-import { sql } from "./config/db.js";
 import eventsRoutes from "./routes/events.routes.js";
 const app = express();
 
@@ -67,27 +67,7 @@ app.use("/api/docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 app.get("/api/docs.json", (_req, res) => res.json(swaggerSpec));
 
 // Root route — liveness, readiness & database connectivity
-app.get("/", async (req, res) => {
-  const health = {
-    message: "Welcome to PACEE API!",
-    liveness: { status: "alive", uptime: `${Math.floor(process.uptime())}s` },
-    readiness: { status: "ready" },
-    database: { status: "unknown" },
-    timestamp: new Date().toISOString(),
-  };
-
-  try {
-    const start = Date.now();
-    await sql`SELECT 1`;
-    health.database = { status: "connected", latencyMs: Date.now() - start };
-  } catch (err) {
-    health.readiness.status = "not_ready";
-    health.database = { status: "disconnected", error: err.message };
-  }
-
-  const statusCode = health.readiness.status === "ready" ? 200 : 503;
-  res.status(statusCode).json(health);
-});
+app.get("/", healthHandler);
 
 app.use("/api/v1/events", eventsRoutes);
 app.use("/api/v1/auth", authRoutes);

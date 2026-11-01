@@ -15,6 +15,7 @@ export const getGroupDetails = async (groupId) => {
     LEFT JOIN sports s ON s.id = g.sport_id
     LEFT JOIN group_members gm ON gm.group_id = g.id
     WHERE g.id = ${groupId}::uuid
+      AND g.merged_into_group_id IS NULL
     GROUP BY g.id, s.name
     LIMIT 1
   `;
@@ -37,8 +38,7 @@ export const getGroupDetails = async (groupId) => {
       p.city,
       p.bio,
       COALESCE(p.reliability_score, 0) AS reliability_score,
-      COALESCE(p.respect_score, 0) AS respect_score,
-      COALESCE(p.matches_played, 0) AS matches_played,
+      gm.joined_at,
       gm.role AS group_role,
       COALESCE(
         ARRAY_AGG(DISTINCT sp.name)
@@ -61,8 +61,7 @@ export const getGroupDetails = async (groupId) => {
       p.city,
       p.bio,
       p.reliability_score,
-      p.respect_score,
-      p.matches_played,
+      gm.joined_at,
       gm.role
     ORDER BY
       CASE WHEN gm.role = 'admin' THEN 0 ELSE 1 END,
@@ -84,11 +83,12 @@ export const getGroupDetails = async (groupId) => {
       photoURL: member.photo_url,
       city: member.city,
       bio: member.bio,
+      joinedAt: member.joined_at,
       sports: member.sports ?? [],
       role: member.group_role,
       reliabilityScore: Number(member.reliability_score ?? 0),
-      respectScore: Number(member.respect_score ?? 0),
-      matchesPlayed: Number(member.matches_played ?? 0),
+      respectScore: null,
+      matchesPlayed: null,
     })),
   };
 };

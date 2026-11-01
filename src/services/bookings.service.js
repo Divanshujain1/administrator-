@@ -1,5 +1,6 @@
 
 import { sql } from "../config/db.js";
+import { isOneHourSlotWithinVenueHours, isRealBookingDate } from "../utils/venueBookingValidation.js";
 
 // A booking that's still payment_status='pending' this long after creation is
 // treated as abandoned. Keep this value consistent with venues.service.js.
@@ -13,8 +14,26 @@ export const createBooking = async ({
   startTime,
   endTime,
 }) => {
+  if (!isRealBookingDate(bookingDate)) {
+    throw new Error("INVALID_BOOKING_DATE");
+  }
   if (startTime >= endTime) {
     throw new Error("End time must be after start time");
+  }
+
+  const venueRows = await sql`
+    SELECT open_time, close_time,
+      ${bookingDate}::date >= (NOW() AT TIME ZONE 'Asia/Kolkata')::date AS is_bookable_date
+    FROM venues
+    WHERE id = ${venueId} AND deleted_at IS NULL
+    LIMIT 1
+  `;
+  const venue = venueRows[0];
+  if (!venue || !venue.is_bookable_date) {
+    throw new Error("VENUE_UNAVAILABLE_FOR_BOOKING");
+  }
+  if (!isOneHourSlotWithinVenueHours(startTime, endTime, venue.open_time, venue.close_time)) {
+    throw new Error("INVALID_BOOKING_SLOT");
   }
 
   const sportCheck = await sql`

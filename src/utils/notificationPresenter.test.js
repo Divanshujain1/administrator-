@@ -36,3 +36,25 @@ test("match_request_accepted tap still goes to my-connections (regression)", () 
   const p = presentNotification({ ...base, type: "match_request_accepted", actionStatus: null });
   assert.equal(p.tap.screen, "my-connections");
 });
+
+test("group merger notifications navigate to Communities and expose no false actions", () => {
+  const p = presentNotification({ ...base, type: "group_merge_proposal" });
+  assert.deepEqual(p.tap, { screen: "communities", params: {} });
+  assert.deepEqual(p.actions, []);
+});
+
+test("new group member notification opens the linked conversation", () => {
+  const p = presentNotification({ ...base, type: "group_member_added", referenceId: "conversation-1" });
+  assert.deepEqual(p.tap, { screen: "conversation", params: { conversationId: "conversation-1" } });
+});
+
+test("bench notifications navigate to match management", () => {
+  const p = presentNotification({ ...base, type: "match_bench_invitation" });
+  assert.deepEqual(p.tap, { screen: "my-matches", params: {} });
+});
+
+test("weekly group session notifications open the Communities area", () => {
+  const p = presentNotification({ ...base, type: "group_session_scheduled", actionStatus: null });
+  assert.deepEqual(p.tap, { screen: "communities", params: {} });
+  assert.deepEqual(p.actions, []);
+});

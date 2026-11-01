@@ -42,6 +42,7 @@ import {
 } from "../utils/cloudinary.js";
 import { parseTimeToMinutes } from "../utils/matchDuration.js";
 import { sendUnexpectedError } from "../utils/errorResponse.js";
+import { validateImageUpload, validateImageUploads } from "../utils/imageValidation.js";
 
 /**
  * GET /profile/me
@@ -311,6 +312,8 @@ export const uploadProfilePhoto = async (req, res) => {
   if (!req.file) {
     return res.status(400).json({ error: "No image file provided." });
   }
+  const imageValidation = validateImageUpload(req.file);
+  if (!imageValidation.valid) return res.status(400).json({ error: imageValidation.error });
 
   try {
     const existingUrl = await getProfilePhotoUrl(userId);
@@ -409,6 +412,8 @@ export const uploadMyProfilePhotos = async (req, res) => {
   if (!Array.isArray(files) || files.length === 0) {
     return res.status(400).json({ error: "No image files provided." });
   }
+  const imageValidation = validateImageUploads(files);
+  if (!imageValidation.valid) return res.status(400).json({ error: imageValidation.error });
 
   try {
     const uploads = await uploadGalleryPhotos(files);
@@ -953,7 +958,7 @@ export const getProfileById = async (req, res) => {
   const { userId } = req.params;
 
   try {
-    const profile = await getPublicProfile(userId);
+    const profile = await getPublicProfile(userId, { viewerId: req.userId });
     if (!profile) return res.status(404).json({ error: "Profile not found" });
     return res.json({ profile });
   } catch (err) {

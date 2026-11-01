@@ -3,6 +3,8 @@ import {
   cancelRegistration,
   createEvent,
   getEventById,
+  getEventCreationPermissions,
+  listEventRegistrations,
   getViewerContext,
   listEvents,
   listMyEvents,
@@ -10,9 +12,20 @@ import {
   registerForEvent,
 } from "../services/events.service.js";
 import { sendUnexpectedError } from "../utils/errorResponse.js";
+import { notifyUser } from "../utils/notify.js";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+const notifyEventRegistrants = async (userIds, payload) => {
+  await Promise.all((userIds || []).map(async (userId) => {
+    try {
+      await notifyUser(userId, payload);
+    } catch {
+      console.error("Event notification delivery failed; primary event action remains committed.");
+    }
+  }));
+};
 
 function mapServiceError(res, err) {
   const code = err?.code || err?.message;
@@ -21,6 +34,8 @@ function mapServiceError(res, err) {
       return res.status(404).json({ error: "Event not found" });
     case "EVENT_CLOSED":
       return res.status(409).json({ error: "Registration is closed for this event" });
+    case "EVENT_START_IN_PAST":
+      return res.status(400).json({ error: "Event start must be in the future" });
     case "EVENT_CANCELLED":
       return res.status(409).json({ error: "This event has been cancelled" });
     case "EVENT_FULL":
@@ -80,6 +95,28 @@ export const listMyEventsHandler = async (req, res) => {
   }
 };
 
+export const eventPermissionsHandler = async (req, res) => {
+  try {
+    res.json(await getEventCreationPermissions(req.userId));
+  } catch (err) {
+    sendUnexpectedError(res, "eventPermissions error", err, "Failed to load event permissions");
+  }
+};
+
+export const listEventRegistrationsHandler = async (req, res) => {
+  const { eventId } = req.params;
+  if (!UUID_RE.test(eventId || "")) {
+    return res.status(404).json({ error: "Event not found" });
+  }
+  try {
+    const registrations = await listEventRegistrations(req.userId, eventId);
+    return res.json({ registrations });
+  } catch (err) {
+    if (mapServiceError(res, err)) return;
+    sendUnexpectedError(res, "listEventRegistrations error", err, "Failed to load registrations");
+  }
+};
+
 export const getEventHandler = async (req, res) => {
   const { eventId } = req.params;
   if (!UUID_RE.test(eventId || "")) {
@@ -117,8 +154,18 @@ export const patchEventHandler = async (req, res) => {
     return res.status(404).json({ error: "Event not found" });
   }
   try {
-    const event = await patchEvent(req.userId, eventId, req.body || {});
-    res.json({ event });
+    const result = await patchEvent(req.userId, eventId, req.body || {});
+    if (result.changed) {
+      await notifyEventRegistrants(result.affectedUserIds, {
+        type: "event_updated",
+        title: "Event details updated",
+        message: `The organizer updated details for “${result.event.title}”.`,
+        referenceId: eventId,
+        referenceType: "event",
+        actorId: req.userId,
+      });
+    }
+    res.json({ event: result.event });
   } catch (err) {
     if (mapServiceError(res, err)) return;
     sendUnexpectedError(res, "patchEvent error", err, "Failed to update event");
@@ -131,8 +178,18 @@ export const cancelEventHandler = async (req, res) => {
     return res.status(404).json({ error: "Event not found" });
   }
   try {
-    const event = await cancelEvent(req.userId, eventId);
-    res.json({ event });
+    const result = await cancelEvent(req.userId, eventId);
+    if (result.cancelledNow) {
+      await notifyEventRegistrants(result.affectedUserIds, {
+        type: "event_cancelled",
+        title: "Event cancelled",
+        message: `“${result.event?.title || "An event"}” has been cancelled by its organizer.`,
+        referenceId: eventId,
+        referenceType: "event",
+        actorId: req.userId,
+      });
+    }
+    res.json({ event: result.event });
   } catch (err) {
     if (mapServiceError(res, err)) return;
     sendUnexpectedError(res, "cancelEvent error", err, "Failed to cancel event");
@@ -147,8 +204,19 @@ export const registerHandler = async (req, res) => {
   const role =
     typeof req.body?.role === "string" ? req.body.role.trim().toLowerCase() : "player";
   try {
-    const result = await registerForEvent(req.userId, eventId, role);
-    res.status(201).json(result);
+    const result = await registerForEvent(req.userId, eventId, role, req.body || {});
+    if (result.notificationRecipientId && result.event?.myPaymentStatus !== "pending") {
+      await notifyEventRegistrants([result.notificationRecipientId], {
+        type: "event_registration",
+        title: "New event registration",
+        message: `A participant registered for “${result.event.title}”.`,
+        referenceId: eventId,
+        referenceType: "event",
+        actorId: req.userId,
+      });
+    }
+    const { notificationRecipientId: _notificationRecipientId, ...response } = result;
+    res.status(201).json(response);
   } catch (err) {
     if (mapServiceError(res, err)) return;
     // Unique violation race

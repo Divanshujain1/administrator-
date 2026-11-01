@@ -642,3 +642,56 @@ test("45. re-linking the same match is idempotent; linking a different match aft
   const row = (await sql`SELECT match_id FROM play_calls WHERE id = ${pc.id}`)[0];
   assert.equal(row.match_id, matchA.id);
 });
+
+test("46. withdrawing after the 24-hour expiry persists expiry instead of allowing a late transition", async (t) => {
+  if (!dbReachable) return t.skip("DB not reachable");
+  const pc = await createPlayCall(p1, p2, { sportId: badmintonSportId });
+  await sql`UPDATE play_calls SET expires_at = NOW() - INTERVAL '1 second' WHERE id = ${pc.id}`;
+
+  await assert.rejects(() => withdrawPlayCall(pc.id, p1), /PLAY_CALL_EXPIRED/);
+  const row = (await sql`SELECT status FROM play_calls WHERE id = ${pc.id}`)[0];
+  assert.equal(row.status, "expired");
+});
+
+test("47. a Play Call cannot be linked to a match for a different sport", async (t) => {
+  if (!dbReachable) return t.skip("DB not reachable");
+  const pc = await createPlayCall(p1, p2, { sportId: badmintonSportId });
+  await acceptPlayCall(pc.id, p2);
+  const match = await makeMatch(p1, { sportName: "Tennis" });
+
+  await assert.rejects(
+    () => linkPlayCallToMatch(pc.id, p1, match.id),
+    /MATCH_SPORT_MISMATCH/,
+  );
+});
+
+test("48. reading an accepted call repairs a missing planning conversation link", async (t) => {
+  if (!dbReachable) return t.skip("DB not reachable");
+  const pc = await createPlayCall(p1, p2, { sportId: badmintonSportId });
+  const accepted = await acceptPlayCall(pc.id, p2);
+  await sql`UPDATE play_calls SET conversation_id = NULL WHERE id = ${pc.id}`;
+
+  const recovered = await getPlayCallById(pc.id, p1);
+  assert.equal(recovered.status, "accepted");
+  assert.equal(recovered.conversationId, accepted.conversationId);
+  const row = (await sql`SELECT conversation_id FROM play_calls WHERE id = ${pc.id}`)[0];
+  assert.equal(row.conversation_id, accepted.conversationId);
+});
+
+test("49. simultaneous reciprocal creates resolve to one accepted Play Call", async (t) => {
+  if (!dbReachable) return t.skip("DB not reachable");
+  const results = await Promise.all([
+    createPlayCall(p1, p2, { sportId: badmintonSportId }),
+    createPlayCall(p2, p1, { sportId: badmintonSportId }),
+  ]);
+  assert.deepEqual(results.map((call) => call.status).sort(), ["accepted", "pending"]);
+  const rows = await sql`
+    SELECT status, conversation_id FROM play_calls
+    WHERE sport_id = ${badmintonSportId}
+      AND ((sender_id = ${p1} AND recipient_id = ${p2})
+        OR (sender_id = ${p2} AND recipient_id = ${p1}))
+  `;
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].status, "accepted");
+  assert.ok(rows[0].conversation_id);
+});

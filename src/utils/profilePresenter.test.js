@@ -23,11 +23,13 @@ const row = {
 const sportsRows = [{ name: "Football" }, { name: "Badminton" }];
 
 test("maps public fields to camelCase", () => {
-  const p = toPublicProfile(row, sportsRows);
+  const p = toPublicProfile({ ...row, created_at: "2026-01-15T00:00:00.000Z", mutual_connections_count: 2 }, sportsRows);
   assert.equal(p.id, "u1");
   assert.equal(p.displayName, "Ravi Sharma");
   assert.equal(p.city, "Pune");
   assert.equal(p.reliabilityScore, 92);
+  assert.equal(p.joinedAt, "2026-01-15T00:00:00.000Z");
+  assert.equal(p.mutualConnectionsCount, 2);
   assert.deepEqual(p.sports, ["Football", "Badminton"]);
 });
 

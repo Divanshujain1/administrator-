@@ -1,5 +1,8 @@
 import { sql } from "../config/db.js";
-import { validateMatchDuration } from "../utils/matchDuration.js";
+import { parseTimeToMinutes, validateMatchDuration } from "../utils/matchDuration.js";
+import { isValidMatchSkillLevel } from "../utils/matchSkillLevel.js";
+import { depositRupeesToPaise } from "../utils/matchDepositAmount.js";
+import { assertMatchCanBeEdited, assertMatchCapacity, assertMatchPriceChangeAllowed } from "../utils/matchLifecycle.js";
 
 /**
  * Resolve a sport name to its ID.
@@ -141,6 +144,12 @@ export const createMatch = async ({
   groupId = null,
   venueId = null,
 }) => {
+  assertMatchCapacity(maxPlayers, 0);
+  depositRupeesToPaise(depositAmount);
+  if (!isValidMatchSkillLevel(skillLevel)) {
+    throw new Error("INVALID_SKILL_LEVEL");
+  }
+
   const sportId = await resolveSportId(sportName);
   if (!sportId) throw new Error("SPORT_NOT_FOUND");
 
@@ -390,7 +399,20 @@ export const getMatchById = async (matchId, requesterId) => {
     WHERE m.id = ${matchId}
       AND (
         m.visibility = 'public'
-        OR m.visibility = 'group_only'
+        OR (
+          m.visibility = 'group_only'
+          AND (
+            EXISTS (
+              SELECT 1 FROM group_members gm
+              WHERE gm.group_id = m.group_id AND gm.user_id = ${requesterId}::uuid
+            )
+            OR EXISTS (
+              SELECT 1 FROM match_join_requests jr
+              WHERE jr.match_id = m.id AND jr.requester_id = ${requesterId}::uuid
+                AND jr.status = 'accepted'
+            )
+          )
+        )
         OR m.creator_id = ${requesterId}
       )
     LIMIT 1
@@ -412,6 +434,27 @@ export const getMatchById = async (matchId, requesterId) => {
   };
 };
 
+/** True only for a match creator or an accepted match participant. */
+export const canAccessMatchRealtime = async (matchId, userId) => {
+  const rows = await sql`
+    SELECT 1
+    FROM matches m
+    WHERE m.id = ${matchId}::uuid
+      AND (
+        m.creator_id = ${userId}::uuid
+        OR EXISTS (
+          SELECT 1
+          FROM match_join_requests jr
+          WHERE jr.match_id = m.id
+            AND jr.requester_id = ${userId}::uuid
+            AND jr.status = 'accepted'
+        )
+      )
+    LIMIT 1
+  `;
+  return rows.length > 0;
+};
+
 /**
  * Get the match feed for a user.
  *
@@ -427,8 +470,11 @@ export const getMatchById = async (matchId, requesterId) => {
  */
 export const getMatchesFeed = async (
   userId,
-  { sport, skillLevel, matchType, visibility, limit = 10, page = 1 },
+  { sport, skillLevel, matchType, visibility, sort = "soonest", latitude = null, longitude = null, limit = 10, page = 1 },
 ) => {
+  const validCoordinate = (value, min, max) => value !== null && value !== "" && value !== undefined && Number.isFinite(Number(value)) && Number(value) >= min && Number(value) <= max;
+  if (!["soonest", "nearest", "reliable_organizer"].includes(sort)) throw new Error("INVALID_MATCH_SORT");
+  if (sort === "nearest" && (!validCoordinate(latitude, -90, 90) || !validCoordinate(longitude, -180, 180))) throw new Error("MATCH_SORT_COORDINATES_REQUIRED");
   const offset = (page - 1) * limit;
 
   // Build WHERE conditions dynamically
@@ -440,7 +486,20 @@ export const getMatchesFeed = async (
     AND m.id NOT IN (SELECT match_id FROM match_join_requests WHERE requester_id = ${userId})
     AND (
       m.visibility = 'public'
-      OR m.visibility = 'group_only'
+      OR (
+        m.visibility = 'group_only'
+        AND (
+          EXISTS (
+            SELECT 1 FROM group_members gm
+            WHERE gm.group_id = m.group_id AND gm.user_id = ${userId}::uuid
+          )
+          OR EXISTS (
+            SELECT 1 FROM match_join_requests jr
+            WHERE jr.match_id = m.id AND jr.requester_id = ${userId}::uuid
+              AND jr.status = 'accepted'
+          )
+        )
+      )
     )
   `;
 
@@ -467,9 +526,25 @@ export const getMatchesFeed = async (
     conditions = sql`${conditions} AND m.visibility = ${visibility}`;
   }
 
+  const matchLatitude = sql`CASE WHEN m.latitude IS NOT NULL AND m.longitude IS NOT NULL THEN m.latitude ELSE v.location[1] END`;
+  const matchLongitude = sql`CASE WHEN m.latitude IS NOT NULL AND m.longitude IS NOT NULL THEN m.longitude ELSE v.location[0] END`;
+  const distanceExpression = sort === "nearest" ? sql`CASE
+    WHEN ${matchLatitude} IS NULL OR ${matchLongitude} IS NULL THEN NULL
+    ELSE 6371 * 2 * ASIN(SQRT(LEAST(1, POWER(SIN(RADIANS(${matchLatitude} - ${Number(latitude)}) / 2), 2)
+      + COS(RADIANS(${Number(latitude)})) * COS(RADIANS(${matchLatitude}))
+      * POWER(SIN(RADIANS(${matchLongitude} - ${Number(longitude)}) / 2), 2)))) END` : sql`NULL`;
+  const orderExpression = sort === "nearest"
+    ? sql`distance_km ASC NULLS LAST, m.match_date ASC, m.start_time ASC, m.id ASC`
+    : sort === "reliable_organizer"
+      ? sql`organizer_reliability DESC NULLS LAST, m.match_date ASC, m.start_time ASC, m.id ASC`
+      : sql`m.match_date ASC, m.start_time ASC, m.id ASC`;
+
   const rows = await sql`
     SELECT
       m.*,
+      ${distanceExpression} AS distance_km,
+      CASE WHEN EXISTS (SELECT 1 FROM match_attendance ma WHERE ma.user_id = m.creator_id)
+        THEN p.reliability_score ELSE NULL END AS organizer_reliability,
       s.name AS sport_name,
       COALESCE(NULLIF(TRIM(COALESCE(p.first_name, '') || ' ' || COALESCE(p.last_name, '')), ''), u.display_name) AS creator_display_name,
       u.photo_url AS creator_photo_url,
@@ -481,8 +556,9 @@ export const getMatchesFeed = async (
     JOIN users u ON u.id = m.creator_id
     LEFT JOIN profiles p ON p.user_id = m.creator_id
     LEFT JOIN groups g ON g.id = m.group_id
+    LEFT JOIN venues v ON v.id = m.venue_id
     WHERE ${conditions}
-    ORDER BY m.match_date ASC, m.start_time ASC
+    ORDER BY ${orderExpression}
     LIMIT ${limit} OFFSET ${offset}
   `;
 
@@ -505,7 +581,9 @@ export const getMatchesFeed = async (
       displayName: row.creator_display_name,
       photoUrl: row.creator_photo_url,
       skillLevel: row.creator_skill_level,
+      reliabilityScore: row.organizer_reliability == null ? null : Number(row.organizer_reliability),
     },
+    distanceKm: row.distance_km == null ? null : Number(row.distance_km),
   }));
 
   return {
@@ -757,13 +835,15 @@ export const getRecentMatchesForUser = (userId, limit = 4) =>
  * Update a match (creator-only, partial update).
  */
 export const updateMatch = async (matchId, creatorId, fields) => {
-  // Verify ownership — also pulls the sport name + current start/end time so
+  // Verify ownership — also pulls the sport name + current match date/time so
   // a partial update (e.g. only endTime changed) can be validated against
   // the EFFECTIVE post-update duration, not just whichever field happened
-  // to be sent. Sport itself is not editable via this API, so it's always
-  // the existing one.
+  // to be sent.
   const existing = await sql`
-    SELECT m.id, m.status, m.merged_into_match_id, s.name AS sport_name, m.start_time, m.end_time
+    SELECT m.*, s.name AS sport_name,
+           (m.match_date < (NOW() AT TIME ZONE 'Asia/Kolkata')::date OR
+            (m.match_date = (NOW() AT TIME ZONE 'Asia/Kolkata')::date AND
+             (m.time_flexible OR m.start_time <= (NOW() AT TIME ZONE 'Asia/Kolkata')::time))) AS has_started
     FROM matches m
     JOIN sports s ON s.id = m.sport_id
     WHERE m.id = ${matchId} AND m.creator_id = ${creatorId}
@@ -772,6 +852,8 @@ export const updateMatch = async (matchId, creatorId, fields) => {
   if (existing.length === 0) return null;
 
   const {
+    title,
+    sportName,
     matchType,
     matchDate,
     startTime,
@@ -786,49 +868,164 @@ export const updateMatch = async (matchId, creatorId, fields) => {
     longitude,
     groupId,
     venueId,
+    city,
   } = fields;
 
-  if (venueId !== undefined && venueId !== null) {
+  if (existing[0].status === "merged") {
+    const error = new Error("MATCH_ALREADY_MERGED");
+    error.canonicalMatchId = existing[0].merged_into_match_id;
+    throw error;
+  }
+  assertMatchCanBeEdited(existing[0]);
+  if (title !== undefined && (typeof title !== "string" || !title.trim() || title.trim().length > 120)) {
+    throw new Error("INVALID_MATCH_TITLE");
+  }
+  if (matchType !== undefined && !["casual", "competitive", "practice"].includes(matchType)) throw new Error("INVALID_MATCH_TYPE");
+  if (visibility !== undefined && !["public", "group_only", "private"].includes(visibility)) throw new Error("INVALID_VISIBILITY");
+  if (timeFlexible !== undefined && typeof timeFlexible !== "boolean") throw new Error("INVALID_TIME_FLEXIBLE");
+  if (city !== undefined && (typeof city !== "string" || !city.trim() || city.trim().length > 100)) throw new Error("INVALID_CITY");
+  if (locationText !== undefined && (typeof locationText !== "string" || locationText.trim().length > 250)) throw new Error("INVALID_LOCATION");
+  if (matchDate !== undefined) {
+    let validDate = false;
+    if (typeof matchDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(matchDate)) {
+      const parsedDate = new Date(`${matchDate}T00:00:00.000Z`);
+      validDate = !Number.isNaN(parsedDate.getTime()) && parsedDate.toISOString().slice(0, 10) === matchDate;
+    }
+    if (!validDate) throw new Error("INVALID_MATCH_DATE");
+  }
+  let sportId = existing[0].sport_id;
+  let effectiveSportName = existing[0].sport_name;
+  if (sportName !== undefined) {
+    if (typeof sportName !== "string" || !sportName.trim()) throw new Error("SPORT_NOT_FOUND");
+    sportId = await resolveSportId(sportName.trim());
+    if (!sportId) throw new Error("SPORT_NOT_FOUND");
+    effectiveSportName = sportName.trim();
+  }
+  if (maxPlayers !== undefined) assertMatchCapacity(maxPlayers, existing[0].current_players);
+
+  if (skillLevel !== undefined && skillLevel !== null && !isValidMatchSkillLevel(skillLevel)) {
+    throw new Error("INVALID_SKILL_LEVEL");
+  }
+  if (depositAmount !== undefined && depositAmount !== null) {
+    const updatedDepositPaise = depositRupeesToPaise(depositAmount);
+    if (updatedDepositPaise !== depositRupeesToPaise(existing[0].deposit_amount)) {
+      const activePayments = await sql`
+        SELECT
+          EXISTS (
+            SELECT 1 FROM match_deposit_payments
+            WHERE match_id = ${matchId}
+              AND payment_status IN ('creating', 'created', 'paid')
+              AND refund_status <> 'refunded'
+          ) AS has_active_payment,
+          EXISTS (
+            SELECT 1 FROM match_join_requests
+            WHERE match_id = ${matchId} AND status IN ('pending', 'accepted', 'bench_invited')
+          ) AS has_active_join_request
+      `;
+      assertMatchPriceChangeAllowed({
+        hasActivePayment: activePayments[0]?.has_active_payment,
+        hasActiveJoinRequest: activePayments[0]?.has_active_join_request,
+      });
+    }
+  }
+
+  const effectiveVenueId = venueId ?? existing[0].venue_id;
+  if (effectiveVenueId !== null && (venueId !== undefined || sportName !== undefined)) {
     const venueRows = await sql`
       SELECT 1 FROM venues v JOIN venue_sports vs ON vs.venue_id = v.id
-      WHERE v.id = ${venueId} AND v.deleted_at IS NULL AND vs.sport_id = (SELECT sport_id FROM matches WHERE id = ${matchId}) LIMIT 1
+      WHERE v.id = ${effectiveVenueId} AND v.deleted_at IS NULL AND vs.sport_id = ${sportId} LIMIT 1
     `;
     if (!venueRows.length) throw new Error("VENUE_SPORT_UNAVAILABLE");
   }
 
   // Duration is always derived from the effective start/end time, never
   // trusted from a client-supplied field — same rule as createMatch.
-  if (existing[0].status === "merged") {
-    const error = new Error("MATCH_ALREADY_MERGED");
-    error.canonicalMatchId = existing[0].merged_into_match_id;
-    throw error;
-  }
   const effectiveStartTime = startTime ?? existing[0].start_time;
   const effectiveEndTime = endTime ?? existing[0].end_time;
-  validateMatchDuration(existing[0].sport_name, effectiveStartTime, effectiveEndTime);
+  if (parseTimeToMinutes(effectiveStartTime) === null) throw new Error("INVALID_TIME_FORMAT");
+  validateMatchDuration(effectiveSportName, effectiveStartTime, effectiveEndTime);
+  const effectiveMatchDate = matchDate ?? formatDateOnly(existing[0].match_date);
+  const effectiveTimeFlexible = timeFlexible ?? existing[0].time_flexible;
+  const [effectiveDateStatus] = await sql`
+    SELECT (
+      ${effectiveMatchDate}::date < (NOW() AT TIME ZONE 'Asia/Kolkata')::date
+      OR (
+        ${effectiveMatchDate}::date = (NOW() AT TIME ZONE 'Asia/Kolkata')::date
+        AND (${effectiveTimeFlexible}::boolean OR ${effectiveStartTime}::time <= (NOW() AT TIME ZONE 'Asia/Kolkata')::time)
+      )
+    ) AS has_started
+  `;
+  if (effectiveDateStatus?.has_started) throw new Error("MATCH_ALREADY_STARTED");
 
   const rows = await sql`
     UPDATE matches SET
+      title         = COALESCE(${title?.trim() ?? null}, title),
+      sport_id      = COALESCE(${sportName !== undefined ? sportId : null}, sport_id),
       match_type    = COALESCE(${matchType ?? null},    match_type),
       match_date    = COALESCE(${matchDate ?? null},    match_date),
       start_time    = COALESCE(${startTime ?? null},    start_time),
-      end_time      = COALESCE(${endTime ?? null},      end_time),
+      end_time      = CASE WHEN ${endTime !== undefined} THEN ${endTime || null} ELSE end_time END,
       time_flexible = COALESCE(${timeFlexible ?? null}, time_flexible),
       max_players   = COALESCE(${maxPlayers ?? null},   max_players),
       skill_level   = COALESCE(${skillLevel ?? null},   skill_level),
       deposit_amount = COALESCE(${depositAmount ?? null}, deposit_amount),
       visibility    = COALESCE(${visibility ?? null},   visibility),
       location_text = COALESCE(${locationText ?? null}, location_text),
+      city          = COALESCE(${city?.trim() ?? null},  city),
       latitude      = COALESCE(${latitude ?? null},     latitude),
       longitude     = COALESCE(${longitude ?? null},    longitude),
       group_id      = COALESCE(${groupId ?? null},      group_id),
       venue_id      = COALESCE(${venueId ?? null},      venue_id),
       updated_at    = NOW()
     WHERE id = ${matchId} AND creator_id = ${creatorId} AND status <> 'merged'
+      AND (
+        ${depositAmount === undefined || depositAmount === null || depositRupeesToPaise(depositAmount) === depositRupeesToPaise(existing[0].deposit_amount)}
+        OR (
+          NOT EXISTS (
+            SELECT 1 FROM match_deposit_payments
+            WHERE match_id = ${matchId}
+              AND payment_status IN ('creating', 'created', 'paid')
+              AND refund_status <> 'refunded'
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM match_join_requests
+            WHERE match_id = ${matchId} AND status IN ('pending', 'accepted', 'bench_invited')
+          )
+        )
+      )
     RETURNING *
   `;
 
-  return rows[0] ? formatMatch(rows[0]) : null;
+  if (!rows[0] && depositAmount !== undefined && depositAmount !== null) throw new Error("MATCH_PRICE_LOCKED");
+  if (!rows[0]) return null;
+
+  const prior = existing[0];
+  const changedFields = [];
+  const markChanged = (field, changed) => { if (changed) changedFields.push(field); };
+  markChanged("title", title !== undefined && title.trim() !== prior.title);
+  markChanged("sport", sportName !== undefined && String(sportId) !== String(prior.sport_id));
+  markChanged("matchType", matchType !== undefined && matchType !== prior.match_type);
+  markChanged("matchDate", matchDate !== undefined && matchDate !== formatDateOnly(prior.match_date));
+  markChanged("startTime", startTime !== undefined && startTime.slice(0, 5) !== String(prior.start_time ?? "").slice(0, 5));
+  markChanged("endTime", endTime !== undefined && (endTime ? endTime.slice(0, 5) : null) !== (prior.end_time ? String(prior.end_time).slice(0, 5) : null));
+  markChanged("timeFlexible", timeFlexible !== undefined && timeFlexible !== prior.time_flexible);
+  markChanged("skillLevel", skillLevel !== undefined && skillLevel !== prior.skill_level);
+  markChanged("depositAmount", depositAmount !== undefined && depositAmount !== null && depositRupeesToPaise(depositAmount) !== depositRupeesToPaise(prior.deposit_amount));
+  markChanged("maxPlayers", maxPlayers !== undefined && Number(maxPlayers) !== Number(prior.max_players));
+  markChanged("visibility", visibility !== undefined && visibility !== prior.visibility);
+  markChanged("locationText", locationText !== undefined && locationText.trim() !== (prior.location_text ?? ""));
+  markChanged("city", city !== undefined && city.trim() !== (prior.city ?? ""));
+  markChanged("venue", venueId !== undefined && Number(venueId) !== Number(prior.venue_id));
+  markChanged("location", (latitude !== undefined && Number(latitude) !== Number(prior.latitude)) || (longitude !== undefined && Number(longitude) !== Number(prior.longitude)));
+  markChanged("group", groupId !== undefined && groupId !== prior.group_id);
+  return { match: formatMatch(rows[0]), changedFields };
+};
+
+export const getAcceptedMatchPlayerIds = async (matchId) => {
+  const rows = await sql`
+    SELECT requester_id FROM match_join_requests WHERE match_id = ${matchId} AND status = 'accepted'
+  `;
+  return rows.map((row) => row.requester_id);
 };
 
 /**
@@ -866,45 +1063,215 @@ export const cancelMatch = async (matchId, creatorId) => {
 
 /**
  * Create a join request (swipe right).
+ * First 2 requests per week are free. After that, a paid ₹30
+ * commitment deposit is required.
  */
 export const createJoinRequest = async (matchId, requesterId) => {
-  // Validate match exists and is open
   const matchRows = await sql`
-    SELECT id, creator_id, status, current_players, max_players, title, sport_id
-    FROM matches WHERE id = ${matchId} LIMIT 1
+    SELECT id, creator_id, status, current_players, max_players, title, sport_id,
+           deposit_amount, visibility, group_id
+    FROM matches
+    WHERE id = ${matchId}
+    LIMIT 1
   `;
+
   if (matchRows.length === 0) throw new Error("MATCH_NOT_FOUND");
 
   const match = matchRows[0];
-  if (match.creator_id === requesterId) throw new Error("CANNOT_JOIN_OWN_MATCH");
-  if (match.status !== "open") throw new Error("MATCH_NOT_OPEN");
-  if (match.current_players >= match.max_players) throw new Error("MATCH_FULL");
 
-  // Check for existing request
-  const existingReq = await sql`
-    SELECT id, status FROM match_join_requests
+  if (match.creator_id === requesterId) {
+    throw new Error("CANNOT_JOIN_OWN_MATCH");
+  }
+
+  if (match.status !== "open") {
+    throw new Error("MATCH_NOT_OPEN");
+  }
+
+  if (Number(match.current_players) >= Number(match.max_players)) {
+    throw new Error("MATCH_FULL");
+  }
+
+  const existingRequestRows = await sql`
+    SELECT id FROM match_join_requests
     WHERE match_id = ${matchId} AND requester_id = ${requesterId}
     LIMIT 1
   `;
-  if (existingReq.length > 0) throw new Error("ALREADY_REQUESTED");
+  if (existingRequestRows.length) throw new Error("ALREADY_REQUESTED");
+  if (match.visibility === "group_only") {
+    const membershipRows = await sql`
+      SELECT 1 FROM group_members
+      WHERE group_id = ${match.group_id} AND user_id = ${requesterId}::uuid
+      LIMIT 1
+    `;
+    if (!membershipRows.length) throw new Error("NOT_GROUP_MEMBER");
+  }
 
-  const rows = await sql`
-    INSERT INTO match_join_requests (match_id, requester_id)
-    VALUES (${matchId}, ${requesterId})
-    RETURNING *
+  const organizerDepositPaise = depositRupeesToPaise(match.deposit_amount);
+  if (organizerDepositPaise > 0) {
+    const paidDeposits = await sql`
+      SELECT id, amount_paise, payment_status, join_request_id
+      FROM match_deposit_payments
+      WHERE match_id = ${matchId} AND user_id = ${requesterId}
+      LIMIT 1
+    `;
+    const paidDeposit = paidDeposits[0];
+    if (paidDeposit?.payment_status === "paid" && Number(paidDeposit.amount_paise) !== organizerDepositPaise) {
+      throw new Error("ORGANIZER_DEPOSIT_AMOUNT_CHANGED");
+    }
+    if (
+      paidDeposit?.payment_status !== "paid" ||
+      Number(paidDeposit.amount_paise) !== organizerDepositPaise ||
+      paidDeposit.join_request_id
+    ) {
+      throw new Error("ORGANIZER_DEPOSIT_REQUIRED");
+    }
+  }
+
+  // Serialize quota checks by requester. The count and insert run as later
+  // statements in the same transaction, so each waiter sees the committed
+  // request count before deciding whether another free request is available.
+  const [lockedUsers, lockedMatches, operationRows] = await sql.transaction([
+    sql`SELECT id FROM users WHERE id = ${requesterId}::uuid FOR UPDATE`,
+    sql`SELECT id, status, current_players, max_players FROM matches WHERE id = ${matchId} FOR UPDATE`,
+    sql`
+      WITH existing_req AS (
+        SELECT id
+        FROM match_join_requests
+        WHERE match_id = ${matchId}
+          AND requester_id = ${requesterId}
+        LIMIT 1
+      ),
+      usage AS (
+        SELECT COUNT(*)::int AS used
+        FROM match_join_requests
+        WHERE requester_id = ${requesterId}
+          AND status IN ('pending', 'accepted')
+          AND created_at >= (
+            date_trunc('week', NOW() AT TIME ZONE 'Asia/Kolkata')
+            AT TIME ZONE 'Asia/Kolkata'
+          )
+          AND created_at < (
+            (date_trunc('week', NOW() AT TIME ZONE 'Asia/Kolkata') + INTERVAL '1 week')
+            AT TIME ZONE 'Asia/Kolkata'
+          )
+      ),
+      eligible_payment AS (
+        SELECT id
+        FROM match_commitment_payments
+        WHERE match_id = ${matchId}
+          AND user_id = ${requesterId}
+          AND payment_status = 'paid'
+          AND join_request_id IS NULL
+          AND ${organizerDepositPaise} > 0
+          AND (SELECT used FROM usage) >= 2
+        ORDER BY created_at ASC
+        LIMIT 1
+        FOR UPDATE
+      ),
+      eligible_organizer_deposit AS (
+        SELECT id
+        FROM match_deposit_payments
+        WHERE match_id = ${matchId}
+          AND user_id = ${requesterId}
+          AND payment_status = 'paid'
+          AND join_request_id IS NULL
+          AND amount_paise = ${organizerDepositPaise}
+          AND ${organizerDepositPaise} > 0
+        LIMIT 1
+        FOR UPDATE
+      ),
+      inserted AS (
+        INSERT INTO match_join_requests (match_id, requester_id)
+        SELECT ${matchId}, ${requesterId}
+        FROM usage
+        WHERE NOT EXISTS (SELECT 1 FROM existing_req)
+          AND (
+            ${organizerDepositPaise} = 0 OR EXISTS (SELECT 1 FROM eligible_organizer_deposit)
+          )
+          AND (
+            ${match.visibility !== "group_only"} OR EXISTS (
+              SELECT 1 FROM group_members
+              WHERE group_id = ${match.group_id} AND user_id = ${requesterId}::uuid
+            )
+          )
+          -- Organizer-free matches are a direct join path and never use the
+          -- separate weekly commitment quota/payment.
+          AND (
+            ${organizerDepositPaise} = 0
+            OR usage.used < 2
+            OR EXISTS (SELECT 1 FROM eligible_payment)
+          )
+        RETURNING *
+      ),
+      linked_payment AS (
+        UPDATE match_commitment_payments payment
+        SET join_request_id = inserted.id,
+            updated_at = NOW()
+        FROM inserted, eligible_payment
+        WHERE payment.id = eligible_payment.id
+          AND payment.payment_status = 'paid'
+          AND payment.join_request_id IS NULL
+        RETURNING payment.id
+      ),
+      linked_organizer_deposit AS (
+        UPDATE match_deposit_payments payment
+        SET join_request_id = inserted.id, updated_at = NOW()
+        FROM inserted, eligible_organizer_deposit
+        WHERE payment.id = eligible_organizer_deposit.id
+          AND payment.payment_status = 'paid'
+          AND payment.join_request_id IS NULL
+        RETURNING payment.id
+      )
+      SELECT usage.used AS free_joins_used,
+             existing_req.id AS existing_request_id,
+             inserted.*,
+             linked_payment.id AS paid_payment_id
+      FROM usage
+      LEFT JOIN existing_req ON TRUE
+      LEFT JOIN inserted ON TRUE
+      LEFT JOIN linked_payment ON TRUE
+    `,
+  ]);
+
+  if (lockedUsers.length === 0) throw new Error("USER_NOT_FOUND");
+  if (lockedMatches.length === 0) throw new Error("MATCH_NOT_FOUND");
+  if (lockedMatches[0].status !== "open") throw new Error("MATCH_NOT_OPEN");
+  if (Number(lockedMatches[0].current_players) >= Number(lockedMatches[0].max_players)) {
+    throw new Error("MATCH_FULL");
+  }
+
+  const operation = operationRows[0];
+  if (operation?.existing_request_id) throw new Error("ALREADY_REQUESTED");
+  if (!operation?.id) {
+    if (match.visibility === "group_only") {
+      const [membership] = await sql`SELECT 1 FROM group_members WHERE group_id = ${match.group_id} AND user_id = ${requesterId}::uuid LIMIT 1`;
+      if (!membership) throw new Error("NOT_GROUP_MEMBER");
+    }
+    if (Number(operation?.free_joins_used) >= 2) {
+      throw new Error("COMMITMENT_DEPOSIT_REQUIRED");
+    }
+    throw new Error("JOIN_REQUEST_FAILED");
+  }
+
+  const joinRequest = operation;
+  const freeJoinsUsed = Number(operation.free_joins_used || 0);
+
+  const sportRows = await sql`
+    SELECT name
+    FROM sports
+    WHERE id = ${match.sport_id}
+    LIMIT 1
   `;
 
-  // Get sport name for notification
-  const sportRows = await sql`SELECT name FROM sports WHERE id = ${match.sport_id} LIMIT 1`;
-
   return {
-    joinRequest: formatJoinRequest(rows[0]),
+    joinRequest: formatJoinRequest(joinRequest),
     matchCreatorId: match.creator_id,
     matchTitle: match.title,
     sportName: sportRows[0]?.name,
+    depositPaid: Boolean(operation.paid_payment_id),
+    freeJoinsUsed: freeJoinsUsed < 2 ? freeJoinsUsed + 1 : freeJoinsUsed,
   };
 };
-
 /**
  * Respond to a join request (accept/reject). Creator-only.
  * If accepted: increments current_players. If match becomes full, sets status = 'full'.
@@ -932,26 +1299,29 @@ export const respondToJoinRequest = async (requestId, creatorId, action) => {
   let matchFull = false;
 
   if (action === "accept") {
-    // Atomic: guard capacity, flip the request to accepted, bump the match's
-    // player count, and add the requester to the match's group chat — in one
-    // round-trip. If a concurrent accept already filled the match,
-    // current_players < max_players is false, guarded_match returns no rows,
-    // and updated_request / the participant insert no-op instead of overfilling.
-    // If the match has no companion conversation (legacy match created before
-    // the chat-link migration), the match_conv CTE is empty and the participant
-    // insert is a no-op; acceptance still succeeds.
-    const guardRows = await sql`
-      WITH guarded_match AS (
+    // Serialize accept/reject transitions by locking the match first. The
+    // request must still be pending inside the same transaction before the
+    // roster count can be incremented.
+    const [lockedMatch, guardRows] = await sql.transaction([
+      sql`SELECT id FROM matches WHERE id = ${req.match_id} AND creator_id = ${creatorId} FOR UPDATE`,
+      sql`
+      WITH pending_request AS MATERIALIZED (
+        SELECT id, requester_id
+        FROM match_join_requests
+        WHERE id = ${requestId} AND match_id = ${req.match_id} AND status = 'pending'
+      ),
+      guarded_match AS (
         UPDATE matches SET
           current_players = current_players + 1,
           status = CASE WHEN current_players + 1 >= max_players THEN 'full' ELSE 'open' END,
           updated_at = NOW()
         WHERE id = ${req.match_id} AND status = 'open' AND current_players < max_players
+          AND EXISTS (SELECT 1 FROM pending_request)
         RETURNING current_players, max_players
       ),
       updated_request AS (
         UPDATE match_join_requests SET status = 'accepted', updated_at = NOW()
-        WHERE id = ${requestId} AND EXISTS (SELECT 1 FROM guarded_match)
+        WHERE id = ${requestId} AND status = 'pending' AND EXISTS (SELECT 1 FROM guarded_match)
         RETURNING requester_id
       ),
       match_conv AS (
@@ -964,16 +1334,33 @@ export const respondToJoinRequest = async (requestId, creatorId, action) => {
         CROSS JOIN updated_request ur
         ON CONFLICT DO NOTHING
       )
-      SELECT current_players, max_players FROM guarded_match
-    `;
+      SELECT guarded_match.current_players, guarded_match.max_players,
+             updated_request.requester_id
+      FROM guarded_match
+      JOIN updated_request ON TRUE
+    `,
+    ]);
 
-    if (guardRows.length === 0) throw new Error("MATCH_FULL");
+    if (!lockedMatch.length) throw new Error("NOT_MATCH_CREATOR");
+    if (guardRows.length === 0) {
+      const [currentMatch] = await sql`SELECT status FROM matches WHERE id = ${req.match_id} LIMIT 1`;
+      if (currentMatch?.status !== "open") throw new Error("MATCH_NOT_OPEN");
+      const [currentRequest] = await sql`SELECT status FROM match_join_requests WHERE id = ${requestId} LIMIT 1`;
+      if (currentRequest?.status !== "pending") throw new Error("REQUEST_ALREADY_HANDLED");
+      throw new Error("MATCH_FULL");
+    }
     matchFull = guardRows[0].current_players >= guardRows[0].max_players;
   } else {
-    await sql`
-      UPDATE match_join_requests SET status = ${newStatus}, updated_at = NOW()
-      WHERE id = ${requestId}
-    `;
+    const [lockedMatch, changed] = await sql.transaction([
+      sql`SELECT id FROM matches WHERE id = ${req.match_id} AND creator_id = ${creatorId} FOR UPDATE`,
+      sql`
+        UPDATE match_join_requests SET status = ${newStatus}, updated_at = NOW()
+        WHERE id = ${requestId} AND match_id = ${req.match_id} AND status = 'pending'
+        RETURNING id
+      `,
+    ]);
+    if (!lockedMatch.length) throw new Error("NOT_MATCH_CREATOR");
+    if (!changed.length) throw new Error("REQUEST_ALREADY_HANDLED");
   }
 
   // Get sport name for notification
@@ -995,6 +1382,81 @@ export const respondToJoinRequest = async (requestId, creatorId, action) => {
     requesterId: req.requester_id,
     creatorId,
   };
+};
+
+/** Organizer removes an accepted participant from the active roster without deleting their history. */
+export const moveMatchPlayerToBench = async (matchId, creatorId, userId) => {
+  const rows = await sql`
+    WITH eligible_match AS MATERIALIZED (
+      SELECT id FROM matches WHERE id = ${matchId} AND creator_id = ${creatorId}
+        AND status IN ('open', 'full') AND current_players > 0 FOR UPDATE
+    ), changed_request AS (
+      UPDATE match_join_requests SET status = 'benched', updated_at = NOW()
+      WHERE match_id = ${matchId} AND requester_id = ${userId} AND status = 'accepted'
+        AND EXISTS (SELECT 1 FROM eligible_match) RETURNING id, match_id, requester_id
+    ), changed_match AS (
+      UPDATE matches SET current_players = current_players - 1, status = 'open', updated_at = NOW()
+      WHERE id = ${matchId} AND EXISTS (SELECT 1 FROM changed_request) RETURNING id
+    ), removed_chat AS (
+      DELETE FROM conversation_participants cp USING conversations c, changed_match cm
+      WHERE c.match_id = cm.id AND cp.conversation_id = c.id AND cp.user_id = ${userId} RETURNING cp.user_id
+    ) SELECT requester_id, id AS request_id FROM changed_request
+  `;
+  if (!rows.length) throw new Error("BENCH_ACTION_NOT_ALLOWED");
+  return { matchId, userId, joinRequestId: rows[0].request_id };
+};
+
+/** Invite a pending applicant as a replacement; invitations do not reserve a slot. */
+export const inviteMatchBenchPlayer = async (matchId, creatorId, userId) => {
+  const rows = await sql`
+    UPDATE match_join_requests jr SET status = 'bench_invited', updated_at = NOW()
+    FROM matches m
+    WHERE m.id = ${matchId} AND m.creator_id = ${creatorId} AND m.status = 'open'
+      AND m.current_players < m.max_players AND jr.match_id = m.id
+      AND jr.requester_id = ${userId} AND jr.status = 'pending'
+    RETURNING jr.match_id, jr.requester_id, m.title AS match_title
+  `;
+  if (!rows.length) throw new Error("BENCH_INVITATION_NOT_ALLOWED");
+  return { matchId, userId, matchTitle: rows[0].match_title };
+};
+
+/** Invited player accepts/rejects; acceptance is capacity guarded and joins the match chat. */
+export const respondToBenchInvitation = async (matchId, userId, action) => {
+  if (!["accept", "reject"].includes(action)) throw new Error("INVALID_ACTION");
+  if (action === "reject") {
+    const rows = await sql`
+      WITH changed AS (
+        UPDATE match_join_requests SET status = 'rejected', updated_at = NOW()
+        WHERE match_id = ${matchId} AND requester_id = ${userId} AND status = 'bench_invited'
+        RETURNING match_id
+      ) SELECT m.creator_id, m.title FROM matches m JOIN changed c ON c.match_id = m.id
+    `;
+    if (!rows.length) throw new Error("BENCH_INVITATION_NOT_FOUND");
+    return { accepted: false, matchId, userId, creatorId: rows[0].creator_id, matchTitle: rows[0].title };
+  }
+  const rows = await sql`
+    WITH eligible_match AS MATERIALIZED (
+      SELECT id, title, creator_id FROM matches WHERE id = ${matchId}
+        AND status = 'open' AND current_players < max_players FOR UPDATE
+    ), changed_request AS (
+      UPDATE match_join_requests SET status = 'accepted', updated_at = NOW()
+      WHERE match_id = ${matchId} AND requester_id = ${userId} AND status = 'bench_invited'
+        AND EXISTS (SELECT 1 FROM eligible_match) RETURNING match_id, requester_id
+    ), changed_match AS (
+      UPDATE matches m SET current_players = current_players + 1,
+        status = CASE WHEN current_players + 1 >= max_players THEN 'full' ELSE 'open' END, updated_at = NOW()
+      WHERE m.id = ${matchId} AND EXISTS (SELECT 1 FROM changed_request)
+      RETURNING m.id, m.title, m.creator_id, m.current_players, m.max_players
+    ), added_chat AS (
+      INSERT INTO conversation_participants (conversation_id, user_id)
+      SELECT c.id, cr.requester_id FROM conversations c JOIN changed_request cr ON c.match_id = cr.match_id
+      ON CONFLICT DO NOTHING RETURNING user_id
+    ) SELECT cm.id AS match_id, cm.title AS match_title, cm.creator_id,
+      (cm.current_players >= cm.max_players) AS match_full
+    FROM changed_match cm
+  `;
+  if (!rows.length) throw new Error("MATCH_FULL_OR_BENCH_INVITATION_NOT_FOUND");
+  return { accepted: true, matchId, userId, matchTitle: rows[0].match_title, creatorId: rows[0].creator_id, matchFull: rows[0].match_full };
 };
 
 /**
@@ -1168,6 +1630,7 @@ export const recordMatchAttendance = async (matchId, creatorId, attendance) => {
   `;
   if (matchRows.length === 0) throw new Error("MATCH_NOT_FOUND_OR_NOT_CREATOR");
   if (matchRows[0].status === "merged") throw new Error("MATCH_ALREADY_MERGED");
+  if (matchRows[0].status === "cancelled") throw new Error("MATCH_CANCELLED");
 
   if (!Array.isArray(attendance) || attendance.length === 0) {
     throw new Error("EMPTY_ATTENDANCE");
@@ -1462,6 +1925,7 @@ export const expireOldMatches = async () => {
   `;
   return rows.length;
 };
+
 
 // ─── Helpers ──────────────────────────────────────────
 

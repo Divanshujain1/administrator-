@@ -1,10 +1,13 @@
 import { sql } from "../config/db.js";
 import { getOrCreateDmConversation } from "./chat.service.js";
-import { getPublicProfile } from "./profile.services.js";
+import { getPublicProfile, getPublicProfilesForContexts } from "./profile.services.js";
 import { isBlockedEitherDirection } from "./blocks.service.js";
 import { notifyUser } from "../utils/notify.js";
 import { updateActionStatusByReference } from "./notifications.service.js";
 import { RATING_FORMATS } from "../utils/competitiveRating.js";
+import { runPlayCallSideEffectSafely } from "../utils/playCalls.effects.js";
+import { isSelfPlayCall } from "../utils/playCalls.validation.js";
+import { buildPlayCallProfileRequests, profileContextKey } from "../utils/playCallProfileRequests.js";
 
 // 24 hours, locked decision (P11.2). No scheduler exists in this codebase
 // (confirmed absent in the P11.1 audit — expireOldMatches has the exact
@@ -14,6 +17,11 @@ import { RATING_FORMATS } from "../utils/competitiveRating.js";
 // AND expires_at <= NOW()) so a concurrent accept/decline can never race
 // past an expiry that's already effectively happened.
 const PLAY_CALL_TTL_MS = 24 * 60 * 60 * 1000;
+
+const bestEffort = (operation, label) =>
+  runPlayCallSideEffectSafely(operation, () =>
+    console.error(`${label} failed; Play Call state remains committed.`),
+  );
 
 // ─── Small internal helpers ─────────────────────────────────────────────
 
@@ -71,10 +79,36 @@ const persistExpiryIfDue = async (id) => {
   `;
 };
 
-const formatPlayCall = async (row, viewerId) => {
+const persistListExpiriesIfDue = async (rows) => {
+  const ids = rows
+    .filter((row) => row.status === "expired" && row.expires_at)
+    .map((row) => row.id);
+  if (!ids.length) return;
+  await sql`
+    UPDATE play_calls
+    SET status = 'expired', updated_at = NOW()
+    WHERE id = ANY(${ids}::uuid[])
+      AND status = 'pending'
+      AND expires_at <= NOW()
+  `;
+};
+
+const formatPlayCall = async (row, viewerId, publicProfileOverride = undefined) => {
+  if (row.status === "accepted" && !row.conversation_id) {
+    const conversationId = await getOrCreateDmConversation(row.sender_id, row.recipient_id);
+    const [linked] = await sql`
+      UPDATE play_calls
+      SET conversation_id = ${conversationId}, updated_at = NOW()
+      WHERE id = ${row.id} AND status = 'accepted' AND conversation_id IS NULL
+      RETURNING conversation_id
+    `;
+    row = { ...row, conversation_id: linked?.conversation_id || conversationId };
+  }
   const senderIsViewer = row.sender_id === viewerId;
   const otherUserId = senderIsViewer ? row.recipient_id : row.sender_id;
-  const otherProfile = await getPublicProfile(otherUserId, { contextSportId: row.sport_id });
+  const otherProfile = publicProfileOverride === undefined
+    ? await getPublicProfile(otherUserId, { contextSportId: row.sport_id })
+    : publicProfileOverride;
 
   return {
     id: row.id,
@@ -97,6 +131,19 @@ const formatPlayCall = async (row, viewerId) => {
   };
 };
 
+const formatPlayCallList = async (rows, viewerId) => {
+  const requests = buildPlayCallProfileRequests(rows, viewerId);
+  const profiles = await getPublicProfilesForContexts(requests);
+  return Promise.all(rows.map((row) => {
+    const otherUserId = row.sender_id === viewerId ? row.recipient_id : row.sender_id;
+    return formatPlayCall(
+      row,
+      viewerId,
+      profiles.get(profileContextKey(otherUserId, row.sport_id)) ?? null,
+    );
+  }));
+};
+
 // ─── Create ──────────────────────────────────────────────────────────────
 
 /**
@@ -109,8 +156,8 @@ const formatPlayCall = async (row, viewerId) => {
  * is returned.
  */
 export const createPlayCall = async (senderId, recipientId, { sportId, format, contextNote }) => {
-  if (senderId === recipientId) throw new Error("SELF_PLAY_CALL");
-  if (!Number.isFinite(sportId)) throw new Error("SPORT_NOT_SELECTED");
+  if (isSelfPlayCall(senderId, recipientId)) throw new Error("SELF_PLAY_CALL");
+  if (!Number.isSafeInteger(sportId) || sportId <= 0) throw new Error("SPORT_NOT_SELECTED");
   if (format && !RATING_FORMATS.includes(format)) throw new Error("INVALID_FORMAT");
   if (contextNote != null && (typeof contextNote !== "string" || contextNote.length > 280)) {
     throw new Error("INVALID_CONTEXT_NOTE");
@@ -126,36 +173,46 @@ export const createPlayCall = async (senderId, recipientId, { sportId, format, c
 
   const trimmedNote = contextNote?.trim() || null;
 
-  // Step 1 — atomic, guarded attempt to flip a reverse pending call
-  // (recipient -> sender, same sport) into accepted. This single UPDATE is
-  // the actual race-closing primitive: under concurrent createPlayCall
-  // calls from both sides, whichever executes this UPDATE first wins and
-  // the other's later attempt (Step 1 or the INSERT in Step 2) finds
-  // nothing left to duplicate.
-  const flipped = await sql`
-    UPDATE play_calls
-    SET status = 'accepted', accepted_at = NOW(), updated_at = NOW()
-    WHERE sender_id = ${recipientId} AND recipient_id = ${senderId} AND sport_id = ${sportId}
-      AND status = 'pending' AND expires_at > NOW()
-    RETURNING *
-  `;
-
-  if (flipped.length > 0) {
-    const resolved = await finalizeMutualAcceptance(flipped[0], senderId);
-    return formatPlayCall({ ...resolved, sport_name: sportName }, senderId);
-  }
-
-  // Step 2 — normal path: no reverse call to resolve, create a new pending one.
-  const expiresAt = new Date(Date.now() + PLAY_CALL_TTL_MS);
   try {
-    const inserted = await sql`
-      INSERT INTO play_calls (sender_id, recipient_id, sport_id, format, context_note, expires_at)
-      VALUES (${senderId}, ${recipientId}, ${sportId}, ${format ?? null}, ${trimmedNote}, ${expiresAt})
-      RETURNING *
-    `;
-    const row = inserted[0];
+    // Serialize both directions of a pair/sport for this one statement.
+    // Without a shared key, simultaneous reciprocal requests could each
+    // miss the other's pending row and leave one accepted plus one pending.
+    const [, createdRows] = await sql.transaction([
+      sql`SELECT pg_advisory_xact_lock(hashtextextended(
+        LEAST(${senderId}::uuid::text, ${recipientId}::uuid::text) || ':' ||
+        GREATEST(${senderId}::uuid::text, ${recipientId}::uuid::text) || ':' || ${sportId}::text,
+        0
+      ))`,
+      sql`
+      WITH flipped AS (
+        UPDATE play_calls
+        SET status = 'accepted', accepted_at = NOW(), updated_at = NOW()
+        WHERE sender_id = ${recipientId}::uuid AND recipient_id = ${senderId}::uuid
+          AND sport_id = ${sportId} AND status = 'pending' AND expires_at > NOW()
+        RETURNING *
+      ),
+      inserted AS (
+        INSERT INTO play_calls (sender_id, recipient_id, sport_id, format, context_note, expires_at)
+        SELECT ${senderId}::uuid, ${recipientId}::uuid, ${sportId}, ${format ?? null},
+               ${trimmedNote}, NOW() + (${PLAY_CALL_TTL_MS} * INTERVAL '1 millisecond')
+        WHERE NOT EXISTS (SELECT 1 FROM flipped)
+        RETURNING *
+      )
+      SELECT 'accepted'::text AS outcome, flipped.* FROM flipped
+      UNION ALL
+      SELECT 'created'::text AS outcome, inserted.* FROM inserted
+      `,
+    ]);
+    const created = createdRows[0];
 
-    await notifyUser(recipientId, {
+    if (!created) throw new Error("PLAY_CALL_CREATE_FAILED");
+    const { outcome, ...row } = created;
+    if (outcome === "accepted") {
+      const resolved = await finalizeMutualAcceptance(row, senderId);
+      return formatPlayCall({ ...resolved, sport_name: sportName }, senderId);
+    }
+
+    await bestEffort(() => notifyUser(recipientId, {
       type: "play_call_received",
       title: "New Play Call",
       message: `Someone wants to play ${sportName} with you.`,
@@ -163,7 +220,7 @@ export const createPlayCall = async (senderId, recipientId, { sportId, format, c
       referenceId: row.id,
       referenceType: "play_call",
       actorId: senderId,
-    });
+    }), "Play Call received notification");
 
     return formatPlayCall({ ...row, sport_name: sportName }, senderId);
   } catch (err) {
@@ -203,7 +260,7 @@ const finalizeMutualAcceptance = async (newlyAcceptedRow, accepterActingAsId) =>
       AND sport_id = ${newlyAcceptedRow.sport_id} AND status = 'pending' AND id <> ${newlyAcceptedRow.id}
   `;
 
-  await notifyUser(
+  await bestEffort(() => notifyUser(
     accepterActingAsId === newlyAcceptedRow.sender_id
       ? newlyAcceptedRow.recipient_id
       : newlyAcceptedRow.sender_id,
@@ -215,7 +272,7 @@ const finalizeMutualAcceptance = async (newlyAcceptedRow, accepterActingAsId) =>
       referenceType: "play_call",
       actorId: accepterActingAsId,
     },
-  );
+  ), "Play Call accepted notification");
 
   return updated[0];
 };
@@ -231,12 +288,8 @@ export const listIncomingPlayCalls = async (userId) => {
     ORDER BY pc.created_at DESC
   `;
   const withExpiry = rows.map(withLazyExpiry);
-  await Promise.all(
-    withExpiry
-      .filter((r) => r.status === "expired" && r.expires_at)
-      .map((r) => persistExpiryIfDue(r.id)),
-  );
-  return Promise.all(withExpiry.map((r) => formatPlayCall(r, userId)));
+  await persistListExpiriesIfDue(withExpiry);
+  return formatPlayCallList(withExpiry, userId);
 };
 
 export const listOutgoingPlayCalls = async (userId) => {
@@ -248,12 +301,8 @@ export const listOutgoingPlayCalls = async (userId) => {
     ORDER BY pc.created_at DESC
   `;
   const withExpiry = rows.map(withLazyExpiry);
-  await Promise.all(
-    withExpiry
-      .filter((r) => r.status === "expired" && r.expires_at)
-      .map((r) => persistExpiryIfDue(r.id)),
-  );
-  return Promise.all(withExpiry.map((r) => formatPlayCall(r, userId)));
+  await persistListExpiriesIfDue(withExpiry);
+  return formatPlayCallList(withExpiry, userId);
 };
 
 /** Only the sender or recipient may fetch a single Play Call — never a generic "any authenticated user." */
@@ -347,7 +396,7 @@ export const acceptPlayCall = async (id, userId) => {
   }
 
   const resolved = await finalizeMutualAcceptance(updated[0], userId);
-  await updateActionStatusByReference(id, "accepted");
+  await bestEffort(() => updateActionStatusByReference(id, "accepted"), "Play Call action update");
 
   const sportRows = await sql`SELECT name FROM sports WHERE id = ${resolved.sport_id} LIMIT 1`;
   return formatPlayCall({ ...resolved, sport_name: sportRows[0]?.name }, userId);
@@ -383,15 +432,15 @@ export const declinePlayCall = async (id, userId) => {
   }
 
   // No rejection counter, no stats — a plain, non-judgmental notice only.
-  await notifyUser(existing.sender_id, {
+  await bestEffort(() => notifyUser(existing.sender_id, {
     type: "play_call_declined",
     title: "Play Call declined",
     message: "This Play Call wasn't accepted.",
     referenceId: id,
     referenceType: "play_call",
     actorId: userId,
-  });
-  await updateActionStatusByReference(id, "declined");
+  }), "Play Call declined notification");
+  await bestEffort(() => updateActionStatusByReference(id, "declined"), "Play Call action update");
 
   const sportRows = await sql`SELECT name FROM sports WHERE id = ${existing.sport_id} LIMIT 1`;
   return formatPlayCall({ ...updated[0], sport_name: sportRows[0]?.name }, userId);
@@ -407,11 +456,17 @@ export const withdrawPlayCall = async (id, userId) => {
   const updated = await sql`
     UPDATE play_calls
     SET status = 'withdrawn', withdrawn_at = NOW(), updated_at = NOW()
-    WHERE id = ${id} AND status = 'pending'
+    WHERE id = ${id} AND status = 'pending' AND expires_at > NOW()
     RETURNING *
   `;
 
   if (updated.length === 0) {
+    const currentRows = await sql`SELECT status, expires_at FROM play_calls WHERE id = ${id} LIMIT 1`;
+    const current = currentRows[0];
+    if (current?.status === "pending" && new Date(current.expires_at).getTime() <= Date.now()) {
+      await persistExpiryIfDue(id);
+      throw new Error("PLAY_CALL_EXPIRED");
+    }
     throw new Error("PLAY_CALL_NOT_PENDING");
   }
 
@@ -420,7 +475,7 @@ export const withdrawPlayCall = async (id, userId) => {
   // and Decline. Their notification's Accept/Decline buttons are simply
   // retired (action_status flips so the presenter stops rendering them);
   // no new notification is created telling them it was withdrawn.
-  await updateActionStatusByReference(id, "withdrawn");
+  await bestEffort(() => updateActionStatusByReference(id, "withdrawn"), "Play Call action update");
 
   const sportRows = await sql`SELECT name FROM sports WHERE id = ${existing.sport_id} LIMIT 1`;
   return formatPlayCall({ ...updated[0], sport_name: sportRows[0]?.name }, userId);
@@ -461,11 +516,12 @@ export const linkPlayCallToMatch = async (playCallId, userId, matchId) => {
   if (playCall.status !== "accepted") throw new Error("PLAY_CALL_NOT_ACCEPTED");
 
   const matchRows =
-    await sql`SELECT id, creator_id, status FROM matches WHERE id = ${matchId} LIMIT 1`;
+    await sql`SELECT id, creator_id, status, sport_id FROM matches WHERE id = ${matchId} LIMIT 1`;
   const match = matchRows[0];
   if (!match) throw new Error("MATCH_NOT_FOUND");
   if (match.creator_id !== userId) throw new Error("NOT_MATCH_CREATOR");
   if (match.status === "cancelled") throw new Error("MATCH_CANCELLED");
+  if (Number(match.sport_id) !== Number(playCall.sport_id)) throw new Error("MATCH_SPORT_MISMATCH");
 
   if (playCall.match_id && playCall.match_id !== matchId) {
     throw new Error("PLAY_CALL_ALREADY_LINKED");

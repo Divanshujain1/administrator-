@@ -87,6 +87,18 @@ export const postBooking = async (req, res) => {
       return res.status(400).json({ error: err.message });
     }
 
+    if (err.message === "INVALID_BOOKING_DATE") {
+      return res.status(400).json({ error: "bookingDate must be a real calendar date" });
+    }
+
+    if (err.message === "VENUE_UNAVAILABLE_FOR_BOOKING") {
+      return res.status(409).json({ error: "This venue is unavailable for the selected date" });
+    }
+
+    if (err.message === "INVALID_BOOKING_SLOT") {
+      return res.status(400).json({ error: "Select an available one-hour slot within venue hours" });
+    }
+
     if (err.code === "23505") {
       return res.status(409).json({
         error: "This slot is already booked",

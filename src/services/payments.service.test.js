@@ -1,7 +1,11 @@
 import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
-import { verifyWebhookSignature } from "./payments.service.js";
+import {
+  isCapturedEventPaymentValid,
+  eventRegistrationFeePaise,
+  verifyWebhookSignature,
+} from "./payments.service.js";
 
 const WEBHOOK_SECRET = "test-webhook-secret-do-not-use-in-prod";
 const originalSecret = process.env.RAZORPAY_WEBHOOK_SECRET;
@@ -67,4 +71,68 @@ test("throws a clear, specific error when RAZORPAY_WEBHOOK_SECRET is not configu
     () => verifyWebhookSignature(rawBody, "anything"),
     /RAZORPAY_WEBHOOK_NOT_CONFIGURED/,
   );
+});
+
+test("event payment verification requires the provider's captured matching INR order and amount", () => {
+  const expected = {
+    orderId: "order_test_1",
+    amountInPaise: 25000,
+  };
+  assert.equal(
+    isCapturedEventPaymentValid({
+      ...expected,
+      payment: {
+        order_id: "order_test_1",
+        amount: 25000,
+        currency: "INR",
+        status: "captured",
+      },
+    }),
+    true,
+  );
+  assert.equal(
+    isCapturedEventPaymentValid({
+      ...expected,
+      payment: {
+        order_id: "order_other",
+        amount: 25000,
+        currency: "INR",
+        status: "captured",
+      },
+    }),
+    false,
+  );
+  assert.equal(
+    isCapturedEventPaymentValid({
+      ...expected,
+      payment: {
+        order_id: "order_test_1",
+        amount: 100,
+        currency: "INR",
+        status: "captured",
+      },
+    }),
+    false,
+  );
+  assert.equal(
+    isCapturedEventPaymentValid({
+      ...expected,
+      payment: {
+        order_id: "order_test_1",
+        amount: 25000,
+        currency: "INR",
+        status: "authorized",
+      },
+    }),
+    false,
+  );
+});
+
+test("event registration fees convert to paise exactly once", () => {
+  assert.equal(eventRegistrationFeePaise(0), 0);
+  assert.equal(eventRegistrationFeePaise(20), 2000);
+  assert.equal(eventRegistrationFeePaise(50), 5000);
+  assert.equal(eventRegistrationFeePaise(100), 10000);
+  assert.throws(() => eventRegistrationFeePaise(-1), /INVALID_EVENT_FEE/);
+  assert.throws(() => eventRegistrationFeePaise("not-a-fee"), /INVALID_EVENT_FEE/);
 });

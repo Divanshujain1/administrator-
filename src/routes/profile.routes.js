@@ -36,11 +36,7 @@ import { accountDeleteLimiter } from "../middleware/rateLimit.middleware.js";
 
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 5 * 1024 * 1024 },
-  fileFilter: (_req, file, cb) => {
-    if (file.mimetype.startsWith("image/")) cb(null, true);
-    else cb(new Error("Only image files are allowed."));
-  },
+  limits: { fileSize: 5 * 1024 * 1024, files: 8 },
 });
 
 const router = express.Router();
@@ -512,7 +508,7 @@ router.get("/me/photos", requireAuth, getMyProfilePhotos);
  *       500:
  *         description: Server error (including a partial-upload failure — no assets are orphaned)
  */
-router.post("/me/photos", requireAuth, upload.array("photos"), uploadMyProfilePhotos);
+router.post("/me/photos", requireAuth, upload.array("photos", 8), uploadMyProfilePhotos);
 
 /**
  * @swagger

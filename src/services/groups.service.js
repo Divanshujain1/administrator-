@@ -457,6 +457,7 @@ export const getMyGroups = async (userId) => {
       ORDER BY created_at ASC
       LIMIT 1
     ) conv ON true
+    WHERE g.merged_into_group_id IS NULL
     ORDER BY g.created_at DESC
   `;
 
@@ -527,6 +528,7 @@ export const addMemberToGroup = async (groupId, requesterId, targetId) => {
       SELECT id, name, max_members
       FROM groups
       WHERE id = ${groupId}::uuid
+        AND merged_into_group_id IS NULL
       FOR UPDATE
     `;
 

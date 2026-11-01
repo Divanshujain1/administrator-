@@ -4,6 +4,7 @@ import {
   updateActionStatusByReference,
   deleteNotificationsByReference,
 } from "./notifications.service.js";
+import { escapeDiscoverSearchPattern } from "../utils/discoverSearch.js";
 
 // Create the connection row for a pair (idempotent).
 // Returns { id, created } where `created` is true only if THIS call inserted it.
@@ -27,7 +28,10 @@ const firstNameOf = async (userId) => {
   return row?.first_name || "Someone";
 };
 
-export const getDiscoverPlayers = async (userId, limit = 30) => {
+export const getDiscoverPlayers = async (userId, limit = 30, searchQuery = null) => {
+  const searchPattern = searchQuery == null
+    ? null
+    : `%${escapeDiscoverSearchPattern(searchQuery)}%`;
   const [caller] = await sql`
     SELECT latitude, longitude FROM profiles WHERE user_id = ${userId}::uuid
   `;
@@ -97,6 +101,19 @@ export const getDiscoverPlayers = async (userId, limit = 30) => {
         SELECT blocker_id FROM user_blocks WHERE blocked_id = ${userId}::uuid
       )
       AND p.first_name IS NOT NULL
+            AND (
+        ${searchPattern}::text IS NULL
+        OR p.first_name ILIKE ${searchPattern} ESCAPE E'\\\\'
+        OR COALESCE(p.last_name, '') ILIKE ${searchPattern} ESCAPE E'\\\\'
+        OR COALESCE(p.city, '') ILIKE ${searchPattern} ESCAPE E'\\\\'
+        OR EXISTS (
+          SELECT 1
+          FROM user_sports search_us
+          JOIN sports search_s ON search_s.id = search_us.sport_id
+          WHERE search_us.user_id = u.id
+            AND search_s.name ILIKE ${searchPattern} ESCAPE E'\\\\'
+        )
+      )
     GROUP BY u.id, p.first_name, p.last_name, p.age, p.city, p.latitude, p.longitude,
              p.bio, p.skill_level, p.reliability_score, p.respect_score, p.matches_played
     HAVING COUNT(s.id) > 0

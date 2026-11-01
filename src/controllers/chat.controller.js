@@ -1,5 +1,7 @@
 import {
   getOrCreateDmConversation,
+  findDmConversation,
+  areUsersConnected,
   getUserConversationsEnhanced,
   searchUserConversations,
   getConversationMessages,
@@ -16,6 +18,7 @@ import {
 import { parseSearchParams } from "../utils/chatSearchParams.js";
 import { getIO } from "../config/socket.js";
 import { sendUnexpectedError } from "../utils/errorResponse.js";
+import { validateChatMessageContent } from "../utils/chatMessage.js";
 
 export const getOrCreateConversation = async (req, res) => {
   try {
@@ -23,6 +26,13 @@ export const getOrCreateConversation = async (req, res) => {
     const userId = req.userId;
     if (!recipientId) return res.status(400).json({ error: "recipientId is required" });
     if (userId === recipientId) return res.status(400).json({ error: "Cannot DM yourself" });
+    const existingConversation = await findDmConversation(userId, recipientId);
+    if (existingConversation) {
+      return res.status(201).json({ conversation: { id: existingConversation } });
+    }
+    if (!(await areUsersConnected(userId, recipientId))) {
+      return res.status(403).json({ error: "You can only start a direct conversation with a connection" });
+    }
     const conversationId = await getOrCreateDmConversation(userId, recipientId);
     return res.status(201).json({ conversation: { id: conversationId } });
   } catch (err) {
@@ -84,10 +94,18 @@ export const getMessages = async (req, res) => {
 export const sendMessageRest = async (req, res) => {
   try {
     const { conversationId } = req.params;
-    const { content } = req.body;
+    const content = req.body?.content;
     const userId = req.userId;
-    if (!content?.trim()) return res.status(400).json({ error: "content is required" });
-    const result = await sendMessage(conversationId, userId, content);
+    let normalizedContent;
+    try {
+      normalizedContent = validateChatMessageContent(content);
+    } catch (validationError) {
+      if (validationError.message === "MESSAGE_TOO_LONG") {
+        return res.status(400).json({ error: "Messages must be 4000 characters or fewer" });
+      }
+      return res.status(400).json({ error: "content is required" });
+    }
+    const result = await sendMessage(conversationId, userId, normalizedContent);
     if (!result) return res.status(403).json({ error: "Not a participant" });
     const io = getIO();
     if (io) {
@@ -105,7 +123,8 @@ export const markRead = async (req, res) => {
   try {
     const { conversationId } = req.params;
     const userId = req.userId;
-    await markConversationRead(conversationId, userId);
+    const marked = await markConversationRead(conversationId, userId);
+    if (!marked) return res.status(403).json({ error: "Not a participant" });
     return res.json({ ok: true });
   } catch (err) {
     return sendUnexpectedError(res, "markRead error", err, "Failed to mark as read");
@@ -130,6 +149,7 @@ const ADD_PARTICIPANT_ERROR_MAP = {
   },
   CANNOT_ADD_SELF: { status: 400, message: "You cannot add yourself" },
   NOT_A_PARTICIPANT: { status: 403, message: "You must be a participant to add others" },
+  MATCH_PARTICIPANTS_MANAGED_BY_PLAY: { status: 409, message: "Match chat membership is managed through Play roster actions" },
   USER_NOT_FOUND: { status: 404, message: "User not found" },
 };
 
@@ -261,6 +281,7 @@ export const removeParticipant = async (req, res) => {
       CREATOR_CANNOT_LEAVE: { status: 400, message: "Transfer admin before leaving" },
       NOT_A_PARTICIPANT: { status: 403, message: "You are not a participant" },
       TARGET_NOT_A_PARTICIPANT: { status: 404, message: "User is not in this group" },
+      MATCH_PARTICIPANTS_MANAGED_BY_PLAY: { status: 409, message: "Match chat membership is managed through Play roster actions" },
     };
     const mapped = map[err.message];
     if (mapped) return res.status(mapped.status).json({ error: mapped.message });

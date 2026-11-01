@@ -10,6 +10,19 @@ import {
   linkPlayCallToMatch as linkPlayCallToMatchService,
 } from "../services/playCalls.service.js";
 import { sendUnexpectedError } from "../utils/errorResponse.js";
+import { isPlayCallUuid, parsePlayCallSportId } from "../utils/playCalls.validation.js";
+import { getIO } from "../config/socket.js";
+import { emitPlayCallChanged } from "../socket/realtimeEvents.js";
+
+const emitPlayCallChangeBestEffort = (actorId, playCall) => {
+  try {
+    emitPlayCallChanged(getIO(), actorId, playCall);
+  } catch (err) {
+    console.error("Play Call realtime delivery failed; saved state remains committed:", err?.message || "unknown error");
+  }
+};
+
+const invalidId = (res) => res.status(400).json({ error: "Invalid identifier" });
 
 const KNOWN_ERROR = {
   SELF_PLAY_CALL: [400, "You cannot send a Play Call to yourself"],
@@ -36,6 +49,7 @@ const KNOWN_ERROR = {
   MATCH_NOT_FOUND: [404, "Match not found"],
   NOT_MATCH_CREATOR: [403, "Only the match creator can link it to a Play Call"],
   MATCH_CANCELLED: [400, "A cancelled match cannot be linked to a Play Call"],
+  MATCH_SPORT_MISMATCH: [400, "The linked match must use the Play Call sport"],
   PLAY_CALL_ALREADY_LINKED: [409, "This Play Call is already linked to a different match"],
 };
 
@@ -49,11 +63,11 @@ const handleKnownOrUnexpected = (res, err, context, fallback) => {
 export const createPlayCall = async (req, res) => {
   const { recipientId, sportId, format, contextNote } = req.body;
 
-  if (!recipientId || typeof recipientId !== "string") {
+  if (!isPlayCallUuid(recipientId)) {
     return res.status(400).json({ error: "recipientId is required" });
   }
-  const parsedSportId = Number.parseInt(sportId, 10);
-  if (!Number.isFinite(parsedSportId)) {
+  const parsedSportId = parsePlayCallSportId(sportId);
+  if (parsedSportId == null) {
     return res.status(400).json({ error: "sportId is required" });
   }
 
@@ -63,6 +77,7 @@ export const createPlayCall = async (req, res) => {
       format: format ?? null,
       contextNote: contextNote ?? null,
     });
+    emitPlayCallChangeBestEffort(req.userId, playCall);
     return res.status(201).json({ playCall });
   } catch (err) {
     return handleKnownOrUnexpected(res, err, "Create Play Call error", "Failed to send Play Call");
@@ -102,6 +117,7 @@ export const listOutgoing = async (req, res) => {
 /** GET /play-calls/:id */
 export const getPlayCall = async (req, res) => {
   const { id } = req.params;
+  if (!isPlayCallUuid(id)) return invalidId(res);
   try {
     const playCall = await getPlayCallByIdService(id, req.userId);
     return res.json({ playCall });
@@ -120,6 +136,7 @@ export const getPlayCall = async (req, res) => {
  */
 export const getPlayCallByConversation = async (req, res) => {
   const { conversationId } = req.params;
+  if (!isPlayCallUuid(conversationId)) return invalidId(res);
   try {
     const playCall = await getPlayCallByConversationIdService(conversationId, req.userId);
     return res.json({ playCall });
@@ -136,8 +153,10 @@ export const getPlayCallByConversation = async (req, res) => {
 /** POST /play-calls/:id/accept */
 export const acceptPlayCall = async (req, res) => {
   const { id } = req.params;
+  if (!isPlayCallUuid(id)) return invalidId(res);
   try {
     const playCall = await acceptPlayCallService(id, req.userId);
+    emitPlayCallChangeBestEffort(req.userId, playCall);
     return res.json({ playCall });
   } catch (err) {
     return handleKnownOrUnexpected(
@@ -152,8 +171,10 @@ export const acceptPlayCall = async (req, res) => {
 /** POST /play-calls/:id/decline */
 export const declinePlayCall = async (req, res) => {
   const { id } = req.params;
+  if (!isPlayCallUuid(id)) return invalidId(res);
   try {
     const playCall = await declinePlayCallService(id, req.userId);
+    emitPlayCallChangeBestEffort(req.userId, playCall);
     return res.json({ playCall });
   } catch (err) {
     return handleKnownOrUnexpected(
@@ -168,8 +189,10 @@ export const declinePlayCall = async (req, res) => {
 /** DELETE /play-calls/:id — withdraw (sender only) */
 export const withdrawPlayCall = async (req, res) => {
   const { id } = req.params;
+  if (!isPlayCallUuid(id)) return invalidId(res);
   try {
     const playCall = await withdrawPlayCallService(id, req.userId);
+    emitPlayCallChangeBestEffort(req.userId, playCall);
     return res.json({ playCall });
   } catch (err) {
     return handleKnownOrUnexpected(
@@ -185,7 +208,8 @@ export const withdrawPlayCall = async (req, res) => {
 export const linkPlayCallToMatch = async (req, res) => {
   const { id } = req.params;
   const { matchId } = req.body;
-  if (!matchId || typeof matchId !== "string") {
+  if (!isPlayCallUuid(id)) return invalidId(res);
+  if (!isPlayCallUuid(matchId)) {
     return res.status(400).json({ error: "matchId is required" });
   }
   try {

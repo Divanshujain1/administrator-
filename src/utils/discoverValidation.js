@@ -16,7 +16,7 @@ export const SWIPE_DIRECTIONS = ["like", "pass", "superlike"];
  */
 export const validateSwipeTarget = (userId, swipeeId) => {
   if (!isUuid(swipeeId)) return "A valid swipeeId is required";
-  if (swipeeId === userId) return "You can't swipe yourself";
+  if (swipeeId.toLowerCase() === String(userId).toLowerCase()) return "You can't swipe yourself";
   return null;
 };
 

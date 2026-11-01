@@ -11,6 +11,7 @@ import {
 } from "../services/venues.service.js";
 import { uploadBufferToCloudinary, destroyCloudinaryUrls } from "../utils/cloudinary.js";
 import { sendUnexpectedError } from "../utils/errorResponse.js";
+import { validateImageUploads } from "../utils/imageValidation.js";
 
 const VENUE_TYPES = ["indoor", "outdoor", "both"];
 
@@ -288,6 +289,8 @@ export const parseVenueBody = (body) => {
 export const postVenue = async (req, res) => {
   let uploaded = [];
   try {
+    const imageValidation = validateImageUploads(req.files);
+    if (!imageValidation.valid) return res.status(400).json({ error: imageValidation.error });
     const { data, error } = parseVenueBody(req.body);
     if (error) return res.status(400).json({ error });
 
@@ -332,6 +335,8 @@ export const putVenue = async (req, res) => {
 
   let uploaded = [];
   try {
+    const imageValidation = validateImageUploads(req.files);
+    if (!imageValidation.valid) return res.status(400).json({ error: imageValidation.error });
     uploaded = await uploadVenueImages(req.files);
     const imageUrls = [...keptImages, ...uploaded];
     const venue = await updateVenue(id, { ...data, imageUrls });

@@ -11,6 +11,42 @@ const EVENT_TYPES = new Set([
   "coaching-session",
 ]);
 
+export const hasPaceeOrganizerPermission = (role) =>
+  role === "admin" || role === "organizer";
+
+export const getEventCreationPermissions = async (userId) => {
+  const [caller] = await sql`SELECT role FROM users WHERE id = ${userId}::uuid LIMIT 1`;
+  return { canCreatePaceeOrganisedMatch: hasPaceeOrganizerPermission(caller?.role) };
+};
+
+export const resolveEventOrganizerName = ({ type, callerRole, displayName }) => {
+  if (type === "pacee-organised-match") {
+    if (!hasPaceeOrganizerPermission(callerRole)) {
+      const err = new Error("FORBIDDEN");
+      err.code = "FORBIDDEN";
+      throw err;
+    }
+    return "PACEE";
+  }
+  const trustedName = typeof displayName === "string" ? displayName.trim() : "";
+  if (/^pacee(?:\b|\s)/i.test(trustedName)) return "Event organiser";
+  return trustedName ? trustedName.slice(0, 120) : "Event organiser";
+};
+
+export const isValidEventDate = (date) => {
+  if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
+  const parsed = new Date(`${date}T00:00:00.000Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date;
+};
+
+export const isValidEventTime = (time) =>
+  typeof time === "string" && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time);
+
+export const isFutureEventStart = (date, time, now = Date.now()) => {
+  if (!isValidEventDate(date) || !isValidEventTime(time)) return false;
+  return new Date(`${date}T${time}:00+05:30`).getTime() > now;
+};
+
 /** Free-mail domains that must never be used as company_domain (create path). */
 export const FREE_MAIL_DOMAINS = new Set([
   "gmail.com",
@@ -102,6 +138,7 @@ export const getViewerContext = async (userId) => {
 
 export function canViewEvent(row, viewer) {
   if (!row) return false;
+  if (viewer?.userId && String(row.organizer_id) === String(viewer.userId)) return true;
   if (row.visibility === "public") return true;
   if (row.visibility !== "company_only") return false;
   const domain = row.company_domain
@@ -143,6 +180,7 @@ function presentEvent(row, { includeDistance = true } = {}) {
 
   return {
     id: row.id,
+    isOrganizer: Boolean(row.is_organizer),
     title: row.title,
     type: row.type,
     sport: row.sport_name,
@@ -429,7 +467,7 @@ export const listRegisteredEvents = async (userId, viewer) => {
   const vis = visibilityClause(viewer);
   const rows = await sql`
     SELECT
-      e.id, e.title, e.type, e.city, e.venue, e.event_date::text AS event_date, e.start_time, e.end_time,
+      e.id, e.organizer_id, e.title, e.type, e.city, e.venue, e.event_date::text AS event_date, e.start_time, e.end_time,
       e.capacity, e.fee_inr, e.description, e.status, e.visibility, e.company_domain,
       e.organizer_name, e.skill_level, e.highlights, e.rules, e.latitude, e.longitude,
       s.name AS sport_name,
@@ -499,6 +537,38 @@ export const listMyEvents = async (userId, viewer) => {
   return { events, hostedEvents };
 };
 
+/** Registration details are visible only to the event's persisted organizer. */
+export const listEventRegistrations = async (userId, eventId) => {
+  const [event] = await sql`
+    SELECT organizer_id FROM events WHERE id = ${eventId}::uuid LIMIT 1
+  `;
+  if (!event) {
+    const err = new Error("EVENT_NOT_FOUND");
+    err.code = "EVENT_NOT_FOUND";
+    throw err;
+  }
+  if (String(event.organizer_id) !== String(userId)) {
+    const err = new Error("FORBIDDEN");
+    err.code = "FORBIDDEN";
+    throw err;
+  }
+  const registrations = await sql`
+    SELECT id, full_name, role, email, phone, payment_status, created_at
+    FROM event_registrations
+    WHERE event_id = ${eventId}::uuid AND cancelled_at IS NULL
+    ORDER BY created_at ASC
+  `;
+  return registrations.map((row) => ({
+    id: row.id,
+    fullName: row.full_name,
+    role: row.role,
+    email: row.email,
+    phone: row.phone,
+    paymentStatus: row.payment_status,
+    createdAt: row.created_at,
+  }));
+};
+
 /**
  * Single event by id. Returns null if missing or not visible (caller → 404).
  */
@@ -552,6 +622,7 @@ export const getEventById = async (eventId, viewer, { lat, lng } = {}) => {
       ) AS registered_count,
       ${myRoleExpr} AS my_role,
       ${myPaymentStatusExpr} AS my_payment_status,
+      (${userId}::uuid IS NOT NULL AND e.organizer_id = ${userId}::uuid) AS is_organizer,
       ${dist} AS distance_km
     FROM events e
     JOIN sports s ON s.id = e.sport_id
@@ -616,19 +687,19 @@ function validateEventInput(body, { partial = false } = {}) {
 
   if (!partial || body.date !== undefined) {
     const date = typeof body.date === "string" ? body.date.trim() : "";
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) errors.push("date must be YYYY-MM-DD");
+    if (!isValidEventDate(date)) errors.push("date must be a valid YYYY-MM-DD date");
     else out.date = date;
   }
 
   const timeRe = /^\d{2}:\d{2}$/;
   if (!partial || body.startTime !== undefined) {
     const t = typeof body.startTime === "string" ? body.startTime.trim() : "";
-    if (!timeRe.test(t)) errors.push("startTime must be HH:mm");
+    if (!timeRe.test(t) || !isValidEventTime(t)) errors.push("startTime must be a valid HH:mm time");
     else out.startTime = t;
   }
   if (!partial || body.endTime !== undefined) {
     const t = typeof body.endTime === "string" ? body.endTime.trim() : "";
-    if (!timeRe.test(t)) errors.push("endTime must be HH:mm");
+    if (!timeRe.test(t) || !isValidEventTime(t)) errors.push("endTime must be a valid HH:mm time");
     else out.endTime = t;
   }
 
@@ -641,7 +712,7 @@ function validateEventInput(body, { partial = false } = {}) {
 
   if (!partial || body.fee !== undefined) {
     const fee = Number(body.fee ?? 0);
-    if (!Number.isFinite(fee) || fee < 0) errors.push("fee must be a non-negative number");
+    if (!Number.isFinite(fee) || fee < 0 || !/^\d+(?:\.\d{1,2})?$/.test(String(body.fee ?? 0)) || !Number.isSafeInteger(Math.round(fee * 100))) errors.push("fee must be a non-negative INR amount with at most two decimal places");
     else out.fee = fee;
   }
 
@@ -738,6 +809,11 @@ function resolveVisibilityFields(body, existing = null) {
  */
 export const createEvent = async (userId, body) => {
   const input = validateEventInput(body, { partial: false });
+  if (!isFutureEventStart(input.date, input.startTime)) {
+    const err = new Error("EVENT_START_IN_PAST");
+    err.code = "EVENT_START_IN_PAST";
+    throw err;
+  }
   const { visibility, companyDomain } = resolveVisibilityFields({
     visibility: input.visibility || body.visibility || "public",
     companyDomain: body.companyDomain,
@@ -757,10 +833,13 @@ export const createEvent = async (userId, body) => {
   }
 
   const [user] = await sql`
-    SELECT display_name FROM users WHERE id = ${userId}::uuid LIMIT 1
+    SELECT display_name, role FROM users WHERE id = ${userId}::uuid LIMIT 1
   `;
-  const organizerName =
-    input.organizerName || user?.display_name || "PACEE Organiser";
+  const organizerName = resolveEventOrganizerName({
+    type: input.type,
+    callerRole: user?.role,
+    displayName: user?.display_name,
+  });
   const highlights = JSON.stringify(input.highlights || []);
 
   const [row] = await sql`
@@ -821,7 +900,62 @@ export const patchEvent = async (userId, eventId, body) => {
     throw err;
   }
 
+  if (effectiveStatus(existing.status, existing.event_date) === "closed") {
+    const err = new Error("EVENT_CLOSED");
+    err.code = "EVENT_CLOSED";
+    throw err;
+  }
+  if (!isFutureEventStart(formatDate(existing.event_date), formatTime(existing.start_time))) {
+    const err = new Error("EVENT_CLOSED");
+    err.code = "EVENT_CLOSED";
+    throw err;
+  }
+
   const input = validateEventInput(body, { partial: true });
+  const effectiveType = input.type ?? existing.type;
+  const [caller] = await sql`
+    SELECT role, display_name FROM users WHERE id = ${userId}::uuid LIMIT 1
+  `;
+  const trustedOrganizerName = resolveEventOrganizerName({
+    type: effectiveType,
+    callerRole: caller?.role,
+    displayName: caller?.display_name,
+  });
+  const effectiveDate = input.date ?? formatDate(existing.event_date);
+  const effectiveStartTime = input.startTime ?? formatTime(existing.start_time);
+  if (!isFutureEventStart(effectiveDate, effectiveStartTime)) {
+    const err = new Error("EVENT_START_IN_PAST");
+    err.code = "EVENT_START_IN_PAST";
+    throw err;
+  }
+  if (input.capacity !== undefined) {
+    const [playerCount] = await sql`
+      SELECT COUNT(*)::int AS count FROM event_registrations
+      WHERE event_id = ${eventId}::uuid AND role = 'player' AND cancelled_at IS NULL
+    `;
+    if (input.capacity < Number(playerCount?.count || 0)) {
+      const err = new Error("CAPACITY_BELOW_REGISTRATIONS");
+      err.code = "CAPACITY_BELOW_REGISTRATIONS";
+      throw err;
+    }
+  }
+  if (input.fee !== undefined && input.fee !== Number(existing.fee_inr)) {
+    const [active] = await sql`
+      SELECT EXISTS (
+        SELECT 1 FROM event_registrations
+        WHERE event_id = ${eventId}::uuid AND cancelled_at IS NULL
+      ) OR EXISTS (
+        SELECT 1 FROM event_payments payment
+        JOIN event_registrations registration ON registration.id = payment.registration_id
+        WHERE registration.event_id = ${eventId}::uuid AND payment.status IN ('creating', 'created', 'paid')
+      ) AS has_active
+    `;
+    if (active?.has_active) {
+      const err = new Error("EVENT_FEE_LOCKED");
+      err.code = "EVENT_FEE_LOCKED";
+      throw err;
+    }
+  }
   const { visibility, companyDomain } = resolveVisibilityFields(
     {
       visibility: input.visibility,
@@ -857,7 +991,7 @@ export const patchEvent = async (userId, eventId, body) => {
   await sql`
     UPDATE events SET
       title = ${input.title ?? existing.title},
-      type = ${input.type ?? existing.type},
+      type = ${effectiveType},
       sport_id = ${sportId},
       city = ${input.city ?? existing.city},
       venue = ${input.venue ?? existing.venue},
@@ -869,11 +1003,7 @@ export const patchEvent = async (userId, eventId, body) => {
       description = ${input.description !== undefined ? input.description : existing.description},
       visibility = ${visibility},
       company_domain = ${companyDomain},
-      organizer_name = ${
-        input.organizerName !== undefined
-          ? input.organizerName
-          : existing.organizer_name
-      },
+      organizer_name = ${trustedOrganizerName},
       skill_level = ${
         input.skillLevel !== undefined ? input.skillLevel : existing.skill_level
       },
@@ -897,8 +1027,44 @@ export const patchEvent = async (userId, eventId, body) => {
       ) < e.capacity
   `;
 
+  const changed = Object.entries({
+    title: input.title,
+    type: input.type,
+    sportId,
+    city: input.city,
+    venue: input.venue,
+    date: input.date,
+    startTime: input.startTime,
+    endTime: input.endTime,
+    capacity: input.capacity,
+    fee: input.fee,
+    description: input.description,
+    visibility,
+    skillLevel: input.skillLevel,
+    rules: input.rules,
+  }).some(([key, value]) => {
+    if (value === undefined) return false;
+    const existingValue = key === "sportId" ? existing.sport_id
+      : key === "date" ? formatDate(existing.event_date)
+        : key === "startTime" ? formatTime(existing.start_time)
+          : key === "endTime" ? formatTime(existing.end_time)
+            : key === "fee" ? Number(existing.fee_inr)
+              : key === "description" ? existing.description
+                : key === "skillLevel" ? existing.skill_level
+                  : key === "visibility" ? existing.visibility
+                    : key === "rules" ? existing.rules
+                      : existing[key];
+    return String(value ?? "") !== String(existingValue ?? "");
+  });
   const viewer = await getViewerContext(userId);
-  return getEventById(eventId, viewer);
+  const event = await getEventById(eventId, viewer);
+  const affectedUserIds = changed
+    ? (await sql`
+        SELECT user_id FROM event_registrations
+        WHERE event_id = ${eventId}::uuid AND cancelled_at IS NULL
+      `).map((row) => row.user_id)
+    : [];
+  return { event, changed, affectedUserIds };
 };
 
 /**
@@ -913,23 +1079,35 @@ export const cancelEvent = async (userId, eventId) => {
     err.code = "EVENT_NOT_FOUND";
     throw err;
   }
-  if (existing.organizer_id !== userId) {
-    const err = new Error("FORBIDDEN");
-    err.code = "FORBIDDEN";
-    throw err;
+  if (String(existing.organizer_id) !== String(userId)) {
+    const [caller] = await sql`SELECT role FROM users WHERE id = ${userId}::uuid LIMIT 1`;
+    if (caller?.role !== "admin") {
+      const err = new Error("FORBIDDEN");
+      err.code = "FORBIDDEN";
+      throw err;
+    }
   }
   if (existing.status === "cancelled") {
     const viewer = await getViewerContext(userId);
-    return getEventById(eventId, viewer);
+    return { event: await getEventById(eventId, viewer), cancelledNow: false, affectedUserIds: [] };
   }
 
-  await sql`
+  const [updated] = await sql`
     UPDATE events SET status = 'cancelled', updated_at = NOW()
-    WHERE id = ${eventId}::uuid
+    WHERE id = ${eventId}::uuid AND status <> 'cancelled'
+    RETURNING id
   `;
+  if (!updated) {
+    const viewer = await getViewerContext(userId);
+    return { event: await getEventById(eventId, viewer), cancelledNow: false, affectedUserIds: [] };
+  }
 
   const viewer = await getViewerContext(userId);
-  return getEventById(eventId, viewer);
+  const [event, registrants] = await Promise.all([
+    getEventById(eventId, viewer),
+    sql`SELECT user_id FROM event_registrations WHERE event_id = ${eventId}::uuid AND cancelled_at IS NULL`,
+  ]);
+  return { event, cancelledNow: true, affectedUserIds: registrants.map((row) => row.user_id) };
 };
 
 /**
@@ -938,9 +1116,19 @@ export const cancelEvent = async (userId, eventId) => {
  * Viewer → player: upgrade in place when a player spot is free.
  * Player → viewer: rejected (CANNOT_DOWNGRADE).
  */
-export const registerForEvent = async (userId, eventId, role = "player") => {
+export const registerForEvent = async (userId, eventId, role = "player", details = {}) => {
   if (role !== "player" && role !== "viewer") {
     const err = new Error("role must be player or viewer");
+    err.code = "VALIDATION";
+    throw err;
+  }
+  const fullName = typeof details.fullName === "string" ? details.fullName.trim() : "";
+  const phone = typeof details.phone === "string" ? details.phone.trim() : "";
+  const email = typeof details.email === "string" && details.email.trim() ? details.email.trim().toLowerCase() : null;
+  const emergencyContact = typeof details.emergencyContact === "string" && details.emergencyContact.trim() ? details.emergencyContact.trim() : null;
+  const notes = typeof details.notes === "string" && details.notes.trim() ? details.notes.trim() : null;
+  if (fullName.length < 2 || fullName.length > 120 || !/^[+()\d\s.-]{8,24}$/.test(phone) || details.consentAccepted !== true || (email && (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) || (emergencyContact && emergencyContact.length > 120) || (notes && notes.length > 1000)) {
+    const err = new Error("Registration details are invalid or consent is missing");
     err.code = "VALIDATION";
     throw err;
   }
@@ -960,6 +1148,11 @@ export const registerForEvent = async (userId, eventId, role = "player") => {
   }
 
   const status = effectiveStatus(raw.status, raw.event_date);
+  if (!isFutureEventStart(formatDate(raw.event_date), formatTime(raw.start_time))) {
+    const err = new Error("EVENT_CLOSED");
+    err.code = "EVENT_CLOSED";
+    throw err;
+  }
   if (status === "cancelled") {
     const err = new Error("EVENT_CANCELLED");
     err.code = "EVENT_CANCELLED";
@@ -1006,7 +1199,10 @@ export const registerForEvent = async (userId, eventId, role = "player") => {
       ),
       upgraded AS (
         UPDATE event_registrations er
-        SET role = 'player', updated_at = NOW()
+        SET role = 'player', full_name = ${fullName}, phone = ${phone}, email = ${email},
+            emergency_contact = ${emergencyContact}, notes = ${notes}, consent_accepted = TRUE,
+            payment_status = CASE WHEN ${raw.fee_inr} <= 0 THEN 'not_required' ELSE 'pending' END,
+            updated_at = NOW()
         FROM locked l, player_count pc
         WHERE er.id = ${existing.id}::uuid
           AND er.cancelled_at IS NULL
@@ -1043,7 +1239,7 @@ export const registerForEvent = async (userId, eventId, role = "player") => {
     }
 
     const event = await getEventById(eventId, viewer);
-    return { event, role: "player", upgraded: true };
+    return { event, role: "player", upgraded: true, notificationRecipientId: raw.organizer_id };
   }
 
   // Fresh registration
@@ -1061,8 +1257,13 @@ export const registerForEvent = async (userId, eventId, role = "player") => {
       WHERE er.cancelled_at IS NULL AND er.role = 'player'
     ),
     inserted AS (
-      INSERT INTO event_registrations (event_id, user_id, role)
-      SELECT l.id, ${userId}::uuid, ${role}
+    INSERT INTO event_registrations (
+      event_id, user_id, role, full_name, phone, email, emergency_contact, notes, consent_accepted,
+      payment_status
+    )
+    SELECT l.id, ${userId}::uuid, ${role}, ${fullName}, ${phone}, ${email},
+           ${emergencyContact}, ${notes}, TRUE,
+           CASE WHEN ${role} = 'viewer' OR ${raw.fee_inr} <= 0 THEN 'not_required' ELSE 'pending' END
       FROM locked l, player_count pc
       WHERE l.status <> 'cancelled'
         AND l.event_date >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date
@@ -1108,7 +1309,7 @@ export const registerForEvent = async (userId, eventId, role = "player") => {
   }
 
   const event = await getEventById(eventId, viewer);
-  return { event, role: inserted[0].role, upgraded: false };
+  return { event, role: inserted[0].role, upgraded: false, notificationRecipientId: raw.organizer_id };
 };
 
 /**

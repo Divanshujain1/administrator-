@@ -83,3 +83,23 @@ test("Discover shows an unblocked user normally (regression check)", async (t) =
   assert.ok(results.some((p) => p.id === unrelated));
   assert.ok(results.some((p) => p.id === blockedByViewer)); // no active block right now
 });
+
+test("Discover search matches supported name, city, and sport fields", async (t) => {
+  if (!dbReachable) return t.skip("DB not reachable");
+  await sql`UPDATE profiles SET first_name = 'Searchable', last_name = 'Player', city = 'Pune' WHERE user_id = ${unrelated}`;
+
+  for (const query of ["Searchable", "Pune", "Badminton"]) {
+    const results = await getDiscoverPlayers(viewer, 30, query);
+    assert.ok(results.some((player) => player.id === unrelated), `expected match for ${query}`);
+  }
+});
+
+test("Discover search retains blocked-user and prior-swipe exclusions", async (t) => {
+  if (!dbReachable) return t.skip("DB not reachable");
+  await createBlock(viewer, blockedByViewer);
+  await createBlock(blockerOfViewer, viewer);
+  await sql`INSERT INTO player_swipes (swiper_id, swipee_id, direction) VALUES (${viewer}, ${unrelated}, 'pass')`;
+
+  const results = await getDiscoverPlayers(viewer, 30, "Badminton");
+  assert.ok(!results.some((player) => [blockedByViewer, blockerOfViewer, unrelated].includes(player.id)));
+});

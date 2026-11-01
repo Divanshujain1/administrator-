@@ -5,6 +5,11 @@ import {
   postRazorpayWebhook,
   postCreateEventPaymentOrder,
   postVerifyEventPayment,
+  createMatchCommitmentOrderController,
+  verifyMatchCommitmentPaymentController,
+  createMatchDepositOrderController,
+  verifyMatchDepositPaymentController,
+  retryMatchDepositRefundController,
 } from "../controllers/payments.controller.js";
 import { requireAuth } from "../middleware/auth.middleware.js";
 import {
@@ -136,5 +141,35 @@ router.post(
   postVerifyEventPayment,
 );
 router.post("/payments/webhook", webhookLimiter, postRazorpayWebhook);
+router.post(
+  "/matches/:matchId/commitment-order",
+  requireAuth,
+  createPaymentOrderLimiter,
+  createMatchCommitmentOrderController
+);
 
+router.post(
+  "/matches/commitment/verify",
+  requireAuth,
+  verifyPaymentLimiter,
+  verifyMatchCommitmentPaymentController
+);
+router.post(
+  "/matches/:matchId/deposit-order",
+  requireAuth,
+  createPaymentOrderLimiter,
+  createMatchDepositOrderController,
+);
+router.post(
+  "/matches/deposit/verify",
+  requireAuth,
+  verifyPaymentLimiter,
+  verifyMatchDepositPaymentController,
+);
+router.post(
+  "/matches/deposit/:requestId/refund/retry",
+  requireAuth,
+  createPaymentOrderLimiter,
+  retryMatchDepositRefundController,
+);
 export default router;

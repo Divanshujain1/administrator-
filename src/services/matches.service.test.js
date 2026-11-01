@@ -9,7 +9,8 @@ const TEST_DATABASE_URL =
 process.env.DATABASE_URL = TEST_DATABASE_URL;
 
 let sql;
-let createMatch, createJoinRequest, respondToJoinRequest, getMatchById;
+let createMatch, createJoinRequest, respondToJoinRequest, getMatchById, canAccessMatchRealtime;
+let moveMatchPlayerToBench, inviteMatchBenchPlayer, respondToBenchInvitation;
 let dbReachable = true;
 
 try {
@@ -22,8 +23,17 @@ try {
 let updateMatch;
 
 if (dbReachable) {
-  ({ createMatch, createJoinRequest, respondToJoinRequest, getMatchById, updateMatch } =
-    await import("./matches.service.js"));
+  ({
+    createMatch,
+    createJoinRequest,
+    respondToJoinRequest,
+    getMatchById,
+    canAccessMatchRealtime,
+    moveMatchPlayerToBench,
+    inviteMatchBenchPlayer,
+    respondToBenchInvitation,
+    updateMatch,
+  } = await import("./matches.service.js"));
 }
 
 const creatorId = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
@@ -131,6 +141,146 @@ test(
         return true;
       },
     );
+  },
+);
+
+test(
+  "concurrent requests cannot exceed the two-free-requests weekly quota",
+  { skip: !dbReachable && "DB not reachable — run scripts/test-db-up.sh first" },
+  async () => {
+    const makeQuotaMatch = (title) =>
+      createMatch({
+        creatorId,
+        sportName,
+        title,
+        matchType: "casual",
+        matchDate: "2030-02-01",
+        startTime: "18:00",
+        endTime: "19:00",
+        timeFlexible: false,
+        maxPlayers: 8,
+        skillLevel: "intermediate",
+        visibility: "public",
+      });
+
+    const firstMatch = await makeQuotaMatch("Quota: first free request");
+    const secondMatch = await makeQuotaMatch("Quota: concurrent request A");
+    const thirdMatch = await makeQuotaMatch("Quota: concurrent request B");
+    await createJoinRequest(firstMatch.id, requesterA);
+
+    const results = await Promise.allSettled([
+      createJoinRequest(secondMatch.id, requesterA),
+      createJoinRequest(thirdMatch.id, requesterA),
+    ]);
+    const fulfilled = results.filter((result) => result.status === "fulfilled");
+    const rejected = results.filter((result) => result.status === "rejected");
+
+    assert.equal(fulfilled.length, 1, "only one concurrent request can use the last free slot");
+    assert.equal(rejected.length, 1);
+    assert.equal(rejected[0].reason.message, "COMMITMENT_DEPOSIT_REQUIRED");
+  },
+);
+
+test(
+  "the Monday IST quota boundary is inclusive and requests before it do not count",
+  { skip: !dbReachable && "DB not reachable — run scripts/test-db-up.sh first" },
+  async () => {
+    const makeQuotaMatch = (title) =>
+      createMatch({
+        creatorId,
+        sportName,
+        title,
+        matchType: "casual",
+        matchDate: "2030-02-02",
+        startTime: "18:00",
+        endTime: "19:00",
+        timeFlexible: false,
+        maxPlayers: 8,
+        skillLevel: "intermediate",
+        visibility: "public",
+      });
+
+    const boundaryMatch = await makeQuotaMatch("Quota: Monday boundary");
+    const priorWeekMatch = await makeQuotaMatch("Quota: prior week");
+    const nextMatch = await makeQuotaMatch("Quota: boundary check");
+    const boundaryRequest = await createJoinRequest(boundaryMatch.id, requesterC);
+    const priorWeekRequest = await createJoinRequest(priorWeekMatch.id, requesterC);
+
+    await sql`
+      UPDATE match_join_requests
+      SET created_at = (
+            date_trunc('week', NOW() AT TIME ZONE 'Asia/Kolkata')
+            AT TIME ZONE 'Asia/Kolkata'
+          )
+      WHERE id = ${boundaryRequest.joinRequest.id}::uuid
+    `;
+    await sql`
+      UPDATE match_join_requests
+      SET created_at = (
+            date_trunc('week', NOW() AT TIME ZONE 'Asia/Kolkata')
+            AT TIME ZONE 'Asia/Kolkata'
+          ) - INTERVAL '1 millisecond'
+      WHERE id = ${priorWeekRequest.joinRequest.id}::uuid
+    `;
+
+    const result = await createJoinRequest(nextMatch.id, requesterC);
+    assert.equal(
+      result.freeJoinsUsed,
+      2,
+      "the exact Monday boundary request counts; the prior-week request does not",
+    );
+  },
+);
+
+test(
+  "only the creator and accepted participants can access a match realtime room",
+  { skip: !dbReachable && "DB not reachable — run scripts/test-db-up.sh first" },
+  async () => {
+    const match = await createMatch({
+      creatorId: requesterA,
+      sportName,
+      title: "Realtime room authorization test",
+      matchType: "casual",
+      matchDate: "2030-02-03",
+      startTime: "18:00",
+      endTime: "19:00",
+      timeFlexible: false,
+      maxPlayers: 2,
+      skillLevel: "intermediate",
+      visibility: "public",
+    });
+
+    assert.equal(await canAccessMatchRealtime(match.id, requesterA), true);
+    assert.equal(await canAccessMatchRealtime(match.id, requesterB), false);
+
+    const request = await createJoinRequest(match.id, requesterB);
+    assert.equal(await canAccessMatchRealtime(match.id, requesterB), false);
+    await respondToJoinRequest(request.joinRequest.id, requesterA, "accept");
+    assert.equal(await canAccessMatchRealtime(match.id, requesterB), true);
+    assert.equal(await canAccessMatchRealtime(match.id, requesterC), false);
+  },
+);
+
+test(
+  "organizer can bench an accepted player and invite a pending applicant into the opened slot",
+  { skip: !dbReachable && "DB not reachable — run scripts/test-db-up.sh first" },
+  async () => {
+    const match = await createMatch({ creatorId, sportName, title: "Bench flow test", matchType: "casual", matchDate: "2030-02-04", startTime: "18:00", endTime: "19:00", timeFlexible: false, maxPlayers: 2, skillLevel: "intermediate", visibility: "public" });
+    const first = await createJoinRequest(match.id, requesterA);
+    const replacement = await createJoinRequest(match.id, requesterB);
+    await respondToJoinRequest(first.joinRequest.id, creatorId, "accept");
+    await moveMatchPlayerToBench(match.id, creatorId, requesterA);
+    await inviteMatchBenchPlayer(match.id, creatorId, requesterB);
+    const accepted = await respondToBenchInvitation(match.id, requesterB, "accept");
+    assert.equal(accepted.accepted, true);
+    const state = await sql`SELECT current_players, status FROM matches WHERE id = ${match.id}`;
+    assert.equal(Number(state[0].current_players), 2);
+    assert.equal(state[0].status, "full");
+    const statuses = await sql`SELECT requester_id, status FROM match_join_requests WHERE match_id = ${match.id}`;
+    assert.equal(statuses.find((row) => row.requester_id === requesterA).status, "benched");
+    assert.equal(statuses.find((row) => row.requester_id === requesterB).status, "accepted");
+    assert.equal(await canAccessMatchRealtime(match.id, requesterA), false);
+    assert.equal(await canAccessMatchRealtime(match.id, requesterB), true);
   },
 );
 

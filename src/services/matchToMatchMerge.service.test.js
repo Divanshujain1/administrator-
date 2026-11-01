@@ -427,3 +427,82 @@ test(
     }
   },
 );
+
+test(
+  "match merger offers expire after 60 minutes and cannot be accepted at the expiry boundary",
+  { skip: skipReason },
+  async () => {
+    const users = [randomUUID(), randomUUID()];
+    const matches = [randomUUID(), randomUUID()];
+    let offerId;
+
+    const cleanup = async () => {
+      if (offerId) {
+        await sql`DELETE FROM notification_outbox WHERE reference_id = ${offerId}::uuid`;
+        await sql`DELETE FROM match_merge_offer_events WHERE offer_id = ${offerId}::uuid`;
+        await sql`DELETE FROM match_merge_offer_decisions WHERE offer_id = ${offerId}::uuid`;
+        await sql`DELETE FROM match_merge_reservations WHERE offer_id = ${offerId}::uuid`;
+        await sql`DELETE FROM match_merge_offers WHERE id = ${offerId}::uuid`;
+      }
+      await sql`DELETE FROM matches WHERE id = ANY(${matches}::uuid[])`;
+      await sql`DELETE FROM users WHERE id = ANY(${users}::uuid[])`;
+    };
+
+    try {
+      for (const [index, id] of users.entries()) {
+        await sql`
+          INSERT INTO users (id, firebase_uid, display_name)
+          VALUES (${id}::uuid, ${`merge-expiry-${randomUUID()}`}, ${`Expiry test ${index}`})
+        `;
+      }
+      const sports = await sql`SELECT id FROM sports ORDER BY id LIMIT 1`;
+      assert.ok(sports.length, "A sport must exist for the test");
+      const matchDate = new Date(Date.now() + 10 * 86400000).toISOString().slice(0, 10);
+
+      for (let index = 0; index < matches.length; index += 1) {
+        await sql`
+          INSERT INTO matches (
+            id, creator_id, sport_id, title, match_type,
+            match_date, start_time, end_time, max_players,
+            current_players, skill_level, deposit_amount,
+            visibility, latitude, longitude, city, status
+          ) VALUES (
+            ${matches[index]}::uuid, ${users[index]}::uuid, ${sports[0].id},
+            ${`Expiry test match ${index}`}, 'casual',
+            ${matchDate}::date, ${index === 0 ? "18:00" : "18:45"}::time,
+            '20:00', 4, 1, 'intermediate', 10,
+            'public', 18.5204, ${index === 0 ? 73.8567 : 73.8570}, 'Pune', 'open'
+          )
+        `;
+      }
+
+      const offer = await merger.createOffer({
+        userId: users[0],
+        matchId: matches[0],
+        counterpartMatchId: matches[1],
+        idempotencyKey: randomUUID(),
+      });
+      offerId = offer.id;
+
+      const lifetimeRows = await sql`
+        SELECT EXTRACT(EPOCH FROM (expires_at - created_at)) / 60 AS lifetime_minutes
+        FROM match_merge_offers WHERE id = ${offerId}::uuid
+      `;
+      assert.ok(Math.abs(Number(lifetimeRows[0].lifetime_minutes) - 60) < 0.01);
+
+      await sql`
+        UPDATE match_merge_offers SET expires_at = NOW()
+        WHERE id = ${offerId}::uuid
+      `;
+      const decision = await merger.decideOffer(users[1], offerId, "accept");
+      assert.equal(decision.state, "expired");
+
+      const reservations = await sql`
+        SELECT 1 FROM match_merge_reservations WHERE offer_id = ${offerId}::uuid
+      `;
+      assert.deepEqual(reservations, []);
+    } finally {
+      await cleanup();
+    }
+  },
+);

@@ -9,6 +9,9 @@ import {
   cancelMatch,
   requestToJoin,
   respondToJoinRequest,
+  moveMatchPlayerToBench,
+  inviteMatchBenchPlayer,
+  respondToBenchInvitation,
   getJoinRequestsForMatch,
   getMyJoinRequests,
   getAllIncomingJoinRequests,
@@ -66,7 +69,7 @@ const router = express.Router();
  *                 minimum: 1
  *               skillLevel:
  *                 type: string
- *                 enum: [beginner, intermediate, advanced]
+ *                 enum: [beginner, intermediate, advanced, all_levels]
  *                 default: intermediate
  *               depositAmount:
  *                 type: number
@@ -117,7 +120,7 @@ router.post("/", requireAuth, matchWriteLimiter, createMatch);
  *         name: skill_level
  *         schema:
  *           type: string
- *           enum: [beginner, intermediate, advanced]
+ *           enum: [beginner, intermediate, advanced, all_levels]
  *         description: Filter by skill level
  *       - in: query
  *         name: match_type
@@ -125,6 +128,22 @@ router.post("/", requireAuth, matchWriteLimiter, createMatch);
  *           type: string
  *           enum: [casual, competitive, practice]
  *         description: Filter by match type
+ *       - in: query
+ *         name: sort
+ *         schema:
+ *           type: string
+ *           enum: [soonest, nearest, reliable_organizer]
+ *           default: soonest
+ *       - in: query
+ *         name: lat
+ *         schema:
+ *           type: number
+ *         description: Required with nearest sort
+ *       - in: query
+ *         name: lng
+ *         schema:
+ *           type: number
+ *         description: Required with nearest sort
  *       - in: query
  *         name: page
  *         schema:
@@ -264,6 +283,10 @@ router.get("/my/incoming-requests", requireAuth, getAllIncomingJoinRequests);
  */
 router.patch("/join-requests/:requestId", requireAuth, respondToJoinRequest);
 
+router.post("/:matchId/bench", requireAuth, matchWriteLimiter, moveMatchPlayerToBench);
+router.post("/:matchId/bench/invitations", requireAuth, matchWriteLimiter, inviteMatchBenchPlayer);
+router.patch("/:matchId/bench/invitation", requireAuth, matchWriteLimiter, respondToBenchInvitation);
+
 /**
  * @swagger
  * /api/v1/matches/{matchId}:
@@ -330,7 +353,7 @@ router.get("/:matchId", requireAuth, getMatchById);
  *                 minimum: 1
  *               skillLevel:
  *                 type: string
- *                 enum: [beginner, intermediate, advanced]
+ *                 enum: [beginner, intermediate, advanced, all_levels]
  *               depositAmount:
  *                 type: number
  *               visibility:

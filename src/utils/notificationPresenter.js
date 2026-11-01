@@ -105,6 +105,13 @@ const computeActions = (type, actionStatus) => {
     case "match_cancelled":
     case "match_updated":
     case "match_full":
+    case "match_player_benched":
+    case "match_bench_invitation":
+    case "bench_invite_accepted":
+    case "bench_invite_rejected":
+    case "group_session_scheduled":
+    case "group_session_updated":
+    case "group_session_cancelled":
     case "booking_confirmed":
     case "booking_cancelled":
     case "new_message":
@@ -143,6 +150,7 @@ const computeIconType = (type) => {
 
     case "connection_accepted":
     case "group_joined_via_invite":
+    case "group_member_added":
     case "play_call_accepted":
       return "chat"; // show chat icon since they can now message
 
@@ -196,12 +204,28 @@ const computeTap = (type, referenceId, actorId) => {
       // Takes the user to My Matches screen (created tab for creator, joined for others)
       return { screen: "my-matches", params: {} };
 
+    case "match_player_benched":
+    case "match_bench_invitation":
+    case "bench_invite_accepted":
+    case "bench_invite_rejected":
+      return { screen: "my-matches", params: {} };
+
+    case "group_merge_proposal":
+    case "group_merge_approved":
+    case "group_merge_declined":
+    case "group_merge_cancelled":
+    case "group_session_scheduled":
+    case "group_session_updated":
+    case "group_session_cancelled":
+      return { screen: "communities", params: {} };
+
     case "booking_confirmed":
     case "booking_cancelled":
       return referenceId ? { screen: "booking-detail", params: { bookingId: referenceId } } : null;
 
     case "new_message":
     case "group_joined_via_invite":
+    case "group_member_added":
       // referenceId is the conversationId
       return referenceId
         ? { screen: "conversation", params: { conversationId: referenceId } }

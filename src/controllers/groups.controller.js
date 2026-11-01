@@ -5,6 +5,7 @@ import {
 } from "../services/groups.service.js";
 
 import { sendUnexpectedError } from "../utils/errorResponse.js";
+import { notifyUser } from "../utils/notify.js";
 
 /**
  * Create a group with a linked group chat.
@@ -109,6 +110,19 @@ export const addMemberToGroup = async (req, res) => {
       });
     }
 
+    try {
+      await notifyUser(targetId, {
+        type: "group_member_added",
+        title: "You were added to a group",
+        message: `You were added to ${result.group.name}.`,
+        referenceId: result.group.conversationId,
+        referenceType: "conversation",
+        actorId: req.userId,
+      });
+    } catch (notificationError) {
+      console.error("Group member notification failed:", notificationError?.message || "unknown error");
+    }
+
     return res.status(201).json(result);
   } catch (err) {
     const errors = {
@@ -120,7 +134,7 @@ export const addMemberToGroup = async (req, res) => {
         status: 400,
         message: "You cannot add yourself",
       },
-      NOT_A_MEMBER: {
+      NOT_GROUP_MEMBER: {
         status: 403,
         message: "You must be a group member to add another user",
       },

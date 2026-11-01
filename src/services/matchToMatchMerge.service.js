@@ -260,7 +260,7 @@
 //       INSERT INTO match_merge_offers
 //         (id, match_a_id, match_b_id, initiator_id, idempotency_key, expires_at)
 //       SELECT ${offerId}::uuid, ${aId}::uuid, ${bId}::uuid, ${userId}::uuid,
-//              ${idempotencyKey}, NOW() + INTERVAL '20 minutes'
+//              ${idempotencyKey}, NOW() + INTERVAL '60 minutes'
 //       FROM checked
 //       ON CONFLICT (initiator_id, idempotency_key) DO NOTHING
 //       RETURNING *
@@ -991,7 +991,7 @@ export const createOffer = async ({
         ${bId}::uuid,
         ${userId}::uuid,
         ${idempotencyKey},
-NOW() + INTERVAL '1 hour'
+NOW() + INTERVAL '60 minutes'
       FROM checked
       ON CONFLICT (initiator_id, idempotency_key)
       DO NOTHING

@@ -1,4 +1,5 @@
 import { sql } from "../config/db.js";
+import { validateChatMessageContent } from "../utils/chatMessage.js";
 
 export const findDmConversation = async (userIdA, userIdB) => {
   const result = await sql`
@@ -11,6 +12,16 @@ export const findDmConversation = async (userIdA, userIdB) => {
     LIMIT 1
   `;
   return result[0]?.id || null;
+};
+
+export const areUsersConnected = async (userIdA, userIdB) => {
+  const rows = await sql`
+    SELECT 1 FROM player_connections
+    WHERE (user1_id = ${userIdA}::uuid AND user2_id = ${userIdB}::uuid)
+       OR (user1_id = ${userIdB}::uuid AND user2_id = ${userIdA}::uuid)
+    LIMIT 1
+  `;
+  return rows.length > 0;
 };
 
 export const createDmConversation = async (userIdA, userIdB) => {
@@ -74,6 +85,7 @@ export const getConversationParticipantIds = async (conversationId) => {
 // + all participant IDs — all in one round-trip.
 // Returns null if the sender is not a participant of the conversation.
 export const saveMessageIfParticipant = async (conversationId, senderId, content) => {
+  const normalizedContent = validateChatMessageContent(content);
   const rows = await sql`
     WITH participant_check AS (
       SELECT 1 FROM conversation_participants
@@ -82,7 +94,7 @@ export const saveMessageIfParticipant = async (conversationId, senderId, content
     ),
     new_message AS (
       INSERT INTO messages (conversation_id, sender_id, content)
-      SELECT ${conversationId}::uuid, ${senderId}::uuid, ${content}
+      SELECT ${conversationId}::uuid, ${senderId}::uuid, ${normalizedContent}
       WHERE EXISTS (SELECT 1 FROM participant_check)
       RETURNING *
     )
@@ -221,18 +233,24 @@ export const createGroupConversation = async (
 // ─── Send message (REST fallback) ─────────────────────────────────────────────
 
 export const sendMessage = async (conversationId, senderId, content) => {
-  return saveMessageIfParticipant(conversationId, senderId, content.trim());
+  return saveMessageIfParticipant(conversationId, senderId, content);
 };
 
 // ─── Mark conversation as read ────────────────────────────────────────────────
 
 export const markConversationRead = async (conversationId, userId) => {
-  await sql`
+  const rows = await sql`
     INSERT INTO read_receipts (conversation_id, user_id, last_read_at)
-    VALUES (${conversationId}::uuid, ${userId}::uuid, NOW())
+    SELECT ${conversationId}::uuid, ${userId}::uuid, NOW()
+    WHERE EXISTS (
+      SELECT 1 FROM conversation_participants
+      WHERE conversation_id = ${conversationId}::uuid AND user_id = ${userId}::uuid
+    )
     ON CONFLICT (conversation_id, user_id)
     DO UPDATE SET last_read_at = NOW()
+    RETURNING conversation_id
   `;
+  return rows.length > 0;
 };
 
 // ─── Connection search (DM / new message — connections only) ─────────────────
@@ -605,10 +623,11 @@ export const updateConversation = async (conversationId, requesterId, { name, av
 export const addParticipantToConversation = async (conversationId, requesterId, targetUserId) => {
   // 1. Verify conversation exists and is a group
   const convRows = await sql`
-    SELECT id, type FROM conversations WHERE id = ${conversationId}::uuid LIMIT 1
+    SELECT id, type, match_id FROM conversations WHERE id = ${conversationId}::uuid LIMIT 1
   `;
   if (convRows.length === 0) throw new Error("CONVERSATION_NOT_FOUND");
   if (convRows[0].type !== "group") throw new Error("NOT_GROUP_CONVERSATION");
+  if (convRows[0].match_id) throw new Error("MATCH_PARTICIPANTS_MANAGED_BY_PLAY");
   if (requesterId === targetUserId) throw new Error("CANNOT_ADD_SELF");
 
   // 2. Verify requester is a participant
@@ -663,12 +682,13 @@ export const removeParticipantFromConversation = async (
   let creator;
   try {
     const convRows = await sql`
-      SELECT id, type, created_by FROM conversations
+      SELECT id, type, created_by, match_id FROM conversations
       WHERE id = ${conversationId}::uuid LIMIT 1
     `;
     if (convRows.length === 0) throw new Error("CONVERSATION_NOT_FOUND");
     if (convRows[0].type !== "group") throw new Error("NOT_GROUP_CONVERSATION");
     creator = convRows[0].created_by ?? null;
+    if (convRows[0].match_id) throw new Error("MATCH_PARTICIPANTS_MANAGED_BY_PLAY");
   } catch (err) {
     // Re-throw our own named errors — don't confuse them with pg column errors
     if (err.message === "CONVERSATION_NOT_FOUND" || err.message === "NOT_GROUP_CONVERSATION") {
@@ -677,11 +697,12 @@ export const removeParticipantFromConversation = async (
     // pg 42703 = column does not exist (created_by not migrated yet)
     if (err.code === "42703" || err.message?.includes(`column "created_by" does not exist`)) {
       const convRows = await sql`
-        SELECT id, type FROM conversations
+        SELECT id, type, match_id FROM conversations
         WHERE id = ${conversationId}::uuid LIMIT 1
       `;
       if (convRows.length === 0) throw new Error("CONVERSATION_NOT_FOUND", { cause: err });
       if (convRows[0].type !== "group") throw new Error("NOT_GROUP_CONVERSATION", { cause: err });
+      if (convRows[0].match_id) throw new Error("MATCH_PARTICIPANTS_MANAGED_BY_PLAY", { cause: err });
       creator = null;
     } else {
       throw err;

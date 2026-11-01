@@ -15,6 +15,14 @@ import {
 } from "../controllers/groupCommunity.controller.js";
 
 import { getGroupDetailsController } from "../controllers/groupDetails.controller.js";
+import {
+  cancelGroupSessionOccurrence,
+  createGroupSession,
+  deactivateGroupSession,
+  listGroupSessions,
+  setGroupSessionRsvp,
+  updateGroupSession,
+} from "../controllers/groupSessions.controller.js";
 
 const router = Router();
 
@@ -29,6 +37,12 @@ router.patch("/merge-requests/:requestId", decideGroupMerge);
 
 router.get("/mine", getMyGroups);
 router.post("/", createGroup);
+router.get("/:groupId/sessions", listGroupSessions);
+router.post("/:groupId/sessions", createGroupSession);
+router.put("/:groupId/sessions/:sessionId", updateGroupSession);
+router.delete("/:groupId/sessions/:sessionId", deactivateGroupSession);
+router.post("/:groupId/sessions/:sessionId/cancellations", cancelGroupSessionOccurrence);
+router.put("/:groupId/sessions/:sessionId/rsvp", setGroupSessionRsvp);
 
 // Dynamic group route must come AFTER /mine and /merge-requests
 router.get("/:groupId", getGroupDetailsController);

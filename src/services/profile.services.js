@@ -217,7 +217,7 @@ export const replaceUserSports = async (userId, sportNames) => {
  * existing call site) keeps prior behavior byte-for-byte unchanged.
  */
 export const getPublicProfile = async (userId, options = {}) => {
-  const { contextSportId = null } = options;
+  const { contextSportId = null, viewerId = null } = options;
 
   const userRows = await sql`
     SELECT
@@ -226,6 +226,7 @@ export const getPublicProfile = async (userId, options = {}) => {
       u.photo_url,
       u.email_verified,
       u.phone_verified,
+      u.created_at,
       p.first_name,
       p.last_name,
       p.age,
@@ -265,7 +266,90 @@ export const getPublicProfile = async (userId, options = {}) => {
     }
   }
 
+  if (viewerId && viewerId !== userId) {
+    const mutualRows = await sql`
+      SELECT COUNT(DISTINCT target_link.other_user_id)::int AS mutual_connections_count
+      FROM (
+        SELECT CASE WHEN user1_id = ${userId}::uuid THEN user2_id ELSE user1_id END AS other_user_id
+        FROM player_connections WHERE user1_id = ${userId}::uuid OR user2_id = ${userId}::uuid
+      ) target_link
+      WHERE target_link.other_user_id <> ${viewerId}::uuid
+        AND EXISTS (
+          SELECT 1 FROM player_connections viewer_link
+          WHERE (viewer_link.user1_id = ${viewerId}::uuid AND viewer_link.user2_id = target_link.other_user_id)
+             OR (viewer_link.user2_id = ${viewerId}::uuid AND viewer_link.user1_id = target_link.other_user_id)
+        )
+    `;
+    userRows[0].mutual_connections_count = mutualRows[0]?.mutual_connections_count ?? 0;
+  }
+
   return toPublicProfile(userRows[0], sportsRows, contextSportSkill);
+};
+
+/** Batch public-safe profiles with their per-request sport skill context. */
+export const getPublicProfilesForContexts = async (requests) => {
+  const contexts = Array.isArray(requests) ? requests : [];
+  if (contexts.length === 0) return new Map();
+
+  const userIds = [...new Set(contexts.map((item) => item.userId).filter(Boolean))];
+  const sportIds = [...new Set(contexts.map((item) => item.sportId).filter((id) => id != null))];
+  if (userIds.length === 0) return new Map();
+
+  const [userRows, sportsRows, skillRows] = await Promise.all([
+    sql`
+      SELECT u.id AS user_id, u.display_name, u.photo_url, u.email_verified,
+             u.phone_verified, u.created_at, p.first_name, p.last_name, p.age,
+             p.city, p.bio, p.skill_level, p.reliability_score, p.respect_score,
+             p.matches_played
+      FROM users u
+      LEFT JOIN profiles p ON p.user_id = u.id
+      WHERE u.id = ANY(${userIds}::uuid[])
+    `,
+    sql`
+      SELECT us.user_id, s.name
+      FROM user_sports us
+      JOIN sports s ON s.id = us.sport_id
+      WHERE us.user_id = ANY(${userIds}::uuid[])
+      ORDER BY s.name
+    `,
+    sportIds.length
+      ? sql`
+          SELECT pss.user_id, pss.sport_id, s.name AS sport_name, pss.skill_level
+          FROM profile_sport_skills pss
+          JOIN sports s ON s.id = pss.sport_id
+          WHERE pss.user_id = ANY(${userIds}::uuid[])
+            AND pss.sport_id = ANY(${sportIds}::int[])
+        `
+      : Promise.resolve([]),
+  ]);
+
+  const usersById = new Map(userRows.map((row) => [row.user_id, row]));
+  const sportsByUser = new Map();
+  for (const row of sportsRows) {
+    const sports = sportsByUser.get(row.user_id) || [];
+    sports.push({ name: row.name });
+    sportsByUser.set(row.user_id, sports);
+  }
+  const skillsByContext = new Map(
+    skillRows.map((row) => [
+      `${row.user_id}:${row.sport_id}`,
+      { sportName: row.sport_name, skillLevel: row.skill_level },
+    ]),
+  );
+
+  const profiles = new Map();
+  for (const context of contexts) {
+    const user = usersById.get(context.userId);
+    if (!user) continue;
+    const key = `${context.userId}:${context.sportId}`;
+    if (profiles.has(key)) continue;
+    profiles.set(key, toPublicProfile(
+      user,
+      sportsByUser.get(context.userId) || [],
+      skillsByContext.get(key) || null,
+    ));
+  }
+  return profiles;
 };
 
 export const getProfilePhotoUrl = async (userId) => {
