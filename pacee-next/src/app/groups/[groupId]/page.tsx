@@ -6,6 +6,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { getAuthToken } from "@/lib/auth";
+import GroupSessionsPanel from "./GroupSessionsPanel";
 
 
 type GroupMember = {
@@ -14,11 +15,12 @@ type GroupMember = {
   photoURL: string | null;
   city: string | null;
   bio: string | null;
+  joinedAt: string | null;
   sports: string[];
   role: string;
   reliabilityScore: number;
-  respectScore: number;
-  matchesPlayed: number;
+  respectScore: number | null;
+  matchesPlayed: number | null;
 };
 
 type GroupDetails = {
@@ -417,7 +419,12 @@ if (loading) {
             {group.maxMembers != null ? ` · ${group.maxMembers} max` : ""}
           </span>
         </div>
+        <p aria-label="Group reliability unavailable" style={{ color: "rgba(255,255,255,.72)", fontSize: 13, margin: "14px 0 0" }}>
+          Group reliability: Not available yet
+        </p>
       </section>
+
+      <GroupSessionsPanel groupId={group.id} />
 
       <section aria-labelledby="group-members-heading">
         <div

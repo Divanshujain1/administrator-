@@ -37,6 +37,16 @@ type ApiEvent = PaceeEvent & {
   distanceKm?: number | null;
   status: EventStatus;
   myRole?: "player" | "viewer" | null;
+  isOrganizer?: boolean;
+};
+
+type OrganizerRegistration = {
+  id: string;
+  fullName: string | null;
+  role: RegisterRole;
+  email: string | null;
+  phone: string | null;
+  paymentStatus: string;
 };
 
 function IconClock() {
@@ -339,6 +349,10 @@ export default function EventDetailClient({
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelAgreeNoRefund, setCancelAgreeNoRefund] = useState(false);
   const [cancelError, setCancelError] = useState("");
+  const [organizerRegistrations, setOrganizerRegistrations] = useState<OrganizerRegistration[]>([]);
+  const [organizerRegistrationsLoading, setOrganizerRegistrationsLoading] = useState(false);
+  const [organizerRegistrationsError, setOrganizerRegistrationsError] = useState("");
+  const [organizerActionError, setOrganizerActionError] = useState("");
   const sheetOpen = cancelOpen || registerRole != null;
 
   useEffect(() => {
@@ -388,6 +402,25 @@ export default function EventDetailClient({
         token ? { token } : {},
       );
       setEvent(data.event);
+      if (data.event.isOrganizer) {
+        setOrganizerRegistrationsLoading(true);
+        setOrganizerRegistrationsError("");
+        void api<{ registrations: OrganizerRegistration[] }>(
+            `/api/v1/events/${encodeURIComponent(eventId)}/registrations`,
+            token ? { token } : {},
+          )
+          .then((registrations) => setOrganizerRegistrations(registrations.registrations))
+          .catch((registrationsError) => {
+            setOrganizerRegistrationsError(
+              registrationsError instanceof Error
+                ? registrationsError.message
+                : "Could not load registrations.",
+            );
+          })
+          .finally(() => setOrganizerRegistrationsLoading(false));
+      } else {
+        setOrganizerRegistrations([]);
+      }
     } catch (err) {
       if (err instanceof ApiError && err.status === 404) {
         setNotFound(true);
@@ -404,7 +437,13 @@ export default function EventDetailClient({
   }, [eventId]);
 
   useEffect(() => {
-    void loadEvent();
+    let active = true;
+    queueMicrotask(() => {
+      if (active) void loadEvent();
+    });
+    return () => {
+      active = false;
+    };
   }, [loadEvent]);
 
   function showToast(message: string) {
@@ -712,6 +751,29 @@ export default function EventDetailClient({
     }
   }
 
+  async function handleOrganizerCancelEvent() {
+    if (!event?.isOrganizer || busy || event.status === "cancelled") return;
+    if (!window.confirm("Cancel this event? Registered players and viewers will be notified.")) return;
+    setBusy(true);
+    try {
+      const token = await getAuthToken();
+      if (!token) {
+        router.push("/signin");
+        return;
+      }
+      const result = await api<{ event: ApiEvent }>(
+        `/api/v1/events/${encodeURIComponent(eventId)}/cancel`,
+        { method: "POST", token },
+      );
+      setEvent(result.event);
+      showToast("Event cancelled.");
+    } catch (cancelError) {
+      setOrganizerActionError(cancelError instanceof Error ? cancelError.message : "Could not cancel the event.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (loading) {
   return (
     <main className="events-detail-page">
@@ -917,6 +979,37 @@ export default function EventDetailClient({
               </div>
 
               <div className="events-detail-body">
+                {current.isOrganizer ? (
+                  <section className="events-detail-panel" aria-labelledby="organizer-registrations-title">
+                    <div className="events-detail-panel-head">
+                      <h2 id="organizer-registrations-title">Organizer controls</h2>
+                      {current.status !== "cancelled" ? (
+                        <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => void handleOrganizerCancelEvent()}>
+                          Cancel event
+                        </button>
+                      ) : <span>Cancelled</span>}
+                    </div>
+                    {organizerActionError ? <p role="alert">{organizerActionError}</p> : null}
+                    <h3>Registrations ({organizerRegistrations.length})</h3>
+                    {organizerRegistrationsLoading ? <Loader variant="inline" label="Loading registrations..." /> : null}
+                    {organizerRegistrationsError ? <p role="alert">{organizerRegistrationsError}</p> : null}
+                    {!organizerRegistrationsLoading && !organizerRegistrationsError && organizerRegistrations.length === 0 ? (
+                      <p>No active registrations yet.</p>
+                    ) : null}
+                    {organizerRegistrations.length ? (
+                      <ul>
+                        {organizerRegistrations.map((registration) => (
+                          <li key={registration.id}>
+                            <strong>{registration.fullName || "Participant"}</strong>
+                            <span> · {registration.role} · {registration.paymentStatus}</span>
+                            {registration.email ? <span> · {registration.email}</span> : null}
+                            {registration.phone ? <span> · {registration.phone}</span> : null}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+                  </section>
+                ) : null}
                 <div className="events-detail-panel events-detail-when-desktop">
                   <h2>When &amp; where</h2>
                   <dl className="events-detail-list">

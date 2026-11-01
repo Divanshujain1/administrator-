@@ -2,15 +2,24 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import type { FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import FilterBar from "@/components/FilterBar";
 import "./MatchDetail.css";
 import { api } from "@/lib/api";
 import { getAuthToken } from "@/lib/auth";
+import { connectChatSocket } from "@/lib/socket";
 import { fetchMyProfile } from "@/lib/profile";
 import MatchToMatchMerger from "./MatchToMatchMerger";
 import MatchMergeOffers from "./MatchMergeOffers";
+import { requestPlayJoinWithPayments } from "@/lib/playJoinWithPayments";
+import {
+  canEditPlayMatch,
+  PlayMatchEditForm,
+  toPlayMatchEditForm,
+  validatePlayMatchEdit,
+} from "@/lib/playMatchEdit";
 type Match = {
   id: string;
   creatorId: string;
@@ -19,7 +28,7 @@ type Match = {
   matchType: string;
   matchDate: string;
   startTime: string;
-  endTime: string;
+  endTime: string | null;
   timeFlexible: boolean;
   maxPlayers: number;
   currentPlayers: number;
@@ -121,7 +130,8 @@ function formatDate(date: string) {
   });
 }
 
-function formatTime(time: string) {
+function formatTime(time: string | null) {
+  if (!time) return "Flexible end time";
   const [hours, minutes] = time.split(":").map(Number);
 
   if (Number.isNaN(hours) || Number.isNaN(minutes)) return time;
@@ -135,7 +145,8 @@ function formatTime(time: string) {
   });
 }
 
-function formatSkillLevel(level: string) {
+function formatSkillLevel(level: string | null | undefined) {
+  if (typeof level !== "string" || !level.trim()) return "Not specified";
   return level
     .replace(/_/g, " ")
     .replace(/\b\w/g, (letter) => letter.toUpperCase());
@@ -215,6 +226,11 @@ export default function MatchDetailClient({
   const [managementLoading, setManagementLoading] = useState(false);
   const [managementError, setManagementError] = useState("");
   const [managementMessage, setManagementMessage] = useState("");
+  const [editForm, setEditForm] = useState<PlayMatchEditForm | null>(null);
+  const [editSports, setEditSports] = useState<string[]>([]);
+  const [loadingEditForm, setLoadingEditForm] = useState(false);
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [editSavedMessage, setEditSavedMessage] = useState("");
 
   const [joinRequests, setJoinRequests] = useState<JoinRequest[]>([]);
   const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
@@ -225,6 +241,80 @@ export default function MatchDetailClient({
   const [respondingRequestId, setRespondingRequestId] = useState("");
   const [savingAttendance, setSavingAttendance] = useState(false);
   const [savingMvp, setSavingMvp] = useState(false);
+
+  async function openEditForm() {
+    if (!match || !isCreator || !canEditPlayMatch(match) || loadingEditForm) return;
+    try {
+      setLoadingEditForm(true);
+      setManagementError("");
+      setManagementMessage("");
+      setEditSavedMessage("");
+      const token = await getAuthToken();
+      if (!token) throw new Error("Please sign in again to edit this match.");
+      const response = await api<{ sports?: Array<{ name: string }> }>("/api/v1/sports", { token });
+      const names = (response.sports ?? []).map((sport) => sport.name).filter(Boolean);
+      if (!names.includes(match.sport)) names.unshift(match.sport);
+      setEditSports(names);
+      setEditForm(toPlayMatchEditForm(match));
+    } catch (err) {
+      setManagementError(getErrorMessage(err, "Unable to open the match editor."));
+    } finally {
+      setLoadingEditForm(false);
+    }
+  }
+
+  async function saveMatchEdits(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!match || !editForm || !isCreator || savingEdit) return;
+    const validationMessage = validatePlayMatchEdit(editForm, match.currentPlayers, editSports);
+    if (validationMessage) {
+      setManagementError(validationMessage);
+      return;
+    }
+    if (!canEditPlayMatch(match)) {
+      setManagementError("This match can no longer be edited because it has started or is no longer active.");
+      return;
+    }
+
+    try {
+      setSavingEdit(true);
+      setManagementError("");
+      setManagementMessage("");
+      const token = await getAuthToken();
+      if (!token) throw new Error("Please sign in again to edit this match.");
+      const response = await api<MatchResponse>(`/api/v1/matches/${encodeURIComponent(matchId)}`, {
+        method: "PATCH",
+        token,
+        body: {
+          title: editForm.title.trim(),
+          sportName: editForm.sportName,
+          matchType: editForm.matchType,
+          matchDate: editForm.matchDate,
+          startTime: editForm.startTime,
+          endTime: editForm.endTime || null,
+          timeFlexible: editForm.timeFlexible,
+          skillLevel: editForm.skillLevel,
+          visibility: editForm.visibility,
+          locationText: editForm.locationText.trim(),
+          city: editForm.city.trim(),
+          depositAmount: Number(editForm.depositAmount),
+          maxPlayers: Number(editForm.maxPlayers),
+        },
+      });
+      setMatch((current) => current ? {
+        ...current,
+        ...response.match,
+        sport: editForm.sportName,
+        creator: current.creator,
+      } : current);
+      setEditForm(null);
+      setEditSavedMessage("Match details saved.");
+    } catch (err) {
+      setManagementError(getErrorMessage(err, "Unable to save match changes."));
+    } finally {
+      setSavingEdit(false);
+    }
+  }
 
   const loadMatch = useCallback(async () => {
     try {
@@ -396,6 +486,36 @@ export default function MatchDetailClient({
   }, [loadMatch]);
 
   useEffect(() => {
+    let active = true;
+    let socket: Awaited<ReturnType<typeof connectChatSocket>> | null = null;
+    const subscribe = () => {
+      socket?.emit("match:subscribe", matchId, () => {});
+    };
+    const onMatchChanged = (payload: unknown) => {
+      if (!payload || typeof payload !== "object") return;
+      const event = payload as { matchId?: unknown; changeType?: unknown };
+      if (event.matchId === matchId && typeof event.changeType === "string") void loadMatch();
+    };
+
+    void connectChatSocket().then((connectedSocket) => {
+      if (!active) return;
+      socket = connectedSocket;
+      socket.on("connect", subscribe);
+      socket.on("match:changed", onMatchChanged);
+      subscribe();
+    }).catch(() => {
+      // The match REST endpoints remain authoritative and continue to work offline.
+    });
+
+    return () => {
+      active = false;
+      socket?.off("connect", subscribe);
+      socket?.off("match:changed", onMatchChanged);
+      if (socket?.connected) socket.emit("match:unsubscribe", matchId);
+    };
+  }, [matchId, loadMatch]);
+
+  useEffect(() => {
     if (!match) return;
 
     let cancelled = false;
@@ -408,63 +528,47 @@ export default function MatchDetailClient({
       cancelled = true;
     };
   }, [match, loadManagement]);
+async function handleJoin() {
+  if (!match || joining) return;
 
-  async function handleJoin() {
-    if (joining || joinStatus === "pending" || joinStatus === "accepted") {
+  try {
+    setJoining(true);
+    setError("")
+
+    const token = await getAuthToken();
+
+    if (!token) {
+      router.push("/signin");
       return;
     }
 
-    try {
-      setJoining(true);
-      setError("");
-      setViewerMessage("");
-
-      const token = await getAuthToken();
-
-      if (!token) {
-        router.push("/signin");
-        return;
-      }
-
-      if (!match) return;
-
-      if (match.currentPlayers >= match.maxPlayers) {
-        setError("This match is full and is no longer accepting players.");
-        return;
-      }
-
-      await api(
-        `/api/v1/matches/${encodeURIComponent(matchId)}/join`,
-        { method: "POST", token }
-      );
-
-      setJoinStatus("pending");
-
-      try {
-        const requestData = await api<MyJoinRequestsResponse>(
-          "/api/v1/matches/my/join-requests",
-          { token }
-        );
-
-        const myRequest = (requestData.joinRequests ?? []).find(
-          (request) =>
-            (request.matchId ??
-              request.match?.id ??
-              request.match?.matchId) === match.id
-        );
-
-        if (myRequest?.status) {
-          setJoinStatus(normalizeJoinStatus(myRequest.status));
-        }
-      } catch {
-        // Keep the successful request displayed as pending.
-      }
-    } catch (err) {
-      setError(getErrorMessage(err, "Unable to send the join request."));
-    } finally {
-      setJoining(false);
+    if (match.currentPlayers >= match.maxPlayers) {
+      setError("This match is already full.")
+      return;
     }
+
+    const joinMatch = () =>
+      api(`/api/v1/matches/${encodeURIComponent(matchId)}/join`, {
+        method: "POST",
+        token,
+      });
+
+    const joined = await requestPlayJoinWithPayments({
+      matchId,
+      join: joinMatch,
+      api: (path, options) => api(path, { ...options, token }),
+    });
+    if (!joined) return;
+
+    await loadMatch();
+  } catch (err) {
+    setError(
+  err instanceof Error ? err.message : "Unable to join this match."
+);
+  } finally {
+    setJoining(false);
   }
+}
 
   async function handleJoinRequest(
     requestId: string,
@@ -517,6 +621,43 @@ export default function MatchDetailClient({
       );
     } finally {
       setRespondingRequestId("");
+    }
+  }
+
+  async function manageBench(userId: string, invite = false) {
+    if (respondingRequestId) return;
+    try {
+      setRespondingRequestId(userId);
+      const token = await getAuthToken();
+      if (!token) throw new Error("Please sign in again to manage the roster.");
+      await api(`/api/v1/matches/${encodeURIComponent(matchId)}/bench${invite ? "/invitations" : ""}`, {
+        method: "POST", token, body: { userId },
+      });
+      const [updated, requests] = await Promise.all([
+        api<MatchResponse>(`/api/v1/matches/${encodeURIComponent(matchId)}`, { token }),
+        api<JoinRequestsResponse>(`/api/v1/matches/${encodeURIComponent(matchId)}/join-requests`, { token }),
+      ]);
+      setMatch(updated.match);
+      setJoinRequests(requests.joinRequests ?? []);
+      setManagementMessage(invite ? "Replacement invitation sent." : "Player moved to the bench.");
+    } catch (err) {
+      setManagementError(getErrorMessage(err, "Unable to update the match bench."));
+    } finally {
+      setRespondingRequestId("");
+    }
+  }
+
+  async function respondToReplacement(action: "accept" | "reject") {
+    try {
+      const token = await getAuthToken();
+      if (!token) throw new Error("Please sign in again to respond.");
+      await api(`/api/v1/matches/${encodeURIComponent(matchId)}/bench/invitation`, {
+        method: "PATCH", token, body: { action },
+      });
+      await loadMatch();
+      setManagementMessage(action === "accept" ? "Replacement invitation accepted." : "Replacement invitation declined.");
+    } catch (err) {
+      setError(getErrorMessage(err, "Unable to respond to the replacement invitation."));
     }
   }
 
@@ -707,6 +848,8 @@ async function handleSaveAttendance() {
   const pendingRequests = joinRequests.filter(
     (request) => normalizeJoinStatus(request.status) === "pending"
   );
+  const activeRequests = joinRequests.filter((request) => request.status === "accepted");
+  const invitedRequests = joinRequests.filter((request) => request.status === "bench_invited");
 
   const eligibleMvpCandidates = attendance.filter(
     (record) => record.status === "attended" && !record.isCreator
@@ -716,6 +859,8 @@ async function handleSaveAttendance() {
     pending: "Request pending",
     accepted: "Join request accepted",
     rejected: "Previous request rejected",
+    bench_invited: "Replacement spot offered",
+    benched: "On the match bench",
   };
 
   return (
@@ -746,6 +891,20 @@ async function handleSaveAttendance() {
                 <span>{formatSkillLevel(match.skillLevel)}</span>
                 <span>{getStatusLabel(match.status)}</span>
               </div>
+              {creatorCheckComplete && isCreator && (
+                <div className="match-edit-actions">
+                  {canEditPlayMatch(match) ? (
+                    <button type="button" className="btn btn-secondary" onClick={() => void openEditForm()} disabled={loadingEditForm || savingEdit}>
+                      {loadingEditForm ? "Loading editor…" : "Edit match"}
+                    </button>
+                  ) : (
+                    <p role="status" className="match-edit-unavailable">
+                      Editing is unavailable after a match starts, completes, or is cancelled.
+                    </p>
+                  )}
+                  {editSavedMessage && <p role="status">{editSavedMessage}</p>}
+                </div>
+              )}
             </div>
 
             {creatorCheckComplete && !isCreator && (
@@ -759,7 +918,23 @@ async function handleSaveAttendance() {
                   {getSpotsText(match)}
                 </div>
 
-                {joinStatus === "pending" || joinStatus === "accepted" ? (
+                {match.status.toLowerCase() === "cancelled" ? (
+                  <p role="status" className="match-detail-error">
+                    This match was cancelled by the organizer. Joining is closed; its details remain available for reference.
+                  </p>
+                ) : null}
+                {match.status.toLowerCase() === "completed" ? (
+                  <p role="status" className="match-detail-error">
+                    This match has completed and is no longer accepting join requests.
+                  </p>
+                ) : null}
+
+                {joinStatus === "bench_invited" ? (
+                  <div className="match-detail-actions">
+                    <button type="button" className="btn btn-primary" onClick={() => void respondToReplacement("accept")}>Accept replacement spot</button>
+                    <button type="button" className="btn btn-secondary" onClick={() => void respondToReplacement("reject")}>Decline</button>
+                  </div>
+                ) : joinStatus === "pending" || joinStatus === "accepted" || joinStatus === "benched" ? (
                   <button
                     type="button"
                     className="btn btn-primary"
@@ -781,11 +956,15 @@ async function handleSaveAttendance() {
                       type="button"
                       className="btn btn-primary"
                       onClick={() => void handleJoin()}
-                      disabled={joining || isFull}
+                      disabled={joining || isFull || match.status.toLowerCase() !== "open"}
                     >
                       {joining
                         ? "Joining..."
-                        : isFull
+                        : match.status.toLowerCase() === "cancelled"
+                          ? "Match cancelled"
+                          : match.status.toLowerCase() === "completed"
+                            ? "Match completed"
+                            : isFull
                           ? "Match full"
                           : "Join match →"}
                     </button>
@@ -811,6 +990,93 @@ async function handleSaveAttendance() {
 
       <section className="section match-detail-content">
         <div className="container">
+          {creatorCheckComplete && isCreator && editForm && (
+            <section className="match-detail-card match-edit-panel" aria-labelledby="match-edit-heading">
+              <div className="match-detail-card-heading">
+                <div>
+                  <div className="eyebrow">Organizer tools</div>
+                  <h2 id="match-edit-heading">Edit match</h2>
+                </div>
+              </div>
+              <p>Confirmed participants keep the price they originally agreed to. Deposit changes are locked once someone has requested or paid to join.</p>
+              <form className="match-edit-form" onSubmit={(event) => void saveMatchEdits(event)}>
+                <label className="match-edit-field">
+                  Match title
+                  <input value={editForm.title} maxLength={120} required disabled={savingEdit} onChange={(event) => setEditForm((current) => current ? { ...current, title: event.target.value } : current)} />
+                </label>
+                <label className="match-edit-field">
+                  Sport
+                  <select value={editForm.sportName} required disabled={savingEdit || loadingEditForm} onChange={(event) => setEditForm((current) => current ? { ...current, sportName: event.target.value } : current)}>
+                    {editSports.map((sport) => <option value={sport} key={sport}>{sport}</option>)}
+                  </select>
+                </label>
+                <label className="match-edit-field">
+                  Match type
+                  <select value={editForm.matchType} disabled={savingEdit} onChange={(event) => setEditForm((current) => current ? { ...current, matchType: event.target.value } : current)}>
+                    <option value="casual">Casual</option>
+                    <option value="competitive">Competitive</option>
+                    <option value="practice">Practice</option>
+                  </select>
+                </label>
+                <label className="match-edit-field">
+                  Skill level
+                  <select value={editForm.skillLevel} disabled={savingEdit} onChange={(event) => setEditForm((current) => current ? { ...current, skillLevel: event.target.value } : current)}>
+                    <option value="beginner">Beginner</option>
+                    <option value="intermediate">Intermediate</option>
+                    <option value="advanced">Advanced</option>
+                    <option value="all_levels">All levels</option>
+                  </select>
+                </label>
+                <label className="match-edit-field">
+                  Visibility
+                  <select value={editForm.visibility} disabled={savingEdit} onChange={(event) => setEditForm((current) => current ? { ...current, visibility: event.target.value } : current)}>
+                    <option value="public">Public</option>
+                    <option value="group_only">Group only</option>
+                    <option value="private">Private</option>
+                  </select>
+                </label>
+                <label className="match-edit-field">
+                  Date
+                  <input type="date" value={editForm.matchDate} required disabled={savingEdit} onChange={(event) => setEditForm((current) => current ? { ...current, matchDate: event.target.value } : current)} />
+                </label>
+                <label className="match-edit-field">
+                  Start time
+                  <input type="time" value={editForm.startTime} required disabled={savingEdit} onChange={(event) => setEditForm((current) => current ? { ...current, startTime: event.target.value } : current)} />
+                </label>
+                <label className="match-edit-field">
+                  End time (optional)
+                  <input type="time" value={editForm.endTime} disabled={savingEdit} onChange={(event) => setEditForm((current) => current ? { ...current, endTime: event.target.value } : current)} />
+                </label>
+                <label className="match-edit-field">
+                  City
+                  <input value={editForm.city} maxLength={100} required disabled={savingEdit} onChange={(event) => setEditForm((current) => current ? { ...current, city: event.target.value } : current)} />
+                </label>
+                <label className="match-edit-field">
+                  Venue or location
+                  <input value={editForm.locationText} maxLength={250} disabled={savingEdit} onChange={(event) => setEditForm((current) => current ? { ...current, locationText: event.target.value } : current)} />
+                </label>
+                <label className="match-edit-field">
+                  Deposit (₹)
+                  <input type="number" min="0" step="0.01" value={editForm.depositAmount} required disabled={savingEdit} onChange={(event) => setEditForm((current) => current ? { ...current, depositAmount: event.target.value } : current)} />
+                </label>
+                <label className="match-edit-field">
+                  Maximum players
+                  <input type="number" min="2" step="1" value={editForm.maxPlayers} required disabled={savingEdit} onChange={(event) => setEditForm((current) => current ? { ...current, maxPlayers: event.target.value } : current)} />
+                </label>
+                <label className="match-edit-toggle">
+                  <input type="checkbox" checked={editForm.timeFlexible} disabled={savingEdit} onChange={(event) => setEditForm((current) => current ? { ...current, timeFlexible: event.target.checked } : current)} />
+                  Time is flexible
+                </label>
+                {managementError && <p className="match-detail-error" role="alert">{managementError}</p>}
+                <div className="match-detail-actions match-edit-submit">
+                  <button type="button" className="btn btn-secondary" disabled={savingEdit} onClick={() => { setEditForm(null); setManagementError(""); }}>Cancel</button>
+                  <button type="submit" className="btn btn-primary" disabled={savingEdit}>
+                    {savingEdit ? "Saving…" : "Save changes"}
+                  </button>
+                </div>
+              </form>
+            </section>
+          )}
           <div className="match-detail-grid">
             <div className="match-detail-main">
               <section className="match-detail-card">
@@ -980,10 +1246,19 @@ async function handleSaveAttendance() {
 
                     {managementLoading ? (
                       <p>Loading join requests...</p>
-                    ) : pendingRequests.length === 0 ? (
+                    ) : pendingRequests.length === 0 && activeRequests.length === 0 && invitedRequests.length === 0 ? (
                       <p>No pending join requests.</p>
                     ) : (
                       <div className="match-player-list">
+                        {activeRequests.map((request) => (
+                          <div className="match-player" key={request.id}>
+                            <div><strong>{request.requester?.displayName || "PACEE player"}</strong><span>Accepted participant</span></div>
+                            <button type="button" className="btn btn-secondary" disabled={respondingRequestId !== ""} onClick={() => void manageBench(request.requesterId)}>Move to bench</button>
+                          </div>
+                        ))}
+                        {invitedRequests.map((request) => (
+                          <div className="match-player" key={request.id}><div><strong>{request.requester?.displayName || "PACEE player"}</strong><span>Replacement invitation sent</span></div></div>
+                        ))}
                         {pendingRequests.map((request) => (
                           <div className="match-player" key={request.id}>
                             <div className="match-player-avatar">
@@ -1027,6 +1302,7 @@ async function handleSaveAttendance() {
                                   ? "Updating..."
                                   : "Accept"}
                               </button>
+                              <button type="button" className="btn btn-secondary" disabled={respondingRequestId !== ""} onClick={() => void manageBench(request.requesterId, true)}>Invite as replacement</button>
 
                               <button
                                 type="button"
@@ -1202,7 +1478,7 @@ async function handleSaveAttendance() {
                     )}
                   </section>
 
-                  {managementError && (
+                  {managementError && !editForm && (
                     <p className="match-detail-error" role="alert">
                       {managementError}
                     </p>

@@ -195,7 +195,13 @@ export function fetchSports(token: string) {
 export function uploadProfilePhoto(token: string, file: File) {
   const form = new FormData();
   form.append("photo", file);
-  return apiForm<{ photoUrl: string }>("/api/v1/profile/photo", form, token, "POST");
+
+  return apiForm<{ photoUrl: string }>(
+    "/api/v1/profile/photo",
+    form,
+    token,
+    "PUT",
+  );
 }
 
 export function deleteProfilePhoto(token: string) {

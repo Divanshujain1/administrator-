@@ -2,7 +2,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import LocationControl from "@/components/LocationControl";
 import { useLocationPreference } from "@/components/LocationProvider";
@@ -36,10 +36,13 @@ export default function DiscoverPage() {
   const [catalog, setCatalog] = useState<SportOption[]>([]);
   const [loadingPlayers, setLoadingPlayers] = useState(false);
   const [loadingConnections, setLoadingConnections] = useState(false);
+  const [connectionsError, setConnectionsError] = useState("");
+  const playerLoadSequence = useRef(0);
+  const connectionLoadSequence = useRef(0);
   const [toast, setToast] = useState("");
   const [error, setError] = useState("");
 
-  const mySports = profile?.sports || [];
+  const mySports = useMemo(() => profile?.sports || [], [profile?.sports]);
   const current = players[index] ?? null;
   const shared = current ? sharedSportName(mySports, current.sports || []) : null;
   const canPlay = Boolean(shared && catalog.some((sport) => sport.name === shared));
@@ -52,6 +55,7 @@ export default function DiscoverPage() {
 
   const loadPlayers = useCallback(async () => {
     if (!token) return;
+    const sequence = ++playerLoadSequence.current;
     setLoadingPlayers(true);
     setError("");
     try {
@@ -59,36 +63,55 @@ export default function DiscoverPage() {
         fetchDiscoverPlayers(token, city.trim() ? { city: city.trim() } : undefined),
         fetchSports(token),
       ]);
+      if (sequence !== playerLoadSequence.current) return;
       setPlayers(list);
       setCatalog(sports.sports || []);
       setIndex(0);
       setDecisions([]);
     } catch (err) {
-      setError(authMessage(err));
+      if (sequence === playerLoadSequence.current) setError(authMessage(err));
     } finally {
-      setLoadingPlayers(false);
+      if (sequence === playerLoadSequence.current) setLoadingPlayers(false);
     }
   }, [token, city]);
 
   const loadConnections = useCallback(async () => {
     if (!token) return;
+    const sequence = ++connectionLoadSequence.current;
     setLoadingConnections(true);
+    setConnectionsError("");
     try {
-      setConnections(await fetchPeopleConnections(token));
+      const result = await fetchPeopleConnections(token);
+      if (sequence === connectionLoadSequence.current) setConnections(result);
     } catch (err) {
-      showToast(authMessage(err));
+      if (sequence === connectionLoadSequence.current) setConnectionsError(authMessage(err));
     } finally {
-      setLoadingConnections(false);
+      if (sequence === connectionLoadSequence.current) setLoadingConnections(false);
     }
-  }, [showToast, token]);
+  }, [token]);
 
   useEffect(() => {
     if (!ready || !token) return;
-    void loadPlayers();
+    let active = true;
+    queueMicrotask(() => {
+      if (active) void loadPlayers();
+    });
+    return () => {
+      active = false;
+      playerLoadSequence.current += 1;
+    };
   }, [ready, token, loadPlayers]);
 
   useEffect(() => {
-    if (tab === "connections" && token) void loadConnections();
+    if (tab !== "connections" || !token) return;
+    let active = true;
+    queueMicrotask(() => {
+      if (active) void loadConnections();
+    });
+    return () => {
+      active = false;
+      connectionLoadSequence.current += 1;
+    };
   }, [tab, token, loadConnections]);
 
   useEffect(() => {
@@ -281,6 +304,8 @@ export default function DiscoverPage() {
               connections={connections}
               suggestions={players}
               loading={loadingConnections}
+              error={connectionsError}
+              onRetry={() => void loadConnections()}
               token={token}
             />
           )}

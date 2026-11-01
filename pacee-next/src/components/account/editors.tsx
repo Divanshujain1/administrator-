@@ -269,38 +269,80 @@ export function PhotoEditor({
     setZoom(1);
     setPan({ x: 0, y: 0 });
   }
-
   async function saveCrop() {
     const image = frameRef.current;
-    if (!image || !natural) return;
+
+    if (!image || !natural) {
+      console.error("Photo upload stopped: image or image dimensions are missing.");
+      return;
+    }
+
     const out = 720;
     const canvas = document.createElement("canvas");
     canvas.width = out;
     canvas.height = out;
+
     const ctx = canvas.getContext("2d");
-    if (!ctx) return;
+
+    if (!ctx) {
+      console.error("Photo upload stopped: could not create canvas context.");
+      setMessage("Could not process the selected image. Please try again.");
+      return;
+    }
+
     const scale = coverScale(natural.w, natural.h) * zoom;
     const dw = natural.w * scale * (out / PFP_STAGE);
     const dh = natural.h * scale * (out / PFP_STAGE);
+
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, out, out);
-    ctx.drawImage(image, (out - dw) / 2 + pan.x * (out / PFP_STAGE), (out - dh) / 2 + pan.y * (out / PFP_STAGE), dw, dh);
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.92));
-    if (!blob) return;
+
+    ctx.drawImage(
+      image,
+      (out - dw) / 2 + pan.x * (out / PFP_STAGE),
+      (out - dh) / 2 + pan.y * (out / PFP_STAGE),
+      dw,
+      dh
+    );
+
+    const blob = await new Promise<Blob | null>((resolve) => {
+      canvas.toBlob(resolve, "image/jpeg", 0.92);
+    });
+
+    if (!blob) {
+      console.error("Photo upload stopped: canvas could not create an image.");
+      setMessage("Could not process the selected image. Please try again.");
+      return;
+    }
+
     setBusy(true);
     setMessage("");
+
     try {
-      const saved = await uploadProfilePhoto(token, new File([blob], "profile-photo.jpg", { type: "image/jpeg" }));
+      console.log("Starting profile photo upload...");
+      console.log("Image size:", blob.size, "bytes");
+
+      const saved = await uploadProfilePhoto(
+        token,
+        new File([blob], "profile-photo.jpg", {
+          type: "image/jpeg",
+        })
+      );
+
+      console.log("Profile photo upload response:", saved);
+
       onPhotoChange(saved.photoUrl);
       await onChanged();
       closePreview();
+
+      console.log("Profile photo updated successfully.");
     } catch (err) {
+      console.error("Profile photo upload failed:", err);
       setMessage(authMessage(err));
     } finally {
       setBusy(false);
     }
   }
-
   const frameScale = natural ? coverScale(natural.w, natural.h) * zoom : 1;
 
   return (

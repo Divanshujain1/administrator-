@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { ThemeSelect } from "@/components/account/editors";
 import { ApiError } from "@/lib/api";
-import { createPlayCall, SPORT_FORMATS, sharedSportName } from "@/lib/people";
+import { createPlayCall, SPORT_FORMATS } from "@/lib/people";
 import { fetchSports, type SportOption } from "@/lib/profile";
 
 export default function PlayCallSheet({
@@ -32,31 +32,50 @@ export default function PlayCallSheet({
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [catalogError, setCatalogError] = useState("");
 
-  const shared = useMemo(() => {
-    const names = mySports.filter((name) => theirSports.includes(name)).sort();
-    return names.length ? names : [...theirSports].sort();
-  }, [mySports, theirSports]);
+  const shared = useMemo(
+    () => [...new Set(mySports.filter((name) => theirSports.includes(name)))].sort(),
+    [mySports, theirSports],
+  );
+  const selectedSport = shared.includes(sportName) ? sportName : shared[0] || "";
+  const formats = useMemo(() => SPORT_FORMATS[selectedSport] || [], [selectedSport]);
 
-  const formats = SPORT_FORMATS[sportName] || [];
+  const closeSheet = useCallback(() => {
+    if (busy) return;
+    setError("");
+    setCatalogError("");
+    setNote("");
+    setFormat("");
+    setSportName("");
+    setBusy(false);
+    onClose();
+  }, [busy, onClose]);
 
   useEffect(() => {
     if (!open) return;
-    setError("");
-    setNote("");
-    setBusy(false);
-    const initial = sharedSportName(mySports, theirSports) || shared[0] || "";
-    setSportName(initial);
-    setFormat("");
+    let active = true;
     void fetchSports(token)
-      .then((data) => setCatalog(data.sports || []))
-      .catch(() => setCatalog([]));
+      .then((data) => {
+        if (!active) return;
+        const sports = data.sports || [];
+        setCatalog(sports);
+        if (!sports.length) setCatalogError("No sports are available right now.");
+      })
+      .catch(() => {
+        if (!active) return;
+        setCatalog([]);
+        setCatalogError("Could not load the sport list. Close and reopen this sheet to retry.");
+      });
+    return () => {
+      active = false;
+    };
   }, [open, token, mySports, theirSports, shared]);
 
   useEffect(() => {
     if (!open) return;
     function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") closeSheet();
     }
     document.addEventListener("keydown", onKey);
     const prev = document.body.style.overflow;
@@ -65,17 +84,17 @@ export default function PlayCallSheet({
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = prev;
     };
-  }, [open, onClose]);
-
-  useEffect(() => {
-    if (!formats.some((item) => item.value === format)) setFormat("");
-  }, [formats, format]);
+  }, [open, closeSheet]);
 
   if (!open || typeof document === "undefined") return null;
 
   async function submit() {
     if (busy) return;
-    const sport = catalog.find((item) => item.name === sportName);
+    if (!shared.includes(selectedSport)) {
+      setError("You and this player need to share a sport before sending a Play Call.");
+      return;
+    }
+    const sport = catalog.find((item) => item.name === selectedSport);
     if (!sport) {
       setError("Pick a sport to play.");
       return;
@@ -90,6 +109,12 @@ export default function PlayCallSheet({
         contextNote: note.trim() || undefined,
       });
       onSent();
+      setError("");
+      setCatalogError("");
+      setNote("");
+      setFormat("");
+      setSportName("");
+      setBusy(false);
       onClose();
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
@@ -102,7 +127,7 @@ export default function PlayCallSheet({
   }
 
   return createPortal(
-    <div className="gallery-modal people-sheet" onClick={onClose}>
+    <div className="gallery-modal people-sheet" onClick={closeSheet}>
       <div
         className="gallery-modal-card editor"
         role="dialog"
@@ -112,7 +137,7 @@ export default function PlayCallSheet({
       >
         <div className="gallery-modal-head">
           <h3>Play with {recipientName}</h3>
-          <button type="button" className="gallery-modal-close" aria-label="Close" onClick={onClose}>
+          <button type="button" className="gallery-modal-close" aria-label="Close" onClick={closeSheet} disabled={busy}>
             ✕
           </button>
         </div>
@@ -120,13 +145,24 @@ export default function PlayCallSheet({
           <label>
             Sport
             <ThemeSelect
-              value={sportName}
+              value={selectedSport}
               placeholder="Choose a sport"
               ariaLabel="Sport"
               options={shared.map((name) => ({ value: name, label: name }))}
-              onChange={setSportName}
+              onChange={(value) => {
+                setSportName(value);
+                setFormat("");
+              }}
+              disabled={busy || shared.length === 0}
             />
           </label>
+          {shared.length === 0 ? (
+            <p className="profile-empty">You need at least one sport in common to send a Play Call.</p>
+          ) : null}
+          {shared.length > 0 && catalog.length === 0 && !catalogError ? (
+            <p className="profile-empty">Loading sports...</p>
+          ) : null}
+          {catalogError ? <p className="profile-empty" role="alert">{catalogError}</p> : null}
           {formats.length ? (
             <label>
               Format
@@ -150,10 +186,10 @@ export default function PlayCallSheet({
           </label>
           {error ? <p className="profile-empty" style={{ color: "#c0392b" }}>{error}</p> : null}
           <div className="sheet-actions">
-            <button type="button" className="btn btn-ghost" onClick={onClose} disabled={busy}>
+            <button type="button" className="btn btn-ghost" onClick={closeSheet} disabled={busy}>
               Cancel
             </button>
-            <button type="button" className="btn btn-primary" onClick={() => void submit()} disabled={busy || !sportName}>
+            <button type="button" className="btn btn-primary" onClick={() => void submit()} disabled={busy || !sportName || shared.length === 0 || !catalog.length}>
               {busy ? "Sending…" : "Send Play Call"}
             </button>
           </div>

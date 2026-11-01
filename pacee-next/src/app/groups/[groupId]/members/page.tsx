@@ -13,6 +13,7 @@ type GroupMember = {
   photoURL?: string | null;
   city?: string | null;
   bio?: string | null;
+  joinedAt?: string | null;
   sports?: string[] | null;
   role?: string | null;
   reliabilityScore?: number | null;
@@ -43,6 +44,15 @@ function getInitials(name?: string | null) {
 function formatScore(value?: number | null) {
   if (value == null || Number.isNaN(value)) return "—";
   return `${Math.round(value * 10) / 10}`;
+}
+
+function formatJoinedDate(value?: string | null) {
+  if (!value) return "Not available";
+  const dateOnly = value.slice(0, 10);
+  const date = new Date(`${dateOnly}T12:00:00`);
+  return Number.isNaN(date.valueOf())
+    ? "Not available"
+    : date.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 }
 
 export default function GroupMemberProfilePage() {
@@ -320,6 +330,7 @@ export default function GroupMemberProfilePage() {
                     <span className="stat-caption">Recorded matches</span>
                   </article>
                 </div>
+                <p className="stat-caption">Respect and match history are not available yet.</p>
               </section>
 
               <footer className="profile-footer">
@@ -327,6 +338,8 @@ export default function GroupMemberProfilePage() {
                 <span>
                   Member of <strong>{group.name}</strong>
                 </span>
+                <span className="footer-divider">/</span>
+                <span>Joined {formatJoinedDate(selectedMember.joinedAt)}</span>
                 <span className="footer-divider">/</span>
                 <span>PACEE Community</span>
               </footer>

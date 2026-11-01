@@ -8,6 +8,7 @@ import { useAuth } from "@/components/AuthProvider";
 import FilterDropdown from "@/components/FilterDropdown";
 import Loader from "@/components/ui/Loader";
 import { authMessage } from "@/lib/auth";
+import { api } from "@/lib/api";
 import { EVENT_TYPE_LABELS, EVENT_TYPES, type EventTypeId } from "@/lib/events";
 import { DEFAULT_CITY, fetchVenueCities, readStoredCity } from "@/lib/location";
 import { createEvent, fetchSports, type SportOption } from "@/lib/profile";
@@ -35,7 +36,8 @@ export default function CreateEventClient() {
   const [venuesLoading, setVenuesLoading] = useState(false);
   const [venuesError, setVenuesError] = useState("");
   const [title, setTitle] = useState("");
-  const [type, setType] = useState<EventTypeId>("pacee-organised-match");
+  const [type, setType] = useState<EventTypeId>("community-tournament");
+  const [canCreatePaceeEvent, setCanCreatePaceeEvent] = useState(false);
   const [sport, setSport] = useState("Football");
   const [city, setCity] = useState(() => readStoredCity() || DEFAULT_CITY);
   const [venueChoice, setVenueChoice] = useState("");
@@ -72,9 +74,11 @@ export default function CreateEventClient() {
     let cancelled = false;
     void (async () => {
       try {
-        const [sportsData, cityList] = await Promise.all([
+        const [sportsData, cityList, permissions] = await Promise.all([
           fetchSports(token),
           fetchVenueCities().catch(() => [] as string[]),
+          api<{ canCreatePaceeOrganisedMatch?: boolean }>("/api/v1/events/permissions", { token })
+            .catch(() => ({ canCreatePaceeOrganisedMatch: false })),
         ]);
         if (cancelled) return;
         const list = Array.isArray(sportsData.sports) ? sportsData.sports : [];
@@ -85,6 +89,7 @@ export default function CreateEventClient() {
           );
         }
         setCities(cityList);
+        setCanCreatePaceeEvent(permissions.canCreatePaceeOrganisedMatch === true);
         if (cityList.length) {
           setCity((current) =>
             cityList.some((c) => c.toLowerCase() === current.toLowerCase())
@@ -170,16 +175,6 @@ export default function CreateEventClient() {
     }
   }
 
-  if (!ready || !user || !token) {
-    return (
-      <main className="event-create">
-        <div className="container event-create-shell">
-          <Loader variant="section" label="Loading event form..." />
-        </div>
-      </main>
-    );
-  }
-
   const sportOptions = useMemo(() => {
     const names = sports.length
       ? sports.map((s) => s.name)
@@ -189,11 +184,11 @@ export default function CreateEventClient() {
 
   const typeOptions = useMemo(
     () =>
-      EVENT_TYPES.map((id) => ({
+      EVENT_TYPES.filter((id) => id !== "pacee-organised-match" || canCreatePaceeEvent).map((id) => ({
         label: EVENT_TYPE_LABELS[id],
         value: id,
       })),
-    [],
+    [canCreatePaceeEvent],
   );
 
   const cityOptions = useMemo(
@@ -219,6 +214,16 @@ export default function CreateEventClient() {
     ],
     [],
   );
+
+  if (!ready || !user || !token) {
+    return (
+      <main className="event-create">
+        <div className="container event-create-shell">
+          <Loader variant="section" label="Loading event form..." />
+        </div>
+      </main>
+    );
+  }
 
   return (
     <main className="event-create">
@@ -394,7 +399,7 @@ export default function CreateEventClient() {
                 <input
                   type="number"
                   min={0}
-                  step={1}
+                  step={0.01}
                   value={fee}
                   onChange={(e) => setFee(Number(e.target.value))}
                 />

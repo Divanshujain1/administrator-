@@ -149,6 +149,8 @@ type ConnectionsPaneProps = {
   connections: Connection[];
   suggestions: DiscoverPlayer[];
   loading?: boolean;
+  error?: string;
+  onRetry?: () => void;
   token?: string | null;
 };
 
@@ -190,6 +192,8 @@ export default function ConnectionsPane({
   connections,
   suggestions,
   loading = false,
+  error = "",
+  onRetry,
   token = null,
 }: ConnectionsPaneProps) {
   const [query, setQuery] = useState("");
@@ -200,6 +204,7 @@ export default function ConnectionsPane({
   const [searchLoading, setSearchLoading] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [searchedFor, setSearchedFor] = useState("");
+  const [searchRetry, setSearchRetry] = useState(0);
 
   useEffect(() => {
     if (!activeSearch || !token) return;
@@ -229,7 +234,7 @@ export default function ConnectionsPane({
       cancelled = true;
       window.clearTimeout(handle);
     };
-  }, [activeSearch, token, query]);
+  }, [activeSearch, token, query, searchRetry]);
 
   const connectionCards = useMemo(
     () => connections.map(toConnectionCard).filter((person) => matchesQuery(person, normalized)),
@@ -273,6 +278,12 @@ export default function ConnectionsPane({
 
   return (
     <div className="connections-pane">
+      {error ? (
+        <div className="connections-section" role="alert">
+          <p className="connections-empty-copy">{error}</p>
+          {onRetry ? <button type="button" className="btn btn-primary" onClick={onRetry}>Try again</button> : null}
+        </div>
+      ) : null}
       <div className="connections-search-wrap">
         <label className="connections-search">
           <svg
@@ -298,6 +309,7 @@ export default function ConnectionsPane({
             placeholder="Find friends or make new ones"
             aria-label="Find friends or make new ones"
             autoComplete="off"
+            maxLength={60}
           />
         </label>
       </div>
@@ -345,9 +357,20 @@ export default function ConnectionsPane({
               {visibleSearchLoading ? (
                 <p className="connections-empty-copy">Searching…</p>
               ) : visibleSearchError ? (
-                <p className="connections-empty-copy" role="alert">
-                  Couldn’t search people right now. Try again.
-                </p>
+                <div role="alert">
+                  <p className="connections-empty-copy">Couldn’t search people right now. Try again.</p>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => {
+                      setSearchError(null);
+                      setSearchedFor("");
+                      setSearchRetry((attempt) => attempt + 1);
+                    }}
+                  >
+                    Retry search
+                  </button>
+                </div>
               ) : peopleCards.length ? (
                 <div className="connections-grid">
                   {peopleCards.map((person) => (

@@ -19,6 +19,7 @@ export type DiscoverPlayer = {
 
 export type PublicProfile = {
   id: string;
+  joinedAt: string | null;
   displayName: string;
   photoURL: string | null;
   age: number | null;
@@ -29,6 +30,7 @@ export type PublicProfile = {
   reliabilityScore: number;
   respectScore: number;
   matchesPlayed: number;
+  mutualConnectionsCount: number | null;
   sports: string[];
   contextSportSkill: { sportName: string; skillLevel: string } | null;
 };

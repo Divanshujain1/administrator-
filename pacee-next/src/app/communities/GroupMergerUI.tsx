@@ -641,7 +641,7 @@ const HOW_IT_WORKS: Array<[string, string]> = [
   ],
   [
     "Unresolved offers expire",
-    "The server expires unresolved offers (20 minutes under current server rules). Any countdown shown here is only an estimate; the screen re-checks with the server when it reaches zero.",
+    "The server expires unresolved offers 60 minutes after creation. Any countdown shown here is only an estimate; the screen re-checks with the server when it reaches zero.",
   ],
   [
     "Remaining slots",

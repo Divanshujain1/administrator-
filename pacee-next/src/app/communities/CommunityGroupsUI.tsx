@@ -30,7 +30,7 @@ type MergeRequest = {
   target_group_id: string;
   source_group_name: string;
   target_group_name: string;
-  status: "pending" | "approved" | "declined" | "cancelled";
+  status: "pending" | "approved" | "declined" | "cancelled" | "expired";
   message: string | null;
   created_at: string;
   can_respond: boolean;
@@ -121,6 +121,7 @@ const groupLinkStyle: CSSProperties = {
 };
 
 function statusLabel(status: string) {
+  if (status === "approved") return "Completed";
   return status.charAt(0).toUpperCase() + status.slice(1);
 }
 
@@ -358,7 +359,7 @@ export default function CommunityGroupsUI() {
 
       setNotice(
         action === "approve"
-          ? "Approved by the receiving group. Both admin approvals are now recorded; no members or chats have been moved."
+          ? "Merger completed. Source-group memberships and chat participation have moved to the receiving group."
           : action === "decline"
             ? "Proposal declined."
             : "Proposal cancelled.",
@@ -639,7 +640,8 @@ export default function CommunityGroupsUI() {
         }
 
         .proposal-status-declined,
-        .proposal-status-cancelled {
+        .proposal-status-cancelled,
+        .proposal-status-expired {
           background: #f0f0ed;
           color: #555650;
         }
@@ -960,6 +962,10 @@ export default function CommunityGroupsUI() {
                   {group.description || "A PACEE sports group."}
                 </p>
 
+                <p aria-label="Group reliability unavailable" style={{ color: "#696963", fontSize: 12, margin: "0 0 12px" }}>
+                  Group reliability: Not available yet
+                </p>
+
                 <Link
                   className="group-link"
                   href={`/groups/${encodeURIComponent(group.id)}`}
@@ -991,8 +997,9 @@ export default function CommunityGroupsUI() {
           </h2>
           <p className="subhead" style={{ marginBottom: 0 }}>
             The proposing group’s admin starts the proposal. An admin of the
-            receiving group must approve it. Approval records agreement only;
-            it does not combine groups, memberships, or chats.
+            receiving group must approve it within 60 minutes. Approval
+            completes the merger, transfers memberships and chat participation,
+            and retains the source group for history.
           </p>
         </div>
 
@@ -1180,8 +1187,9 @@ export default function CommunityGroupsUI() {
 
                 {request.status === "approved" && (
                   <p className="proposal-approved-note">
-                    Both sides have approved. This records agreement only; no
-                    groups or memberships have been merged.
+                    Merger completed. Source-group members were transferred to
+                    the receiving group; the source group remains retained for
+                    historical references.
                   </p>
                 )}
               </article>

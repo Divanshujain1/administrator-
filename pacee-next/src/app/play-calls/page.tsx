@@ -2,10 +2,11 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import Loader from "@/components/ui/Loader";
 import { authMessage } from "@/lib/auth";
+import { connectChatSocket } from "@/lib/socket";
 import {
   FORMAT_LABEL,
   acceptPlayCall,
@@ -98,6 +99,7 @@ export default function PlayCallsPage() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [toast, setToast] = useState("");
   const [error, setError] = useState("");
+  const loadSequence = useRef(0);
 
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -106,6 +108,7 @@ export default function PlayCallsPage() {
 
   const load = useCallback(async () => {
     if (!token) return;
+    const sequence = ++loadSequence.current;
     setLoading(true);
     setError("");
     try {
@@ -113,18 +116,56 @@ export default function PlayCallsPage() {
         fetchIncomingPlayCalls(token),
         fetchOutgoingPlayCalls(token),
       ]);
+      if (sequence !== loadSequence.current) return;
       setIncoming(inList);
       setOutgoing(outList);
     } catch (err) {
-      setError(authMessage(err));
+      if (sequence === loadSequence.current) setError(authMessage(err));
     } finally {
-      setLoading(false);
+      if (sequence === loadSequence.current) setLoading(false);
     }
   }, [token]);
 
   useEffect(() => {
-    if (ready && token) void load();
-    if (ready && !token) setLoading(false);
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      if (ready && token) void load();
+      else if (ready) setLoading(false);
+    });
+    return () => {
+      active = false;
+      loadSequence.current += 1;
+    };
+  }, [ready, token, load]);
+
+  useEffect(() => {
+    if (!ready || !token) return;
+    let active = true;
+    let socket: Awaited<ReturnType<typeof connectChatSocket>> | null = null;
+    const onChanged = (payload: unknown) => {
+      if (!payload || typeof payload !== "object") return;
+      const event = payload as { playCallId?: unknown; status?: unknown };
+      if (typeof event.playCallId !== "string" ||
+          !["pending", "accepted", "declined", "withdrawn", "expired"].includes(String(event.status))) return;
+      void load();
+    };
+    const onReconnect = () => void load();
+
+    void connectChatSocket().then((connectedSocket) => {
+      if (!active) return;
+      socket = connectedSocket;
+      socket.on("play_call:changed", onChanged);
+      socket.on("connect", onReconnect);
+    }).catch(() => {
+      // REST-backed initial loading remains available when Socket.IO is offline.
+    });
+
+    return () => {
+      active = false;
+      socket?.off("play_call:changed", onChanged);
+      socket?.off("connect", onReconnect);
+    };
   }, [ready, token, load]);
 
   async function run(id: string, action: () => Promise<unknown>, success: string) {

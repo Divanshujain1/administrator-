@@ -8,6 +8,9 @@ import Reveal from "@/components/Reveal";
 import { api } from "@/lib/api";
 import { getAuthToken, waitForAuthUser } from "@/lib/auth";
 import carouselStyles from "@/styles/Playcarousel.module.css";
+import { requestPlayJoinWithPayments } from "@/lib/playJoinWithPayments";
+import { useLocationPreference } from "@/components/LocationProvider";
+import { formatDistanceKm } from "@/lib/location";
 
 type Match = {
   id: string;
@@ -20,7 +23,8 @@ type Match = {
   timeFlexible: boolean;
   maxPlayers: number;
   currentPlayers: number;
-  skillLevel: string;
+  skillLevel: string | null;
+  distanceKm?: number | null;
   depositAmount: number;
   visibility: string;
   locationText: string | null;
@@ -188,7 +192,8 @@ function formatTime(time: string) {
   });
 }
 
-function formatSkillLevel(level: string) {
+function formatSkillLevel(level: string | null | undefined) {
+  if (typeof level !== "string" || !level.trim()) return "Not specified";
   return level
     .replace(/_/g, " ")
     .replace(/\b\w/g, (letter) => letter.toUpperCase());
@@ -335,10 +340,12 @@ function useMediaQuery(query: string, initial = false) {
 }
 
 export default function PlayClient() {
+  const { coords, requestLocation, geoStatus, geoMessage } = useLocationPreference();
   const [activeSport, setActiveSport] = useState("");
   const [activeSkillLevel, setActiveSkillLevel] = useState("");
   const [activeMatchType, setActiveMatchType] = useState("");
   const [activeVisibility, setActiveVisibility] = useState("");
+  const [sortMode, setSortMode] = useState("soonest");
 
   const [matches, setMatches] = useState<Match[]>([]);
   const [hasMore, setHasMore] = useState(false);
@@ -448,7 +455,12 @@ export default function PlayClient() {
         const params = new URLSearchParams({
           page: String(requestedPage),
           limit: "10",
+          sort: sortMode === "nearest" && !coords ? "soonest" : sortMode,
         });
+        if (sortMode === "nearest" && coords) {
+          params.set("lat", String(coords.lat));
+          params.set("lng", String(coords.lng));
+        }
 
         if (activeSport) params.set("sport", activeSport);
         if (activeSkillLevel) params.set("skill_level", activeSkillLevel);
@@ -506,6 +518,8 @@ export default function PlayClient() {
       activeSkillLevel,
       activeMatchType,
       activeVisibility,
+      sortMode,
+      coords,
     ]
   );
 
@@ -936,37 +950,46 @@ export default function PlayClient() {
       setCreatingMatch(false);
     }
   }
+async function handleJoin(matchId: string) {
+  try {
+    setJoiningId(matchId);
+    setError("");
 
-  async function handleJoin(matchId: string) {
-    try {
-      setJoiningId(matchId);
-      setError("");
+    const token = await getAuthToken();
 
-      const token = await getAuthToken();
+    if (!token) {
+      window.location.href = "/signin";
+      return;
+    }
 
-      if (!token) {
-        window.location.href = "/signin";
-        return;
-      }
-
-      await api(`/api/v1/matches/${matchId}/join`, {
+    const joinMatch = () =>
+      api(`/api/v1/matches/${matchId}/join`, {
         method: "POST",
         token,
       });
 
-      setJoinedIds((current) =>
-        current.includes(matchId) ? current : [...current, matchId]
-      );
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Unable to send the join request."
-      );
-    } finally {
-      setJoiningId(null);
-    }
+    const joined = await requestPlayJoinWithPayments({
+      matchId,
+      join: joinMatch,
+      api: (path, options) => api(path, { ...options, token }),
+    });
+    if (!joined) return;
+
+    setJoinedIds((current) =>
+      current.includes(matchId) ? current : [...current, matchId]
+    );
+
+    await loadMyJoinRequests();
+  } catch (err) {
+    setError(
+      err instanceof Error
+        ? err.message
+        : "Unable to send the join request."
+    );
+  } finally {
+    setJoiningId(null);
   }
+}
 
   const ownMatchIds = new Set(
     createdMatches.map((match) => String(match.id))
@@ -1347,7 +1370,7 @@ export default function PlayClient() {
                                   {match.matchType.replace(/_/g, " ")}
                                 </span>
                                 <span>
-                                  {formatSkillLevel(match.skillLevel)}
+                                  Skill: {formatSkillLevel(match.skillLevel)}
                                 </span>
                                 <span>{match.visibility}</span>
                               </div>
@@ -1416,6 +1439,18 @@ export default function PlayClient() {
               marginBottom: 24,
             }}
           >
+            <FilterBar
+              variant="dropdown"
+              ariaLabel="Sort matches"
+              labels={coords ? ["Soonest", "Nearest", "Reliable organizers"] : ["Soonest", "Reliable organizers"]}
+              values={coords ? ["soonest", "nearest", "reliable_organizer"] : ["soonest", "reliable_organizer"]}
+              activeValue={sortMode === "nearest" && !coords ? "soonest" : sortMode}
+              onChange={setSortMode}
+            />
+            {!coords && <button type="button" onClick={() => void requestLocation()} disabled={geoStatus === "pending"}>
+              {geoStatus === "pending" ? "Finding location…" : "Enable location for nearest"}
+            </button>}
+            {geoMessage && !coords && geoStatus !== "idle" && geoStatus !== "pending" && <span role="status">{geoMessage}</span>}
             <FilterBar
               variant="dropdown"
               ariaLabel="Filter by sport"
@@ -1620,7 +1655,10 @@ export default function PlayClient() {
                           <div className="match-card-meta">
                             <span>{match.sport}</span>
                             <span>{match.matchType.replace(/_/g, " ")}</span>
-                            <span>{formatSkillLevel(match.skillLevel)}</span>
+                            <span>Skill: {formatSkillLevel(match.skillLevel)}</span>
+                            {sortMode === "nearest" && formatDistanceKm(match.distanceKm) && (
+                              <span>{formatDistanceKm(match.distanceKm)} away</span>
+                            )}
                             <span>{match.visibility}</span>
                           </div>
 

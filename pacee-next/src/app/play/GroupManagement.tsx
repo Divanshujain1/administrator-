@@ -1103,6 +1103,9 @@ select.gm-input {
                               <span style={{ color: colors.muted, fontSize: 13, lineHeight: 1.6 }}>
                                 {group.sportName || "Multi-sport"} · {memberCount} / {group.maxMembers ?? "—"} members
                               </span>
+                              <span style={{ display: "block", color: colors.muted, fontSize: 11, marginTop: 4 }}>
+                                Group reliability: Not available yet
+                              </span>
                             </div>
                             <span aria-hidden="true" style={{ width: 34, height: 34, flex: "0 0 auto", display: "grid", placeItems: "center", borderRadius: 10, background: colors.accentSoft, color: colors.accent, fontWeight: 800 }}>
                               {initials(group.name)}

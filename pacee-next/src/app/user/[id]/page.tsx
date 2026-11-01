@@ -191,6 +191,15 @@ export default function PublicUserPage() {
                   </div>
                 </div>
 
+                <div className="player-card-meta" style={{ display: "flex", flexWrap: "wrap", gap: 12, marginTop: 14 }}>
+                  {profile.joinedAt && (
+                    <span>On PACEE since {new Date(profile.joinedAt).toLocaleDateString("en-IN", { month: "long", year: "numeric" })}</span>
+                  )}
+                  {profile.mutualConnectionsCount != null && (
+                    <span>{profile.mutualConnectionsCount} mutual {profile.mutualConnectionsCount === 1 ? "connection" : "connections"}</span>
+                  )}
+                </div>
+
                 <div className="public-actions">
                   {blockedByMe ? (
                     <button type="button" className="btn btn-ghost" onClick={() => setSafetyOpen(true)}>
