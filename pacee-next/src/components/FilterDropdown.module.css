@@ -112,6 +112,11 @@
   box-shadow: 0 14px 36px rgba(17, 17, 15, 0.12);
 }
 
+.listAbove {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+
 .wide .list {
   width: 100%;
   max-width: min(100%, calc(100vw - 32px));
@@ -160,6 +165,10 @@
 
 .optionSelected {
   font-weight: 800;
+}
+
+.optionHighlighted {
+  background: var(--soft, #f4f4f1);
 }
 
 .check {

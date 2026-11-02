@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Reveal from "@/components/Reveal";
 import HomeMapClient from "@/components/HomeMapClient";
 import {
@@ -15,6 +15,8 @@ export default function CityPulse() {
   const [areas, setAreas] = useState<CityAreaPulse[]>([]);
   const [activeId, setActiveId] = useState("hinjewadi");
   const [ready, setReady] = useState(false);
+  const [nearViewport, setNearViewport] = useState(false);
+  const sectionRef = useRef<HTMLDivElement>(null);
 
   const load = useCallback(async () => {
     try {
@@ -35,6 +37,33 @@ export default function CityPulse() {
   }, []);
 
   useEffect(() => {
+    const section = sectionRef.current;
+    if (!section) return;
+
+    if (typeof IntersectionObserver === "undefined") {
+      let active = true;
+      queueMicrotask(() => {
+        if (active) setNearViewport(true);
+      });
+      return () => {
+        active = false;
+      };
+    }
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        setNearViewport(true);
+        observer.disconnect();
+      },
+      { rootMargin: "400px 0px" },
+    );
+    observer.observe(section);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!nearViewport) return;
     let active = true;
     queueMicrotask(() => {
       if (active) void load();
@@ -46,13 +75,13 @@ export default function CityPulse() {
       active = false;
       window.clearInterval(timer);
     };
-  }, [load]);
+  }, [load, nearViewport]);
 
   const listAreas = areas.slice(0, 4);
   const active = areas.find((area) => area.id === activeId) || areas[0] || null;
 
   return (
-    <div className="container city-grid">
+    <div ref={sectionRef} className="container city-grid">
       <div>
         <Reveal className="eyebrow">Local by design</Reveal>
         <Reveal as="h2" className="section-title">

@@ -2,16 +2,12 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { api } from "@/lib/api";
+import { fetchHomeEvents } from "@/lib/homeListings";
 import {
   formatEventTime,
   spotsLeft,
   type PaceeEvent,
 } from "@/lib/events";
-
-type EventsResponse = {
-  events?: PaceeEvent[];
-};
 
 function dayLabel(date: string): string {
   const today = new Intl.DateTimeFormat("en-CA", {
@@ -68,15 +64,9 @@ export default function HeroStage() {
     let cancelled = false;
     void (async () => {
       try {
-        const params = new URLSearchParams({
-          sort: "soonest",
-          limit: "6",
-          city: "Pune",
-        });
-        const data = await api<EventsResponse>(`/api/v1/events?${params.toString()}`);
+        const list = await fetchHomeEvents("Pune", 8);
         if (cancelled) return;
-        const list = Array.isArray(data.events) ? data.events : [];
-        setEvents(list.filter((e) => e.status === "open" || e.status === "full").slice(0, 6));
+        setEvents(list.slice(0, 6));
         if (list[0]?.city) setCityLabel(list[0].city);
       } catch {
         if (!cancelled) setEvents([]);

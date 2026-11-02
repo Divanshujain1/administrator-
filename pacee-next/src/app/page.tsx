@@ -11,6 +11,7 @@ import Reveal from "@/components/Reveal";
 import RevealLink from "@/components/RevealLink";
 import Ticker from "@/components/Ticker";
 import WelcomeReveal from "@/components/WelcomeReveal";
+import styles from "./landing.module.css";
 
 export const metadata: Metadata = {
   title: "PACEE — Never Play Alone Again",
@@ -19,7 +20,7 @@ export const metadata: Metadata = {
 
 export default function HomePage() {
   return (
-    <main>
+    <main className={styles.landing}>
       <WelcomeReveal />
       <section className="hero">
         <div className="container">
@@ -234,25 +235,26 @@ export default function HomePage() {
                 <h3>Reliability score</h3>
                 <p>Attendance, late cancellations and no-show history.</p>
               </Reveal>
-              <Reveal as="article" className="trust-card is-coming">
-                <div className="blurred-content">
-                  <div className="icon-circle">♀</div>
-                  <h3>Women-first controls</h3>
-                  <p>Women-only games, privacy and Guardian features.</p>
+              <Reveal as="article" className="trust-card">
+                <div className="icon-circle">
+                  <svg aria-hidden="true" width={24} height={24} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M7 4h10v5a5 5 0 0 1-10 0V4Z" />
+                    <path d="M7 6H4v2a4 4 0 0 0 4 4M17 6h3v2a4 4 0 0 1-4 4M9 17h6M12 14v3M8 21h8" />
+                  </svg>
                 </div>
-                <div className="coming-label">
-                  <span>Coming soon</span>
-                </div>
+                <h3>Sports &amp; skill levels</h3>
+                <p>See which sports a player participates in and their skill levels.</p>
               </Reveal>
-              <Reveal as="article" className="trust-card is-coming">
-                <div className="blurred-content">
-                  <div className="icon-circle">↗</div>
-                  <h3>Mutual context</h3>
-                  <p>See mutual players, squads, hosts and past games.</p>
+              <Reveal as="article" className="trust-card">
+                <div className="icon-circle">
+                  <svg aria-hidden="true" width={24} height={24} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+                    <circle cx="9" cy="8" r="3" />
+                    <path d="M3.5 20v-1a5.5 5.5 0 0 1 11 0v1M16 15.5a4.5 4.5 0 0 1 4.5 4.5" />
+                    <circle cx="17" cy="8.5" r="2.5" />
+                  </svg>
                 </div>
-                <div className="coming-label">
-                  <span>Coming soon</span>
-                </div>
+                <h3>Player connections</h3>
+                <p>Discover who a player is connected with and build a trusted sports network.</p>
               </Reveal>
             </div>
           </div>

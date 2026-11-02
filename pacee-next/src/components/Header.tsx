@@ -18,6 +18,7 @@ export default function Header() {
   const chipName = auth?.profile ? profileFirstName(auth.profile) : "";
   const chipInitials = auth?.profile ? profileInitials(auth.profile) : "";
   const chipPhoto = auth?.profile?.profilePhotoUrl || auth?.profile?.photoURL || "";
+  const isLandingPage = pathname === "/";
 
   async function onLogout() {
     setSigningOut(true);
@@ -30,7 +31,7 @@ export default function Header() {
   }
 
   return (
-    <header className="header">
+    <header className={`header${isLandingPage ? " landing-header" : ""}`}>
       <div className="container nav">
         <Link className="brand" href="/">
           <img src="/assets/pacee-mark.png" alt="PACEE" />

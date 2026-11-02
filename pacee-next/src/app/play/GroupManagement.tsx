@@ -844,19 +844,17 @@ select.gm-input {
           display: flex;
           flex-direction: column;
           min-width: 0;
-          min-height: 680px;
-          height: 100%;
+          min-height: 0;
+          height: auto;
         }
 
         .gm-request-list {
           display: grid;
           gap: 12px;
-          min-height: 0;
-          flex: 1;
-          overflow-y: auto;
-          overscroll-behavior: contain;
+          min-height: auto;
+          flex: 0 0 auto;
+          overflow: visible;
           padding: 2px 6px 2px 2px;
-          scrollbar-gutter: stable;
         }
 
         .gm-request-item + .gm-request-item {
@@ -874,9 +872,6 @@ select.gm-input {
             align-self: stretch;
           }
 
-          .gm-request-list {
-            max-height: 1000px;
-          }
         }
 
         @media (max-width: 1023px) {
@@ -885,12 +880,8 @@ select.gm-input {
           }
 
           .gm-manage-panel {
-            min-height: 500px;
+            min-height: 0;
             height: auto;
-          }
-
-          .gm-request-list {
-            max-height: 650px;
           }
         }
 
@@ -907,9 +898,6 @@ select.gm-input {
             min-height: 0;
           }
 
-          .gm-request-list {
-            max-height: 65vh;
-          }
         }
 
         @media (prefers-reduced-motion: reduce) {
@@ -1061,9 +1049,7 @@ select.gm-input {
   gridTemplateColumns:
     "repeat(auto-fit, minmax(min(100%, 250px), 1fr))",
   gap: 10,
-  maxHeight: 520,
-  overflowY: "auto",
-  overscrollBehavior: "contain",
+  overflow: "visible",
   padding: "2px 6px 2px 2px",
   alignContent: "start",
 }}

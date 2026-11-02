@@ -2,6 +2,7 @@
 "use client";
 
 import {
+  useCallback,
   useEffect,
   useId,
   useRef,
@@ -24,6 +25,10 @@ type FilterDropdownProps = {
   className?: string;
   /** Wider menu for long labels (e.g. venue names on create-event). */
   wide?: boolean;
+  /** Give the selected option a neutral background as well as a checkmark. */
+  highlightSelected?: boolean;
+  /** Flip above the trigger when there is insufficient room below. */
+  flipOnOverflow?: boolean;
   /** Shown when value is empty or not in options. */
   placeholder?: string;
 };
@@ -78,11 +83,15 @@ export default function FilterDropdown({
   disabled = false,
   className = "",
   wide = false,
+  highlightSelected = false,
+  flipOnOverflow = false,
   placeholder = "Select an option",
 }: FilterDropdownProps) {
   const [open, setOpen] = useState(false);
+  const [openAbove, setOpenAbove] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
   const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const listId = useId();
 
@@ -122,6 +131,45 @@ export default function FilterDropdown({
       optionRefs.current[selectedIndex]?.focus();
     }
   }, [open, selectedIndex]);
+
+  const updateOpenPlacement = useCallback(() => {
+    if (!flipOnOverflow || !rootRef.current) {
+      setOpenAbove(false);
+      return;
+    }
+
+    const bounds = rootRef.current.getBoundingClientRect();
+    const spaceBelow = window.innerHeight - bounds.bottom - 6;
+    const spaceAbove = bounds.top - 6;
+    const expectedHeight = Math.min(
+      listRef.current?.scrollHeight ?? options.length * 48 + 12,
+      320,
+      window.innerHeight * 0.55,
+    );
+
+    setOpenAbove(spaceBelow < expectedHeight && spaceAbove > spaceBelow);
+  }, [flipOnOverflow, options.length]);
+
+  function openList() {
+    if (disabled) return;
+    updateOpenPlacement();
+    setOpen(true);
+  }
+
+  useEffect(() => {
+    if (!open || !flipOnOverflow) return;
+
+    function handleViewportChange() {
+      updateOpenPlacement();
+    }
+
+    window.addEventListener("resize", handleViewportChange);
+    window.addEventListener("scroll", handleViewportChange, true);
+    return () => {
+      window.removeEventListener("resize", handleViewportChange);
+      window.removeEventListener("scroll", handleViewportChange, true);
+    };
+  }, [flipOnOverflow, open, updateOpenPlacement]);
 
   function chooseOption(option: FilterDropdownOption) {
     onChange(option.value);
@@ -173,7 +221,7 @@ export default function FilterDropdown({
       (event.key === "ArrowDown" || event.key === "ArrowUp")
     ) {
       event.preventDefault();
-      setOpen(true);
+      openList();
     }
   }
 
@@ -193,7 +241,7 @@ export default function FilterDropdown({
         aria-expanded={open}
         aria-controls={listId}
         disabled={disabled}
-        onClick={() => setOpen((previous) => !previous)}
+        onClick={() => (open ? setOpen(false) : openList())}
         onKeyDown={handleTriggerKeyDown}
       >
         <span
@@ -208,8 +256,9 @@ export default function FilterDropdown({
 
       {open && (
         <ul
+          ref={listRef}
           id={listId}
-          className={styles.list}
+          className={`${styles.list}${openAbove ? ` ${styles.listAbove}` : ""}`}
           role="listbox"
           aria-label={label}
           onKeyDown={handleListKeyDown}
@@ -228,7 +277,7 @@ export default function FilterDropdown({
                   aria-selected={selected}
                   className={`${styles.option}${
                     selected ? ` ${styles.optionSelected}` : ""
-                  }`}
+                  }${selected && highlightSelected ? ` ${styles.optionHighlighted}` : ""}`}
                   onClick={() => chooseOption(option)}
                 >
                   <span>{option.label}</span>

@@ -11,6 +11,7 @@ import carouselStyles from "@/styles/Playcarousel.module.css";
 import { requestPlayJoinWithPayments } from "@/lib/playJoinWithPayments";
 import { useLocationPreference } from "@/components/LocationProvider";
 import { formatDistanceKm } from "@/lib/location";
+import playStyles from "./PlayClient.module.css";
 
 type Match = {
   id: string;
@@ -1447,7 +1448,7 @@ async function handleJoin(matchId: string) {
               activeValue={sortMode === "nearest" && !coords ? "soonest" : sortMode}
               onChange={setSortMode}
             />
-            {!coords && <button type="button" onClick={() => void requestLocation()} disabled={geoStatus === "pending"}>
+            {!coords && <button className={playStyles.nearestLocationButton} type="button" onClick={() => void requestLocation()} disabled={geoStatus === "pending"}>
               {geoStatus === "pending" ? "Finding location…" : "Enable location for nearest"}
             </button>}
             {geoMessage && !coords && geoStatus !== "idle" && geoStatus !== "pending" && <span role="status">{geoMessage}</span>}

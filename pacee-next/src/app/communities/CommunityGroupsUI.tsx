@@ -8,6 +8,7 @@ import { api } from "@/lib/api";
 import Loader from "@/components/ui/Loader";
 import { getAuthToken } from "@/lib/auth";
 import { fetchMyGroups, type Group } from "@/lib/profile";
+import FilterDropdown from "@/components/FilterDropdown";
 
 type ManagedGroup = Group & {
   role?: string;
@@ -36,6 +37,17 @@ type MergeRequest = {
   can_respond: boolean;
   can_cancel: boolean;
 };
+
+const COMMUNITY_SPORTS = [
+  "Badminton",
+  "Football",
+  "Basketball",
+  "Cricket",
+  "Tennis",
+  "Table Tennis",
+  "Swimming",
+  "Volleyball",
+];
 
 const panel: CSSProperties = {
   boxSizing: "border-box",
@@ -409,13 +421,13 @@ export default function CommunityGroupsUI() {
           flex-direction: column;
           gap: 8px;
           min-width: 0;
-          height: 166px;
+          min-height: 204px;
+          height: auto;
           box-sizing: border-box;
         }
 
         .group-card {
           padding: 12px !important;
-          overflow: hidden;
           transition:
             border-color 160ms ease,
             box-shadow 160ms ease;
@@ -473,12 +485,12 @@ export default function CommunityGroupsUI() {
 
         .group-description {
           flex: 0 1 auto;
-          min-height: 0;
+          min-height: 2.8em;
           margin: 0;
           color: #555650;
           font-size: 12px;
           line-height: 1.4;
-          max-height: 2.8em;
+          max-height: 4.2em;
           overflow: auto;
           overflow-wrap: anywhere;
           white-space: pre-wrap;
@@ -700,7 +712,8 @@ export default function CommunityGroupsUI() {
 
           .group-card,
           .group-card-skeleton {
-            height: 166px;
+            min-height: 204px;
+            height: auto;
           }
 
           .group-card {
@@ -856,27 +869,18 @@ export default function CommunityGroupsUI() {
 
             <label style={field}>
               Sport
-              <select
-                style={input}
+              <FilterDropdown
+                label="Filter groups by sport"
                 value={sport}
-                onChange={(event) => setSport(event.target.value)}
-              >
-                <option value="">All sports</option>
-                {[
-                  "Badminton",
-                  "Football",
-                  "Basketball",
-                  "Cricket",
-                  "Tennis",
-                  "Table Tennis",
-                  "Swimming",
-                  "Volleyball",
-                ].map((name) => (
-                  <option key={name} value={name}>
-                    {name}
-                  </option>
-                ))}
-              </select>
+                onChange={setSport}
+                wide
+                highlightSelected
+                flipOnOverflow
+                options={[
+                  { label: "All sports", value: "" },
+                  ...COMMUNITY_SPORTS.map((name) => ({ label: name, value: name })),
+                ]}
+              />
             </label>
           </div>
         </div>
@@ -1007,41 +1011,44 @@ export default function CommunityGroupsUI() {
           <form onSubmit={createProposal} className="community-form-panel">
             <label style={field}>
               Your group (you must be an admin)
-              <select
-                style={input}
-                required
+              <FilterDropdown
+                label="Your group (you must be an admin)"
                 value={sourceGroupId}
-                onChange={(event) => setSourceGroupId(event.target.value)}
+                onChange={setSourceGroupId}
                 disabled={busy || adminGroups.length === 0}
-              >
-                <option value="">Select your group</option>
-                {adminGroups.map((group) => (
-                  <option key={group.id} value={group.id}>
-                    {group.name}
-                  </option>
-                ))}
-              </select>
+                wide
+                highlightSelected
+                flipOnOverflow
+                options={[
+                  { label: "Select your group", value: "" },
+                  ...adminGroups.map((group) => ({
+                    label: group.name,
+                    value: group.id,
+                  })),
+                ]}
+              />
             </label>
 
             <label style={field}>
               Receiving group
-              <select
-                style={input}
-                required
+              <FilterDropdown
+                label="Receiving group"
                 value={targetGroupId}
-                onChange={(event) => setTargetGroupId(event.target.value)}
+                onChange={setTargetGroupId}
                 disabled={busy}
-              >
-                <option value="">Select a group</option>
-                {groups
-                  .filter((group) => group.id !== sourceGroupId)
-                  .map((group) => (
-                    <option key={group.id} value={group.id}>
-                      {group.name}
-                      {group.sportName ? ` · ${group.sportName}` : ""}
-                    </option>
-                  ))}
-              </select>
+                wide
+                highlightSelected
+                flipOnOverflow
+                options={[
+                  { label: "Select a group", value: "" },
+                  ...groups
+                    .filter((group) => group.id !== sourceGroupId)
+                    .map((group) => ({
+                      label: `${group.name}${group.sportName ? ` · ${group.sportName}` : ""}`,
+                      value: group.id,
+                    })),
+                ]}
+              />
             </label>
 
             <label style={field}>

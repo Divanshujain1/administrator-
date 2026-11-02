@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api } from "@/lib/api";
 import { getAuthToken } from "@/lib/auth";
 import { fetchHomeEvents, fetchHomeVenues } from "@/lib/homeListings";
@@ -12,6 +12,7 @@ import {
   type PaceeEvent,
 } from "@/lib/events";
 import { venueSportLabel, type Venue } from "@/lib/venues";
+import { useLandingAutoScroll } from "@/components/useLandingAutoScroll";
 
 type TabId = "games" | "communities" | "events" | "venues";
 
@@ -229,6 +230,7 @@ export default function ActivityTabs({ children }: { children: ReactNode }) {
   const [communities, setCommunities] = useState<ActivityItem[]>([]);
   const [events, setEvents] = useState<ActivityItem[]>([]);
   const [venues, setVenues] = useState<ActivityItem[]>([]);
+  const carouselRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -343,6 +345,7 @@ export default function ActivityTabs({ children }: { children: ReactNode }) {
   };
 
   const items = itemsByTab[tab];
+  useLandingAutoScroll(carouselRef, ":scope > a.activity-card", items.length, tab);
 
   return (
     <>
@@ -362,7 +365,16 @@ export default function ActivityTabs({ children }: { children: ReactNode }) {
           ))}
         </div>
       </div>
-      <div className="activity-grid" id="activityGrid">
+      <div
+        ref={carouselRef}
+        className="activity-grid landing-carousel"
+        id="activityGrid"
+        role="region"
+        aria-label="Happening around you"
+        aria-roledescription="carousel"
+        tabIndex={0}
+        data-landing-carousel
+      >
         {!ready ? (
           <div className="activity-empty">
             <p>Loading what’s happening…</p>

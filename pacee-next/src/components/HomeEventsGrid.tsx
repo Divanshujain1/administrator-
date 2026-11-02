@@ -195,8 +195,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import Reveal from "@/components/Reveal";
+import { useLandingAutoScroll } from "@/components/useLandingAutoScroll";
 import { fetchHomeEvents } from "@/lib/homeListings";
 import {
   eventTypeLabel,
@@ -276,6 +277,7 @@ function shortType(type: string): string {
 export default function HomeEventsGrid() {
   const [events, setEvents] = useState<PaceeEvent[]>([]);
   const [ready, setReady] = useState(false);
+  const carouselRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -299,6 +301,11 @@ export default function HomeEventsGrid() {
   }, []);
 
   const featured = pickFeatured(events);
+  useLandingAutoScroll(
+    carouselRef,
+    ".home-event-feature, .home-event-mini",
+    featured ? 3 : 0,
+  );
 
   const side = featured
     ? events.filter((e) => e.id !== featured.id).slice(0, 2)
@@ -343,7 +350,15 @@ export default function HomeEventsGrid() {
   const featuredCover = coverFor(featured);
 
   return (
-    <div className="event-grid home-events">
+    <div
+      ref={carouselRef}
+      className="event-grid home-events landing-carousel"
+      role="region"
+      aria-label="Explore upcoming events"
+      aria-roledescription="carousel"
+      tabIndex={0}
+      data-landing-carousel
+    >
       {/* Featured event */}
       <Link
         aria-label={`Open ${featured.title}`}
