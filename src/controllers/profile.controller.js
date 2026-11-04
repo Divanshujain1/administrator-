@@ -222,6 +222,22 @@ export const updateBasicInfo = async (req, res) => {
   if (consentGiven !== true) {
     return res.status(400).json({ error: "consentGiven must be true to save basic info" });
   }
+  if (
+    typeof firstName !== "string" ||
+    firstName.trim().length < 1 ||
+    firstName.trim().length > 15 ||
+    typeof lastName !== "string" ||
+    lastName.trim().length < 1 ||
+    lastName.trim().length > 15
+  ) {
+    return res.status(400).json({ error: "First and last name must be between 1 and 15 characters" });
+  }
+  if (!Number.isInteger(age) || age < 16 || age > 79) {
+    return res.status(400).json({ error: "Age must be a whole number between 16 and 79" });
+  }
+  if (!["Female", "Male", "Others"].includes(gender)) {
+    return res.status(400).json({ error: "Select a valid gender" });
+  }
 
   try {
     await sql`
@@ -251,6 +267,10 @@ export const updateSkill = async (req, res) => {
     return res.status(400).json({ error: "User not found. Complete registration first." });
   }
 
+  if (!new Set(["beginner", "intermediate", "advanced"]).has(String(skillLevel).toLowerCase())) {
+    return res.status(400).json({ error: "Select a valid skill level" });
+  }
+
   try {
     await sql`
       INSERT INTO profiles (user_id, skill_level)
@@ -272,6 +292,15 @@ export const updateSports = async (req, res) => {
     return res.status(400).json({ error: "User not found. Complete registration first." });
   }
 
+  if (
+    !Array.isArray(sports) ||
+    sports.length < 1 ||
+    sports.length > 5 ||
+    sports.some((sport) => typeof sport !== "string" || !sport.trim())
+  ) {
+    return res.status(400).json({ error: "Choose between 1 and 5 valid sports" });
+  }
+
   try {
     // Shared with PUT /profile/me's sports handling (updateProfileFields) —
     // atomically rewrites user_sports AND cleans up profile_sport_skills for
@@ -291,6 +320,10 @@ export const updateLocation = async (req, res) => {
 
   if (!userId) {
     return res.status(400).json({ error: "User not found. Complete registration first." });
+  }
+
+  if (typeof city !== "string" || !city.trim() || city.trim().length > 100) {
+    return res.status(400).json({ error: "Enter a valid city" });
   }
 
   try {

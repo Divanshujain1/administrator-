@@ -323,6 +323,10 @@ export const getUserConversationsEnhanced = async (userId) => {
       other_u.id           AS other_user_id,
       COALESCE(NULLIF(TRIM(COALESCE(other_p.first_name, '') || ' ' || COALESCE(other_p.last_name, '')), ''), other_u.display_name) AS other_user_name,
       other_u.photo_url    AS other_user_photo,
+      last_msg.id          AS last_message_id,
+      last_msg.conversation_id AS last_message_conversation_id,
+      last_msg.sender_id   AS last_message_sender_id,
+      last_msg.sender_photo AS last_message_sender_photo,
       last_msg.content     AS last_message,
       last_msg.sender_name AS last_message_sender,
       last_msg.created_at  AS last_message_at,
@@ -337,8 +341,9 @@ export const getUserConversationsEnhanced = async (userId) => {
     LEFT JOIN users other_u ON other_u.id = other_cp.user_id
     LEFT JOIN profiles other_p ON other_p.user_id = other_u.id
     LEFT JOIN LATERAL (
-      SELECT m.content, m.created_at,
-             COALESCE(NULLIF(TRIM(COALESCE(sp.first_name, '') || ' ' || COALESCE(sp.last_name, '')), ''), su.display_name) AS sender_name
+      SELECT m.id, m.conversation_id, m.sender_id, m.content, m.created_at,
+             COALESCE(NULLIF(TRIM(COALESCE(sp.first_name, '') || ' ' || COALESCE(sp.last_name, '')), ''), su.display_name) AS sender_name,
+             su.photo_url AS sender_photo
       FROM messages m
       JOIN users su ON su.id = m.sender_id
       LEFT JOIN profiles sp ON sp.user_id = m.sender_id
@@ -373,7 +378,17 @@ export const getUserConversationsEnhanced = async (userId) => {
     otherUser: r.other_user_id
       ? { id: r.other_user_id, displayName: r.other_user_name, photoUrl: r.other_user_photo }
       : null,
-    lastMessage: r.last_message || null,
+    lastMessage: r.last_message_id
+      ? {
+          id: r.last_message_id,
+          conversationId: r.last_message_conversation_id,
+          senderId: r.last_message_sender_id,
+          content: r.last_message,
+          createdAt: r.last_message_at,
+          senderName: r.last_message_sender,
+          senderPhoto: r.last_message_sender_photo,
+        }
+      : null,
     lastMessageSender: r.last_message_sender || null,
     lastMessageAt: r.last_message_at || null,
     memberCount: r.member_count || 1,
@@ -419,13 +434,18 @@ export const searchUserConversations = async (userId, q, limit = 20, offset = 0)
       -- The id tiebreaker makes OFFSET pagination deterministic across pages.
       SELECT
         m.*,
+        last_msg.id          AS last_message_id,
+        last_msg.conversation_id AS last_message_conversation_id,
+        last_msg.sender_id   AS last_message_sender_id,
+        last_msg.sender_photo AS last_message_sender_photo,
         last_msg.content     AS last_message,
         last_msg.created_at  AS last_message_at,
         last_msg.sender_name AS last_message_sender
       FROM matched m
       LEFT JOIN LATERAL (
-        SELECT msg.content, msg.created_at,
-               COALESCE(NULLIF(TRIM(COALESCE(sp.first_name, '') || ' ' || COALESCE(sp.last_name, '')), ''), su.display_name) AS sender_name
+        SELECT msg.id, msg.conversation_id, msg.sender_id, msg.content, msg.created_at,
+               COALESCE(NULLIF(TRIM(COALESCE(sp.first_name, '') || ' ' || COALESCE(sp.last_name, '')), ''), su.display_name) AS sender_name,
+               su.photo_url AS sender_photo
         FROM messages msg
         JOIN users su ON su.id = msg.sender_id
         LEFT JOIN profiles sp ON sp.user_id = msg.sender_id
@@ -439,6 +459,8 @@ export const searchUserConversations = async (userId, q, limit = 20, offset = 0)
     SELECT
       page.id, page.type, page.group_name, page.avatar_color, page.match_id, page.created_at,
       page.other_user_id, page.other_user_name, page.other_user_photo,
+      page.last_message_id, page.last_message_conversation_id, page.last_message_sender_id,
+      page.last_message_sender_photo,
       page.last_message, page.last_message_at, page.last_message_sender,
       member_count.cnt AS member_count,
       COALESCE(unread.cnt, 0)::int AS unread_count
@@ -471,7 +493,17 @@ export const searchUserConversations = async (userId, q, limit = 20, offset = 0)
       otherUser: r.other_user_id
         ? { id: r.other_user_id, displayName: r.other_user_name, photoUrl: r.other_user_photo }
         : null,
-      lastMessage: r.last_message || null,
+      lastMessage: r.last_message_id
+        ? {
+            id: r.last_message_id,
+            conversationId: r.last_message_conversation_id,
+            senderId: r.last_message_sender_id,
+            content: r.last_message,
+            createdAt: r.last_message_at,
+            senderName: r.last_message_sender,
+            senderPhoto: r.last_message_sender_photo,
+          }
+        : null,
       lastMessageSender: r.last_message_sender || null,
       lastMessageAt: r.last_message_at || null,
       memberCount: r.member_count || 1,

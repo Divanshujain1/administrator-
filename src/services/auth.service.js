@@ -60,15 +60,11 @@ export const checkPhoneExists = async (phone, excludeFirebaseUid = null) => {
   return result.length > 0;
 };
 
-/**
- * Update the user's phone number.
- * Only ever called after a successful Firebase OTP verification, so the number
- * is confirmed — mark phone_verified = true.
- */
+/** Save a user-entered phone number without claiming it was verified by OTP. */
 export const updateUserPhone = async (firebaseUid, phone) => {
   await sql`
     UPDATE users
-    SET phone = ${phone}, phone_verified = true, updated_at = NOW()
+    SET phone = ${phone}, phone_verified = false, updated_at = NOW()
     WHERE firebase_uid = ${firebaseUid};
   `;
 };
@@ -80,6 +76,36 @@ export const updateOnboardingStep = async (firebaseUid, step) => {
   await sql`
     UPDATE users SET onboarding_step = ${step}, updated_at = NOW() WHERE firebase_uid = ${firebaseUid};
   `;
+};
+
+/** Mark onboarding complete only after all required profile data is persisted. */
+export const completeOnboardingForUser = async (firebaseUid) => {
+  const rows = await sql`
+    UPDATE users u
+    SET onboarding_step = 9, updated_at = NOW()
+    WHERE u.firebase_uid = ${firebaseUid}
+      AND u.deleted_at IS NULL
+      AND EXISTS (
+        SELECT 1
+        FROM profiles p
+        WHERE p.user_id = u.id
+          AND NULLIF(BTRIM(p.first_name), '') IS NOT NULL
+          AND CHAR_LENGTH(BTRIM(p.first_name)) <= 15
+          AND NULLIF(BTRIM(p.last_name), '') IS NOT NULL
+          AND CHAR_LENGTH(BTRIM(p.last_name)) <= 15
+          AND p.age BETWEEN 16 AND 79
+          AND p.gender IN ('Female', 'Male', 'Others')
+          AND NULLIF(BTRIM(p.city), '') IS NOT NULL
+          AND p.consent_given IS TRUE
+          AND LOWER(p.skill_level) IN ('beginner', 'intermediate', 'advanced')
+          AND (
+            SELECT COUNT(*) FROM user_sports us WHERE us.user_id = u.id
+          ) BETWEEN 1 AND 5
+      )
+    RETURNING id
+  `;
+
+  return rows.length > 0;
 };
 
 /**

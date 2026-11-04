@@ -5,6 +5,7 @@ import {
   lookupEmailByPhone,
   checkPhoneExists,
   updateOnboardingStep,
+  completeOnboardingForUser,
   updateUserPhone,
   getAnyUserByFirebaseUid,
 } from "../services/auth.service.js";
@@ -164,8 +165,8 @@ export const checkPhone = async (req, res) => {
 export const updateStep = async (req, res) => {
   const { step } = req.body;
 
-  if (typeof step !== "number" || step < 0 || step > 9) {
-    return res.status(400).json({ error: "Invalid step number" });
+  if (!Number.isInteger(step) || step < 0 || step > 8) {
+    return res.status(400).json({ error: "Invalid step number. Use complete-onboarding to finish." });
   }
 
   try {
@@ -182,7 +183,12 @@ export const updateStep = async (req, res) => {
  */
 export const completeOnboarding = async (req, res) => {
   try {
-    await updateOnboardingStep(req.firebaseUid, 9);
+    const completed = await completeOnboardingForUser(req.firebaseUid);
+    if (!completed) {
+      return res.status(409).json({
+        error: "Complete all required profile details before finishing onboarding.",
+      });
+    }
     return res.json({ message: "Onboarding complete" });
   } catch (err) {
     return sendUnexpectedError(
