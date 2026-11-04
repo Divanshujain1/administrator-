@@ -1,5 +1,6 @@
 
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import ChatClient from "./ChatClient";
 
 export const metadata: Metadata = {
@@ -8,5 +9,20 @@ export const metadata: Metadata = {
 };
 
 export default function ChatPage() {
-  return <ChatClient />;
+  return (
+    <Suspense
+      fallback={
+        <main className="pacee-chat-page">
+          <div className="chat-shell">
+            <div className="chat-list-state">
+              <span className="chat-spinner" />
+              <p>Loading your chats...</p>
+            </div>
+          </div>
+        </main>
+      }
+    >
+      <ChatClient />
+    </Suspense>
+  );
 }

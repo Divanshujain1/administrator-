@@ -1,47 +1,105 @@
+
 import Link from "next/link";
 
+const footerConfig = {
+  brand: {
+    name: "PACEE",
+    logo: "/assets/pacee-mark.png",
+    description:
+      "Building the social infrastructure for recreational sport. Never Play Alone Again.",
+  },
+  sections: [
+    {
+      title: "Explore",
+      links: [
+        { label: "Play", href: "/play" },
+        { label: "Community", href: "/communities" },
+        { label: "Events", href: "/events" },
+      ],
+    },
+    {
+      title: "For business",
+      links: [
+        { label: "VenueOS", href: "/business" },
+        { label: "Capabilities", href: "/business#capabilities" },
+        { label: "Enquire", href: "/business#enquire" },
+      ],
+    },
+    {
+      title: "PACEE",
+      links: [
+        { label: "About", href: "/about" },
+        { label: "Safety", href: "#" },
+        {
+          label: "Careers",
+          href: "mailto:hello@pacee.in?subject=PACEE%20careers",
+          external: true,
+        },
+        {
+          label: "Contact",
+          href: "mailto:hello@pacee.in",
+          external: true,
+        },
+      ],
+    },
+    {
+      title: "Legal",
+      links: [
+        { label: "Privacy", href: "/privacy" },
+        { label: "Terms", href: "/terms" },
+        { label: "Delete Account", href: "/delete-account" },
+        { label: "Community Guidelines", href: "#" },
+      ],
+    },
+  ],
+  company: "Pacee Arena Private Limited",
+  website: "pacee.in",
+  tagline: "Never Play Alone Again.",
+};
+
 export default function Footer() {
+  const currentYear = new Date().getFullYear();
+
   return (
     <footer className="footer">
       <div className="container">
         <div className="footer-grid">
           <div className="footer-brand">
             <Link className="brand" href="/">
-              <img src="/assets/pacee-mark.png" alt="PACEE" />
-              <span>PACEE</span>
+              <img src={footerConfig.brand.logo} alt={footerConfig.brand.name} />
+              <span>{footerConfig.brand.name}</span>
             </Link>
-            <p>Building the social infrastructure for recreational sport. Never Play Alone Again.</p>
+
+            <p>{footerConfig.brand.description}</p>
           </div>
-          <div>
-            <h4>Explore</h4>
-            <Link href="/play">Play</Link>
-            <Link href="/communities">Community</Link>
-            <Link href="/events">Events</Link>
-          </div>
-          <div>
-            <h4>For business</h4>
-            <Link href="/business">VenueOS</Link>
-            <Link href="/business#capabilities">Capabilities</Link>
-            <Link href="/business#enquire">Enquire</Link>
-          </div>
-          <div>
-            <h4>PACEE</h4>
-            <Link href="/about">About</Link>
-            <a href="#">Safety</a>
-            <a href="mailto:hello@pacee.in?subject=PACEE%20careers">Careers</a>
-            <a href="mailto:hello@pacee.in">Contact</a>
-          </div>
-          <div>
-            <h4>Legal</h4>
-            <Link href="/privacy">Privacy</Link>
-            <Link href="/terms">Terms</Link>
-            <Link href="/delete-account">Delete Account</Link>
-            <a href="#">Community Guidelines</a>
-          </div>
+
+          {footerConfig.sections.map((section) => (
+            <div className="footer-column" key={section.title}>
+              <h4>{section.title}</h4>
+
+              {section.links.map((link) =>
+                link.external ? (
+                  <a href={link.href} key={link.label}>
+                    {link.label}
+                  </a>
+                ) : (
+                  <Link href={link.href} key={link.label}>
+                    {link.label}
+                  </Link>
+                )
+              )}
+            </div>
+          ))}
         </div>
+
         <div className="footer-bottom">
-          <span>© 2026 Pacee Arena Private Limited</span>
-          <span>pacee.in · Never Play Alone Again.</span>
+          <span>
+            © {currentYear} {footerConfig.company}
+          </span>
+
+          <span>
+            {footerConfig.website} · {footerConfig.tagline}
+          </span>
         </div>
       </div>
     </footer>

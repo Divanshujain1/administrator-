@@ -8,7 +8,10 @@ import {
   type DiscoverPlayer,
 } from "@/lib/people";
 
-function kpi(value: number | null | undefined, kind: "pct" | "score" | "count") {
+function kpi(
+  value: number | null | undefined,
+  kind: "pct" | "score" | "count",
+) {
   if (value == null || value <= 0) return "–";
   if (kind === "pct") return `${value}%`;
   if (kind === "score") return Number(value).toFixed(1);
@@ -20,62 +23,107 @@ export default function PlayerCard({
   dragStyle,
   skipOpacity = 0,
   playOpacity = 0,
+  sharedSport = null,
 }: {
   player: DiscoverPlayer;
   dragStyle?: CSSProperties;
   skipOpacity?: number;
   playOpacity?: number;
+  sharedSport?: string | null;
 }) {
   const name = player.displayName || "Player";
-  const location = [player.city, player.distance != null ? `${player.distance} km` : null]
+
+  const location = [
+    player.city,
+    player.distance != null ? `${player.distance} km` : null,
+  ]
     .filter(Boolean)
     .join(" · ");
 
   return (
     <article className="player-card" style={dragStyle}>
-      <div className="player-card-hero" style={{ background: avatarGradient(player.id) }}>
+      <div
+        className="player-card-hero"
+        style={{ background: avatarGradient(player.id) }}
+      >
         <div className="player-initials">{initialsFromName(name)}</div>
-        <div className="player-card-stamp skip" style={{ opacity: skipOpacity }}>
+
+        <div
+          className="player-card-stamp skip"
+          style={{ opacity: skipOpacity }}
+          aria-hidden="true"
+        >
           Skip
         </div>
-        <div className="player-card-stamp play" style={{ opacity: playOpacity }}>
+
+        <div
+          className="player-card-stamp play"
+          style={{ opacity: playOpacity }}
+          aria-hidden="true"
+        >
           Play
         </div>
       </div>
+
       <div className="player-card-body">
+        <div className="player-card-mobile-kicker">Player profile</div>
+
         <div className="player-card-name">
           <h3>{name}</h3>
+
           {player.age != null && player.age > 0 && player.age < 120 ? (
             <span>{player.age}</span>
           ) : null}
         </div>
-        {location ? <div className="player-card-meta">{location}</div> : null}
+
+        {location ? (
+          <div className="player-card-meta">{location}</div>
+        ) : null}
+
+        {sharedSport ? (
+          <div className="player-card-mobile-shared">
+            <span>Shared sport</span>
+            <strong>{sharedSport}</strong>
+          </div>
+        ) : null}
+
         {player.sports?.length ? (
           <div className="player-card-sports">
-            {player.sports.slice(0, 4).map((sport) => (
+            {player.sports.slice(0, 6).map((sport) => (
               <span key={sport} className="player-chip">
                 {sport}
               </span>
             ))}
           </div>
         ) : null}
-        {player.bio ? <p className="player-card-bio">{player.bio}</p> : null}
+
+        {player.bio ? (
+          <p className="player-card-bio">{player.bio}</p>
+        ) : null}
+
         <div className="player-kpis">
           <div className="player-kpi">
             <b>{kpi(player.reliabilityScore, "pct")}</b>
             <span>Reliable</span>
           </div>
+
           <div className="player-kpi">
             <b>{kpi(player.respectScore, "score")}</b>
             <span>Respect</span>
           </div>
+
           <div className="player-kpi">
             <b>{kpi(player.matchesPlayed, "count")}</b>
             <span>Matches</span>
           </div>
         </div>
-        <Link className="player-card-link" href={`/user/${player.id}`} onClick={(e) => e.stopPropagation()}>
-          View profile →
+
+        <Link
+          className="player-card-link"
+          href={`/user/${player.id}`}
+          onClick={(event) => event.stopPropagation()}
+        >
+          View full profile <span aria-hidden="true">→</span>
         </Link>
       </div>
     </article>

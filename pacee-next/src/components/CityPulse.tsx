@@ -83,7 +83,47 @@ export default function CityPulse() {
   return (
     <div ref={sectionRef} className="container city-grid">
       <div>
-        <Reveal className="eyebrow">Local by design</Reveal>
+        <Reveal
+          className="landing-badge-row"
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 12,
+            flexWrap: "wrap",
+            marginBottom: 18,
+          }}
+        >
+          <span className="eyebrow">Local by design</span>
+          <span
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 8,
+              padding: "9px 16px",
+              borderRadius: 999,
+              background: "#fff0cc",
+              border: "1px solid #e8bd68",
+              color: "#805000",
+              fontSize: 12,
+              fontWeight: 900,
+              letterSpacing: "0.09em",
+              textTransform: "uppercase",
+              boxShadow: "0 4px 14px rgba(138, 87, 0, 0.16)",
+            }}
+          >
+            <span
+              aria-hidden="true"
+              style={{
+                width: 9,
+                height: 9,
+                borderRadius: "50%",
+                background: "#d89520",
+                boxShadow: "0 0 0 3px rgba(216, 149, 32, 0.18)",
+              }}
+            />
+            Coming Soon
+          </span>
+        </Reveal>
         <Reveal as="h2" className="section-title">
           See your city playing.
         </Reveal>

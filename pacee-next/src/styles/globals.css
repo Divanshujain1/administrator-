@@ -67,6 +67,9 @@ a.event-mini,a.event-large{color:inherit;text-decoration:none;display:block}
 .home-events .home-event-feature.with-image{background:#111}
 .home-events .home-event-feature:before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.18) 0%,rgba(0,0,0,.72) 100%);z-index:1;pointer-events:none}
 .home-events .home-event-feature-top,.home-events .home-event-feature-body{position:relative;z-index:2}
+.home-events .home-event-cover{position:absolute;inset:0;z-index:0;width:100%;height:100%;object-fit:cover}
+.home-events .home-event-mini.with-image:before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(180deg,rgba(0,0,0,.12) 0%,rgba(0,0,0,.78) 100%);pointer-events:none}
+.home-events .home-event-mini.with-image>*:not(img){position:relative;z-index:2}
 .home-events .home-event-feature-top{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .home-events .home-event-feature-body{margin-top:auto;padding-top:28px;max-width:34ch}
 .home-events .home-event-feature h3{color:#fff;font-size:clamp(1.5rem,2.4vw,2.25rem);line-height:1.15;letter-spacing:-.03em;margin:10px 0 12px;font-weight:850}
@@ -2928,5 +2931,213 @@ html.pacee-welcome .event-mini:nth-of-type(2){animation-delay:1.5s}
 @media (prefers-reduced-motion: reduce) {
   .venue-feature .venue-live-dot::after {
     animation: none;
+  }
+}
+
+
+/* PACEE Footer responsive layout */
+
+@media (max-width: 680px) {
+  .footer-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 24px;
+    row-gap: 28px;
+  }
+
+  .footer-brand {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+
+  .footer-grid > .footer-column {
+    min-width: 0;
+    margin-top: 0;
+  }
+
+  .footer-column h4 {
+    margin-bottom: 14px;
+  }
+
+  .footer-column a {
+    width: fit-content;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    line-height: 1.5;
+  }
+
+  .footer-bottom {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    margin-top: 36px;
+  }
+
+  .footer-bottom span {
+    line-height: 1.5;
+  }
+}
+
+@media (max-width: 360px) {
+  .footer-grid {
+    column-gap: 16px;
+  }
+
+  .footer-column a {
+    font-size: 13px;
+  }
+}
+.footer-bottom-link {
+  color: inherit;
+  text-decoration: none;
+  transition: opacity 0.2s ease;
+}
+
+.footer-bottom-link:hover {
+  opacity: 0.75;
+}
+
+@media (max-width: 680px) {
+  .footer-bottom {
+    align-items: center;
+    text-align: center;
+  }
+
+  .footer-bottom span,
+  .footer-bottom-link {
+    text-align: center;
+  }
+}
+
+/* PACEE journey section: mobile refinement */
+
+@media (max-width: 680px) {
+  #how .journey-head {
+    grid-template-columns: 1fr;
+    gap: 16px;
+    align-items: start;
+  }
+
+  #how .journey-head .section-title {
+    max-width: 100%;
+    font-size: clamp(30px, 8vw, 40px);
+    line-height: 1.08;
+    text-wrap: balance;
+  }
+
+  #how .journey-head .subhead {
+    max-width: 100%;
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.65;
+  }
+
+  #how .journey {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    margin-top: 30px;
+    padding: 0;
+    border-top: 0;
+  }
+
+  /* Vertical journey connector */
+  #how .journey::before {
+    content: "";
+    position: absolute;
+    left: 34px;
+    top: 34px;
+    bottom: 34px;
+    width: 1px;
+    background: linear-gradient(
+      to bottom,
+      rgba(250, 68, 2, 0.45),
+      rgba(250, 68, 2, 0.08)
+    );
+  }
+
+  #how .journey-step {
+    position: relative;
+    z-index: 1;
+    min-width: 0;
+    min-height: 0;
+    padding: 19px 18px 19px 68px;
+    margin: 0;
+    background: rgba(255, 255, 255, 0.82);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    box-shadow: 0 5px 18px rgba(17, 17, 15, 0.035);
+  }
+
+  /* Hide the old desktop timeline dots */
+  #how .journey-step::before {
+    display: none;
+  }
+
+  /* Step number badge */
+  #how .journey-step .n {
+    position: absolute;
+    top: 18px;
+    left: 16px;
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 12px;
+    background: rgba(250, 68, 2, 0.09);
+    color: var(--orange);
+    font-size: 12px;
+    font-weight: 900;
+    line-height: 1;
+  }
+
+  #how .journey-step h3 {
+    margin: 1px 0 7px;
+    font-size: 19px;
+    line-height: 1.25;
+    letter-spacing: -0.02em;
+  }
+
+  #how .journey-step p {
+    max-width: none;
+    margin: 0;
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  #how .journey-step .mini {
+    display: none !important;
+  }
+}
+
+@media (max-width: 380px) {
+  #how .journey {
+    gap: 11px;
+  }
+
+  #how .journey-step {
+    padding: 17px 14px 17px 62px;
+    border-radius: 16px;
+  }
+
+  #how .journey-step .n {
+    left: 13px;
+    top: 17px;
+    width: 34px;
+    height: 34px;
+  }
+
+  #how .journey::before {
+    left: 29px;
+  }
+
+  #how .journey-step h3 {
+    font-size: 18px;
+  }
+
+  #how .journey-step p {
+    font-size: 13px;
   }
 }

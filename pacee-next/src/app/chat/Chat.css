@@ -2093,12 +2093,12 @@
   color: #e66b3b;
 }
 
-.chat-thread-title-button::after {
+/* .chat-thread-title-button::after {
   content: "⌄";
   margin-left: 8px;
   color: #929087;
   font-size: 15px;
-}
+} */
 
 /* Conversation details drawer */
 .chat-details-backdrop {

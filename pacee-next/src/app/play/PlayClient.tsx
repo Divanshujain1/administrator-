@@ -1123,7 +1123,47 @@ async function handleJoin(matchId: string) {
     <main>
       <section className="page-hero">
         <div className="container">
-          <div className="eyebrow">Play on PACEE</div>
+          <div
+  style={{
+    display: "flex",
+    alignItems: "center",
+    gap: 12,
+    flexWrap: "wrap",
+    marginBottom: 18,
+  }}
+>
+  <div className="eyebrow">Play on PACEE</div>
+
+  <span
+    style={{
+      display: "inline-flex",
+      alignItems: "center",
+      gap: 8,
+      padding: "9px 16px",
+      borderRadius: 999,
+      background: "#fff0cc",
+      border: "1px solid #e8bd68",
+      color: "#805000",
+      fontSize: 12,
+      fontWeight: 900,
+      letterSpacing: "0.09em",
+      textTransform: "uppercase",
+      boxShadow: "0 4px 14px rgba(138, 87, 0, 0.16)",
+    }}
+  >
+    <span
+      aria-hidden="true"
+      style={{
+        width: 9,
+        height: 9,
+        borderRadius: "50%",
+        background: "#d89520",
+        boxShadow: "0 0 0 3px rgba(216, 149, 32, 0.18)",
+      }}
+    />
+    Coming Soon
+  </span>
+</div>
 
           <h1>Find something to play.</h1>
 
@@ -1334,7 +1374,31 @@ async function handleJoin(matchId: string) {
                               cursor: "pointer",
                             }}
                           >
-                            <div className="visual">
+                            <div
+  className="visual"
+  style={{ position: "relative", overflow: "hidden" }}
+>
+  {visual.image ? (
+    <span
+    style={{
+      position: "absolute",
+      top: 12,
+      right: 12,
+      zIndex: 2,
+      padding: "7px 11px",
+      borderRadius: 999,
+      background: "#fff0cc",
+      border: "1px solid #e8bd68",
+      color: "#805000",
+      fontSize: 10,
+      fontWeight: 900,
+      letterSpacing: "0.08em",
+      boxShadow: "0 3px 10px rgba(0, 0, 0, 0.18)",
+    }}
+  >
+    DEMO
+    </span>
+  ) : null}
                               {visual.image && (
                                 <img
                                   src={visual.image}
@@ -1638,7 +1702,25 @@ async function handleJoin(matchId: string) {
                               }}
                             />
                           )}
-
+{visual.image ? <span
+  style={{
+    position: "absolute",
+    top: 12,
+    right: 12,
+    zIndex: 2,
+    padding: "7px 11px",
+    borderRadius: 999,
+    background: "#fff0cc",
+    border: "1px solid #e8bd68",
+    color: "#805000",
+    fontSize: 10,
+    fontWeight: 900,
+    letterSpacing: "0.08em",
+    boxShadow: "0 3px 10px rgba(0, 0, 0, 0.18)",
+  }}
+>
+  DEMO
+</span> : null}
                           <span className="visual-tag">{visual.tag}</span>
                         </div>
                       </Link>

@@ -51,6 +51,35 @@
   min-width: 0;
 }
 
+.landing :global(.hero-stage-photo) {
+  z-index: 0;
+  object-fit: cover;
+  object-position: center 42%;
+  opacity: 0.44;
+}
+
+.landing :global(.hero-stage::before) {
+  z-index: 1;
+}
+
+.landing :global(.hero-stage .court-lines) {
+  z-index: 2;
+  pointer-events: none;
+}
+
+.landing :global(.hero-stage .match-card) {
+  z-index: 3;
+}
+
+.landing :global(.hero-stage .hero-stage-empty) {
+  z-index: 4;
+}
+
+.landing :global(.hero-stage .stage-top),
+.landing :global(.hero-stage .floating-badge) {
+  z-index: 5;
+}
+
 .landing :global(.hero-stage::before) {
   inset: -24%;
   background:
@@ -95,6 +124,19 @@
 .landing :global(.venue-row h3) {
   overflow-wrap: anywhere;
   text-wrap: pretty;
+}
+
+.landing :global(.activity-visual.has-photo .activity-photo) {
+  z-index: 0;
+  object-fit: cover;
+}
+
+.landing :global(.activity-visual.has-photo::after) {
+  z-index: 1;
+}
+
+.landing :global(.activity-visual.has-photo .visual-tag) {
+  z-index: 2;
 }
 
 .landing :global(.activity-empty p) {

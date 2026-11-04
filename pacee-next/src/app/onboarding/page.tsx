@@ -444,15 +444,12 @@ export default function OnboardingPage() {
         });
         await saveCity(token, city.trim());
         await updateOnboardingStep(token, 2);
-        await refreshProfile();
       } else if (step === 2) {
         await saveSports(token, picked);
         await updateOnboardingStep(token, 3);
-        await refreshProfile();
       } else if (step === 3) {
         await saveSkill(token, skill);
         await updateOnboardingStep(token, 4);
-        await refreshProfile();
       } else if (step === 4) {
         await saveBio(token, bio.trim());
         await updateOnboardingStep(token, 6);

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useEffect, useState } from "react";
 import { fetchHomeEvents } from "@/lib/homeListings";
 import {
@@ -86,6 +87,14 @@ export default function HeroStage() {
 
   return (
     <div className="hero-stage">
+      <Image
+        className="hero-stage-photo"
+        src="/assets/sports/football.jpg"
+        alt=""
+        fill
+        preload
+        sizes="(max-width: 980px) 100vw, 50vw"
+      />
       <div className="court-lines" />
       <div className="stage-top">
         <div className="stage-label">

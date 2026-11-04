@@ -195,7 +195,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import Image from "next/image";
+import { useEffect, useRef, useState } from "react";
 import Reveal from "@/components/Reveal";
 import { useLandingAutoScroll } from "@/components/useLandingAutoScroll";
 import { fetchHomeEvents } from "@/lib/homeListings";
@@ -240,18 +241,6 @@ function coverFor(event: PaceeEvent): string | null {
 
   const sport = normalizeSport(event.sport || "");
   return SPORT_IMAGES[sport] || SPORT_IMAGES[sport.replace(/\s/g, "")] || null;
-}
-
-function eventBackground(image: string | null): CSSProperties {
-  if (!image) return {};
-
-  return {
-    backgroundImage: `linear-gradient(180deg, rgba(8, 9, 12, .16) 0%, rgba(8, 9, 12, .88) 100%), url("${image}")`,
-    backgroundSize: "cover",
-    backgroundPosition: "center",
-    backgroundRepeat: "no-repeat",
-    color: "#fff",
-  };
 }
 
 function pickFeatured(events: PaceeEvent[]): PaceeEvent | null {
@@ -348,6 +337,7 @@ export default function HomeEventsGrid() {
   }`;
 
   const featuredCover = coverFor(featured);
+  const sideCovers = side.map(coverFor);
 
   return (
     <div
@@ -363,13 +353,22 @@ export default function HomeEventsGrid() {
       <Link
         aria-label={`Open ${featured.title}`}
         href={`/events/${featured.id}`}
-        className="event-large home-event-feature reveal visible"
+        className={`event-large home-event-feature reveal visible${featuredCover ? " with-image" : ""}`}
         style={{
-          ...eventBackground(featuredCover),
           position: "relative",
           overflow: "hidden",
+          color: featuredCover ? "#fff" : undefined,
         }}
       >
+        {featuredCover ? (
+          <Image
+            className="home-event-cover"
+            src={featuredCover}
+            alt=""
+            fill
+            sizes="(max-width: 980px) 100vw, 65vw"
+          />
+        ) : null}
         <div className="home-event-feature-top">
           <span className="home-event-chip">{featured.sport}</span>
           <span className="home-event-chip muted">
@@ -396,15 +395,25 @@ export default function HomeEventsGrid() {
         {/* Second event card */}
         {side[0] ? (
           <Link
-            className="event-mini home-event-mini reveal visible"
+            className={`event-mini home-event-mini reveal visible${sideCovers[0] ? " with-image" : ""}`}
             href={`/events/${side[0].id}`}
             aria-label={`Open ${side[0].title}`}
             style={{
-              ...eventBackground(coverFor(side[0])),
               position: "relative",
               overflow: "hidden",
+              isolation: "isolate",
+              color: sideCovers[0] ? "#fff" : undefined,
             }}
           >
+            {sideCovers[0] ? (
+              <Image
+                className="home-event-cover"
+                src={sideCovers[0]}
+                alt=""
+                fill
+                sizes="(max-width: 680px) 100vw, (max-width: 980px) 50vw, 35vw"
+              />
+            ) : null}
             <span className="home-event-chip light">
               {shortType(side[0].type)}
             </span>
@@ -432,15 +441,25 @@ export default function HomeEventsGrid() {
         {/* Third event, or full-card calendar link */}
         {side[1] ? (
           <Link
-            className="event-mini home-event-mini reveal visible"
+            className={`event-mini home-event-mini reveal visible${sideCovers[1] ? " with-image" : ""}`}
             href={`/events/${side[1].id}`}
             aria-label={`Open ${side[1].title}`}
             style={{
-              ...eventBackground(coverFor(side[1])),
               position: "relative",
               overflow: "hidden",
+              isolation: "isolate",
+              color: sideCovers[1] ? "#fff" : undefined,
             }}
           >
+            {sideCovers[1] ? (
+              <Image
+                className="home-event-cover"
+                src={sideCovers[1]}
+                alt=""
+                fill
+                sizes="(max-width: 680px) 100vw, (max-width: 980px) 50vw, 35vw"
+              />
+            ) : null}
             <span className="home-event-chip light">
               {shortType(side[1].type)}
             </span>

@@ -25,6 +25,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [profileError, setProfileError] = useState<string | null>(null);
   const clearingRef = useRef(false);
+  const authRequestIdRef = useRef(0);
 
   const clearSession = useCallback(async (alsoFirebaseSignOut: boolean) => {
     if (clearingRef.current) return;
@@ -51,9 +52,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { auth } = await getFirebaseClient();
     const current = auth.currentUser;
     if (!current) return;
+    const userId = current.uid;
     const idToken = await current.getIdToken();
-    setToken(idToken);
     const data = await fetchMyProfile(idToken);
+    if (auth.currentUser?.uid !== userId) return;
+    setToken(idToken);
     setProfile(data.profile);
     setProfileError(null);
   }, []);
@@ -76,8 +79,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (cancelled) return;
 
         unsub = onAuthStateChanged(auth, (next) => {
+          const requestId = ++authRequestIdRef.current;
+          setReady(false);
+
           void (async () => {
             if (!next) {
+              if (requestId !== authRequestIdRef.current) return;
               setUser(null);
               setToken(null);
               setProfile(null);
@@ -89,11 +96,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             setUser(next);
             try {
               const idToken = await next.getIdToken();
+              if (requestId !== authRequestIdRef.current) return;
               setToken(idToken);
               const data = await fetchMyProfile(idToken);
+              if (requestId !== authRequestIdRef.current) return;
               setProfile(data.profile);
               setProfileError(null);
             } catch (err) {
+              if (requestId !== authRequestIdRef.current) return;
               if (err instanceof ApiError && err.status === 401) {
                 // Handler may also fire; clearSession is idempotent via clearingRef.
                 await clearSession(true);
@@ -102,7 +112,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 setProfileError(authMessage(err));
               }
             } finally {
-              setReady(true);
+              if (requestId === authRequestIdRef.current) setReady(true);
             }
           })();
         });
@@ -116,6 +126,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     return () => {
       cancelled = true;
+      authRequestIdRef.current += 1;
       unsub();
     };
   }, [clearSession]);

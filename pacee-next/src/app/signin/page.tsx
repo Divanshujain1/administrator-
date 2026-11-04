@@ -19,6 +19,7 @@ import {
   loginWithPhone,
   logout,
   looksLikeEmail,
+  needsOnboarding,
   registerWithEmail,
   resetPassword,
 } from "@/lib/auth";
@@ -48,7 +49,7 @@ function GoogleMark() {
 
 export default function SigninPage() {
   const router = useRouter();
-  const { ready, user } = useAuth();
+  const { ready, user, profile, refreshProfile } = useAuth();
   const [tab, setTab] = useState<"signin" | "signup">("signin");
   const [resetOpen, setResetOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -63,7 +64,10 @@ export default function SigninPage() {
   /** Prevents the guest guard from racing post-signup navigation (e.g. onboarding). */
   const [suppressGuestRedirect, setSuppressGuestRedirect] = useState(false);
 
-  function postLoginDestination() {
+  function postLoginDestination(onboardingStep?: number) {
+    if (typeof onboardingStep === "number" && needsOnboarding(onboardingStep)) {
+      return "/onboarding";
+    }
     const next = new URLSearchParams(window.location.search).get("next");
     if (next && next.startsWith("/") && !next.startsWith("//")) return next;
     return "/profile";
@@ -81,8 +85,8 @@ export default function SigninPage() {
 
   useEffect(() => {
     if (!ready || !user || busy || suppressGuestRedirect) return;
-    router.replace(postLoginDestination());
-  }, [ready, user, busy, suppressGuestRedirect, router]);
+    router.replace(postLoginDestination(profile?.onboardingStep));
+  }, [ready, user, profile, busy, suppressGuestRedirect, router]);
 
   function showLoginInstead(message: string, emailToPreserve?: string) {
     setSuppressGuestRedirect(false);
@@ -137,9 +141,10 @@ export default function SigninPage() {
         const result = looksLikeEmail(nextIdentity)
           ? await loginWithEmail(nextIdentity, password)
           : await loginWithPhone(nextIdentity, password);
+        if (result.isNewUser || !profile) await refreshProfile();
         return {
           text: result.isNewUser ? "Account created. Signed in to PACEE." : "Signed in to PACEE.",
-          destination: postLoginDestination(),
+          destination: postLoginDestination(result.user.onboardingStep),
         };
       },
     );
@@ -183,6 +188,7 @@ export default function SigninPage() {
         await registerWithEmail(email, password);
         try {
           await finishSignupProfile({ firstName, phone });
+          await refreshProfile();
         } catch (err) {
           if (isDuplicatePhoneError(err)) {
             await logout();
@@ -243,6 +249,7 @@ export default function SigninPage() {
       setMessage({ text: "Working…", kind: "" });
       try {
         const result = await loginWithGoogle({ allowCreate: kind === "signup" });
+        if (result.isNewUser || !profile) await refreshProfile();
 
         if (kind === "signup" && !result.isNewUser) {
           await logout();
@@ -258,7 +265,11 @@ export default function SigninPage() {
           kind: "ok",
         });
         if (signingUp) setSuppressGuestRedirect(true);
-        router.push(signingUp ? "/onboarding" : postLoginDestination());
+        router.push(
+          signingUp
+            ? "/onboarding"
+            : postLoginDestination(result.user.onboardingStep),
+        );
       } catch (err) {
         if (kind === "signin" && isAccountDoesNotExistError(err)) {
           setMessage({ text: ACCOUNT_DOES_NOT_EXIST_MESSAGE, kind: "error" });

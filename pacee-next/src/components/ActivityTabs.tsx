@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api } from "@/lib/api";
 import { getAuthToken } from "@/lib/auth";
@@ -65,6 +66,32 @@ const tabs = [
 
 const TONES: ActivityItem["tone"][] = ["orange", "green", "light", ""];
 
+const SPORT_IMAGES: Record<string, string> = {
+  badminton: "/assets/sports/badminton.jpg",
+  basketball: "/assets/sports/basketball.jpg",
+  cricket: "/assets/sports/cricket.jpg",
+  cycle: "/assets/sports/cycling.jpg",
+  cycling: "/assets/sports/cycling.jpg",
+  football: "/assets/sports/football.jpg",
+  gym: "/assets/sports/gym.jpg",
+  padel: "/assets/sports/padel.jpg",
+  pickleball: "/assets/sports/pickleball.jpg",
+  running: "/assets/sports/running.jpg",
+  soccer: "/assets/sports/football.jpg",
+  swimming: "/assets/sports/swimming.jpg",
+  tabletennis: "/assets/sports/table-tennis.jpg",
+  "table tennis": "/assets/sports/table-tennis.jpg",
+  tennis: "/assets/sports/tennis.jpg",
+  trekking: "/assets/sports/trekking.jpg",
+  volleyball: "/assets/sports/volleyball.jpg",
+  yoga: "/assets/sports/yoga.jpg",
+};
+
+function sportImage(sport: string | null | undefined): string | null {
+  const normalized = (sport || "").toLowerCase().trim().replace(/[_-]/g, " ").replace(/\s+/g, " ");
+  return SPORT_IMAGES[normalized] || SPORT_IMAGES[normalized.replace(/\s/g, "")] || null;
+}
+
 function dayTag(date: string): string {
   const today = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Kolkata",
@@ -105,6 +132,7 @@ function mapEvent(event: PaceeEvent, index: number): ActivityItem {
         : "Full",
     action: left > 0 ? "View event" : "Full",
     href: `/events/${event.id}`,
+    imageUrl: sportImage(event.sport),
   };
 }
 
@@ -128,6 +156,7 @@ function mapMatch(match: MatchFeedItem, index: number): ActivityItem {
         : "Full",
     action: left > 0 ? "Join game" : "Full",
     href: `/play/${match.id}`,
+    imageUrl: sportImage(match.sport),
   };
 }
 
@@ -172,17 +201,19 @@ function mapGroup(group: GroupItem, index: number): ActivityItem {
     foot: members,
     action: "View squad",
     href: `/groups`,
+    imageUrl: sportImage(group.sportName),
   };
 }
 
 function Card({ item }: { item: ActivityItem }) {
   const hasImage = Boolean(item.imageUrl);
+  const isLocalImage = item.imageUrl?.startsWith("/assets/") ?? false;
   return (
     <Link className="activity-card reveal visible" href={item.href}>
       <div
         className={`activity-visual ${hasImage ? "has-photo" : item.tone}`}
         style={
-          hasImage
+          hasImage && !isLocalImage
             ? {
                 backgroundImage: `url(${item.imageUrl})`,
                 backgroundSize: "cover",
@@ -191,6 +222,15 @@ function Card({ item }: { item: ActivityItem }) {
             : undefined
         }
       >
+        {hasImage && isLocalImage ? (
+          <Image
+            className="activity-photo"
+            src={item.imageUrl!}
+            alt=""
+            fill
+            sizes="(max-width: 680px) 100vw, (max-width: 980px) 50vw, 25vw"
+          />
+        ) : null}
         {hasImage ? null : <div className="field-lines" />}
         <span className="visual-tag">{item.tag}</span>
       </div>

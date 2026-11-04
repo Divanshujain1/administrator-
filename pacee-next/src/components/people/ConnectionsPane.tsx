@@ -51,7 +51,7 @@ function toSuggestionCard(player: DiscoverPlayer): CardPerson {
     reliabilityScore: player.reliabilityScore,
     matchesPlayed: player.matchesPlayed,
     subtitle: player.skillLevel?.trim() || player.city?.trim() || "On PACEE",
-    cta: "Say hello",
+    cta: "View Profile",
   };
 }
 

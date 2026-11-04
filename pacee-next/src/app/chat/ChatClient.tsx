@@ -99,7 +99,7 @@ function normalizeMessage(value: unknown, fallbackConversationId = ""): Message 
     content: asString(item.content ?? item.text),
     createdAt: asString(
       item.createdAt ?? item.created_at ?? item.sentAt ?? item.sent_at,
-      new Date().toISOString(),
+      "",
     ),
     senderId,
     senderName: asString(
@@ -111,7 +111,10 @@ function normalizeMessage(value: unknown, fallbackConversationId = ""): Message 
       "PACEE member",
     ),
     senderPhoto: asString(
-      item.senderPhoto ?? item.sender_photo ?? sender.photoURL ?? sender.avatarUrl,
+      item.senderPhoto ??
+        item.sender_photo ??
+        sender.photoURL ??
+        sender.avatarUrl,
     ) || null,
     raw: item,
   };
@@ -123,7 +126,12 @@ function normalizeConversation(value: unknown): Conversation | null {
 
   if (!id) return null;
 
-  const lastMessageValue = item.lastMessage ?? item.last_message;
+  const lastMessageValue =
+    item.lastMessage ??
+    item.last_message ??
+    item.latestMessage ??
+    item.latest_message;
+
   const otherUser = asObject(item.otherUser ?? item.other_user);
 
   return {
@@ -140,12 +148,17 @@ function normalizeConversation(value: unknown): Conversation | null {
     avatarColor: asString(item.avatarColor ?? item.avatar_color) || undefined,
     matchId: asString(item.matchId ?? item.match_id) || null,
     groupId: asString(item.groupId ?? item.group_id) || null,
+
     lastMessage: lastMessageValue
       ? normalizeMessage(lastMessageValue, id)
       : null,
-    lastMessageAt: asString(
-      item.lastMessageAt ?? item.last_message_at,
-    ) || null,
+
+    lastMessageAt:
+      asString(item.lastMessageAt ?? item.last_message_at) ||
+      (lastMessageValue
+        ? normalizeMessage(lastMessageValue, id).createdAt
+        : asString(item.updatedAt ?? item.updated_at) || null),
+
     memberCount: asNumber(item.memberCount ?? item.member_count, 0),
     unreadCount: asNumber(item.unreadCount ?? item.unread_count, 0),
     otherUser: Object.keys(otherUser).length ? otherUser : null,
@@ -195,6 +208,21 @@ function getErrorMessage(error: unknown) {
   return error instanceof Error ? error.message : "Something went wrong. Please try again.";
 }
 
+const getConversationTimestamp = (conversation: Conversation) => {
+  const timestamp =
+    conversation.lastMessageAt ||
+    conversation.lastMessage?.createdAt;
+
+  if (!timestamp) return 0;
+
+  const parsed = new Date(timestamp).getTime();
+  return Number.isNaN(parsed) ? 0 : parsed;
+};
+
+const sortConversations = (items: Conversation[]) =>
+  [...items].sort(
+    (a, b) => getConversationTimestamp(b) - getConversationTimestamp(a)
+  );
 export default function ChatClient() {
   const { profile } = useAuth();
   const router = useRouter();
@@ -264,7 +292,7 @@ const [detailsError, setDetailsError] = useState("");
       const token = await getAuthToken();
       if (!token) {
         if (requestId !== conversationsRequestIdRef.current) return;
-        router.push("/login");
+        router.push("/signin");
         return;
       }
 
@@ -275,11 +303,13 @@ const [detailsError, setDetailsError] = useState("");
 
       if (requestId !== conversationsRequestIdRef.current) return;
 
-      const items = extractArray(response, "conversations")
-        .map(normalizeConversation)
-        .filter((item): item is Conversation => Boolean(item));
+      const items = sortConversations(
+  extractArray(response, "conversations")
+    .map(normalizeConversation)
+    .filter((item): item is Conversation => Boolean(item))
+);
 
-      setConversations(items);
+setConversations(items);
 
       setSelectedId((current) => {
         if (requestedConversationId && items.some((item) => item.id === requestedConversationId)) {
@@ -449,25 +479,32 @@ const openConversationDetails = async () => {
       if (!conversationId) return;
       incoming.conversationId = conversationId;
 
-      setConversations((current) => {
-        const exists = current.some((item) => item.id === conversationId);
-        if (!exists) return current;
+      setConversations((current) =>
+  sortConversations(
+    current.map((item) => {
+      if (item.id !== conversationId) return item;
 
-        return current
-          .map((item) => {
-            if (item.id !== conversationId) return item;
-            return {
-              ...item,
-              lastMessage: incoming,
-              lastMessageAt: incoming.createdAt,
-              unreadCount:
-                selectedIdRef.current === conversationId
-                  ? 0
-                  : item.unreadCount + (incoming.senderId === currentUserIdRef.current ? 0 : 1),
-            };
-          })
-          .sort((a, b) => new Date(b.lastMessageAt ?? 0).getTime() - new Date(a.lastMessageAt ?? 0).getTime());
-      });
+      if (item.lastMessage?.id === incoming.id) return item;
+      const currentTimestamp = getConversationTimestamp(item);
+      const incomingTimestamp = new Date(incoming.createdAt).getTime();
+      if (
+        currentTimestamp > 0 &&
+        (!Number.isFinite(incomingTimestamp) || incomingTimestamp < currentTimestamp)
+      ) return item;
+
+      return {
+        ...item,
+        lastMessage: incoming,
+        lastMessageAt: incoming.createdAt,
+        unreadCount:
+          selectedIdRef.current === conversationId
+            ? 0
+            : item.unreadCount +
+              (incoming.senderId === currentUserIdRef.current ? 0 : 1),
+      };
+    })
+  )
+);
 
       if (selectedIdRef.current === conversationId) {
         setMessages((current) => current.some((item) => item.id === incoming.id)
@@ -568,6 +605,7 @@ const openConversationDetails = async () => {
               }
 
               const sent = normalizeMessage(result.message, conversationId);
+sentMessage = sent;
               if (sent.id && selectedIdRef.current === conversationId) {
                 setMessages((current) =>
                   current.some((item) => item.id === sent.id)
@@ -607,21 +645,24 @@ const openConversationDetails = async () => {
       }
 
       setDraft((current) => current === content ? "" : current);
-      const preview = sentMessage?.content
-        ? sentMessage
-        : {
-            id: `local-${Date.now()}`,
-            conversationId,
-            content,
-            createdAt: new Date().toISOString(),
-            senderId: currentUserId,
-            senderName: "You",
-          };
-      setConversations((current) => current
-        .map((item) => item.id === conversationId
-          ? { ...item, lastMessage: preview, lastMessageAt: preview.createdAt }
-          : item)
-        .sort((a, b) => new Date(b.lastMessageAt ?? 0).getTime() - new Date(a.lastMessageAt ?? 0).getTime()));
+      if (!sentMessage?.id || !sentMessage.content || !sentMessage.createdAt) {
+        throw new Error("Message was saved, but its persisted details were not returned.");
+      }
+      const preview = sentMessage;
+setConversations((current) =>
+  sortConversations(
+    current.map((item) =>
+      item.id === conversationId
+        && getConversationTimestamp(item) <= new Date(preview.createdAt).getTime()
+        ? {
+            ...item,
+            lastMessage: preview,
+            lastMessageAt: preview.createdAt,
+          }
+        : item
+    )
+  )
+);
     } catch (sendError) {
       setMessageError(getErrorMessage(sendError));
     } finally {
