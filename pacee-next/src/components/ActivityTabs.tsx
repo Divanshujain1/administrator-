@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from "next/link";
@@ -14,6 +15,7 @@ import {
 } from "@/lib/events";
 import { venueSportLabel, type Venue } from "@/lib/venues";
 import { useLandingAutoScroll } from "@/components/useLandingAutoScroll";
+import DemoBadge from "@/components/DemoBadge";
 
 type TabId = "games" | "communities" | "events" | "venues";
 
@@ -31,9 +33,11 @@ type ActivityItem = {
 
 function venueTypeLabel(type: string | null | undefined): string {
   const value = (type || "").toLowerCase();
+
   if (value === "indoor") return "Indoor";
   if (value === "outdoor") return "Outdoor";
   if (value === "both") return "Indoor & outdoor";
+
   return "Venue";
 }
 
@@ -64,7 +68,12 @@ const tabs = [
   { id: "venues" as const, label: "Venues" },
 ];
 
-const TONES: ActivityItem["tone"][] = ["orange", "green", "light", ""];
+const TONES: ActivityItem["tone"][] = [
+  "orange",
+  "green",
+  "light",
+  "",
+];
 
 const SPORT_IMAGES: Record<string, string> = {
   badminton: "/assets/sports/badminton.jpg",
@@ -88,8 +97,17 @@ const SPORT_IMAGES: Record<string, string> = {
 };
 
 function sportImage(sport: string | null | undefined): string | null {
-  const normalized = (sport || "").toLowerCase().trim().replace(/[_-]/g, " ").replace(/\s+/g, " ");
-  return SPORT_IMAGES[normalized] || SPORT_IMAGES[normalized.replace(/\s/g, "")] || null;
+  const normalized = (sport || "")
+    .toLowerCase()
+    .trim()
+    .replace(/[_-]/g, " ")
+    .replace(/\s+/g, " ");
+
+  return (
+    SPORT_IMAGES[normalized] ||
+    SPORT_IMAGES[normalized.replace(/\s/g, "")] ||
+    null
+  );
 }
 
 function dayTag(date: string): string {
@@ -99,21 +117,26 @@ function dayTag(date: string): string {
     month: "2-digit",
     day: "2-digit",
   }).format(new Date());
+
   const tomorrowDate = new Date(`${today}T12:00:00`);
   tomorrowDate.setDate(tomorrowDate.getDate() + 1);
+
   const tomorrow = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Kolkata",
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
   }).format(tomorrowDate);
+
   if (date === today) return "Tonight";
   if (date === tomorrow) return "Tomorrow";
+
   return formatEventDate(date);
 }
 
 function mapEvent(event: PaceeEvent, index: number): ActivityItem {
   const left = spotsLeft(event);
+
   return {
     id: event.id,
     tone: TONES[index % TONES.length],
@@ -137,7 +160,11 @@ function mapEvent(event: PaceeEvent, index: number): ActivityItem {
 }
 
 function mapMatch(match: MatchFeedItem, index: number): ActivityItem {
-  const left = Math.max(0, match.maxPlayers - match.currentPlayers);
+  const left = Math.max(
+    0,
+    match.maxPlayers - match.currentPlayers,
+  );
+
   return {
     id: match.id,
     tone: TONES[index % TONES.length],
@@ -160,58 +187,82 @@ function mapMatch(match: MatchFeedItem, index: number): ActivityItem {
   };
 }
 
-function mapVenue(venue: Venue): ActivityItem {
+function mapVenue(venue: Venue, index: number): ActivityItem {
   const sports = venueSportLabel(venue);
+
   const price =
     venue.price != null && venue.price > 0
       ? `From ₹${venue.price.toLocaleString("en-IN")}/hr`
       : "See pricing";
-  const primarySport = sports.split(",")[0]?.trim() || "Venue";
+
+  const primarySport =
+    sports.split(",")[0]?.trim() || "Venue";
+
   const imageUrl =
-    Array.isArray(venue.images) && venue.images[0] ? venue.images[0] : null;
+    Array.isArray(venue.images) && venue.images[0]
+      ? venue.images[0]
+      : null;
+
   return {
     id: String(venue.id),
-    tone: imageUrl ? "" : "light",
+    tone: imageUrl ? "" : TONES[index % TONES.length],
     tag: primarySport.toUpperCase(),
     title: `${venue.name}${venue.city ? ` · ${venue.city}` : ""}`,
     meta: [
       sports,
       venueTypeLabel(venue.venueType),
       venue.rating != null ? `${venue.rating.toFixed(1)}★` : null,
-      venue.distance != null ? `${venue.distance.toFixed(1)} km` : null,
+      venue.distance != null
+        ? `${venue.distance.toFixed(1)} km`
+        : null,
     ]
       .filter(Boolean)
       .join(" · "),
     foot: price,
     action: "View venue",
-    href: `/venues`,
+    href: "/venues",
     imageUrl,
   };
 }
 
 function mapGroup(group: GroupItem, index: number): ActivityItem {
   const members =
-    group.memberCount != null ? `${group.memberCount} members` : "Squad";
+    group.memberCount != null
+      ? `${group.memberCount} members`
+      : "Squad";
+
   return {
     id: group.id,
     tone: TONES[index % TONES.length],
     tag: "Squad",
     title: group.name,
-    meta: [group.sportName, members].filter(Boolean).join(" · "),
+    meta: [
+      group.sportName,
+      members,
+    ]
+      .filter(Boolean)
+      .join(" · "),
     foot: members,
     action: "View squad",
-    href: `/groups`,
+    href: "/groups",
     imageUrl: sportImage(group.sportName),
   };
 }
 
 function Card({ item }: { item: ActivityItem }) {
   const hasImage = Boolean(item.imageUrl);
-  const isLocalImage = item.imageUrl?.startsWith("/assets/") ?? false;
+  const isLocalImage =
+    item.imageUrl?.startsWith("/assets/") ?? false;
+
   return (
-    <Link className="activity-card reveal visible" href={item.href}>
+    <Link
+      className="activity-card reveal visible"
+      href={item.href}
+    >
       <div
-        className={`activity-visual ${hasImage ? "has-photo" : item.tone}`}
+        className={`activity-visual ${
+          hasImage ? "has-photo" : item.tone
+        }`}
         style={
           hasImage && !isLocalImage
             ? {
@@ -231,11 +282,18 @@ function Card({ item }: { item: ActivityItem }) {
             sizes="(max-width: 680px) 100vw, (max-width: 980px) 50vw, 25vw"
           />
         ) : null}
+
         {hasImage ? null : <div className="field-lines" />}
+
+        <DemoBadge />
+
         <span className="visual-tag">{item.tag}</span>
       </div>
+
       <h3>{item.title}</h3>
+
       <div className="meta">{item.meta}</div>
+
       <div className="card-foot">
         <span className="spots">{item.foot}</span>
         <span>{item.action}</span>
@@ -256,6 +314,7 @@ function EmptyTab({
   return (
     <div className="activity-empty">
       <p>{message}</p>
+
       <Link className="btn btn-primary" href={href}>
         {cta}
       </Link>
@@ -263,92 +322,117 @@ function EmptyTab({
   );
 }
 
-export default function ActivityTabs({ children }: { children: ReactNode }) {
+export default function ActivityTabs({
+  children,
+}: {
+  children: ReactNode;
+}) {
   const [tab, setTab] = useState<TabId>("events");
   const [ready, setReady] = useState(false);
+
   const [games, setGames] = useState<ActivityItem[]>([]);
   const [communities, setCommunities] = useState<ActivityItem[]>([]);
   const [events, setEvents] = useState<ActivityItem[]>([]);
   const [venues, setVenues] = useState<ActivityItem[]>([]);
+
   const carouselRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let cancelled = false;
+
     void (async () => {
-      try {
-        const eventsPromise = fetchHomeEvents("Pune", 8).then((list) =>
-          list.slice(0, 4).map(mapEvent),
-        );
-        const venuesPromise = fetchHomeVenues("Pune").then((list) =>
-          list.slice(0, 4).map((venue) => mapVenue(venue)),
-        );
-        const tokenPromise = getAuthToken();
-        const [liveEvents, liveVenues, token] = await Promise.all([
-          eventsPromise,
-          venuesPromise,
-          tokenPromise,
-        ]);
+      // Fetch Events
+      const eventsPromise = fetchHomeEvents("Pune", 8)
+        .then((list) => list.slice(0, 4).map(mapEvent))
+        .catch(() => [] as ActivityItem[]);
 
-        const gamesPromise = (async () => {
-          if (!token) return [] as ActivityItem[];
-          try {
-            const data = await api<{ matches?: MatchFeedItem[] }>(
-              "/api/v1/matches/feed?page=1&limit=4",
-              { token },
-            );
-            return (Array.isArray(data.matches) ? data.matches : [])
-              .filter((m) => m.status === "open" || m.status === "full")
-              .slice(0, 4)
-              .map(mapMatch);
-          } catch {
-            return [];
-          }
-        })();
+      // Fetch Venues
+      const venuesPromise = fetchHomeVenues("Pune")
+        .then((list) =>
+          list.slice(0, 4).map((venue, index) =>
+            mapVenue(venue, index),
+          ),
+        )
+        .catch(() => [] as ActivityItem[]);
 
-        const communitiesPromise = (async () => {
-          if (!token) return [] as ActivityItem[];
-          try {
-            const data = await api<{ groups?: GroupItem[] }>("/api/v1/groups/mine", {
-              token,
-            });
-            return (Array.isArray(data.groups) ? data.groups : [])
-              .slice(0, 4)
-              .map(mapGroup);
-          } catch {
-            return [];
-          }
-        })();
+      // Get authentication token
+      const token = await getAuthToken();
 
-        const [liveGames, liveCommunities] = await Promise.all([
-          gamesPromise,
-          communitiesPromise,
-        ]);
+      // Fetch real Games from Matches API
+      const gamesPromise = (async () => {
+        if (!token) return [] as ActivityItem[];
 
-        if (cancelled) return;
-        setEvents(liveEvents);
-        setVenues(liveVenues);
-        // Logged-out / empty match feed: reuse open events so Games stays live
-        setGames(
-          liveGames.length > 0
-            ? liveGames
-            : liveEvents.map((item) => ({
-                ...item,
-                id: `game-${item.id}`,
-                action: item.action === "Full" ? "Full" : "Join game",
-              })),
-        );
-        setCommunities(liveCommunities);
-      } catch {
-        if (!cancelled) {
-          setEvents([]);
-          setVenues([]);
-          setGames([]);
-          setCommunities([]);
+        try {
+          const data = await api<{
+            matches?: MatchFeedItem[];
+          }>("/api/v1/matches/feed?page=1&limit=4", {
+            token,
+          });
+
+          return (Array.isArray(data.matches) ? data.matches : [])
+            .filter(
+              (match) =>
+                match.status === "open" ||
+                match.status === "full",
+            )
+            .slice(0, 4)
+            .map(mapMatch);
+        } catch {
+          return [] as ActivityItem[];
         }
-      } finally {
-        if (!cancelled) setReady(true);
-      }
-    })();
+      })();
+
+      // Fetch real Communities from Groups API
+      const communitiesPromise = (async () => {
+        if (!token) return [] as ActivityItem[];
+
+        try {
+          const data = await api<{
+            groups?: GroupItem[];
+          }>("/api/v1/groups/mine", {
+            token,
+          });
+
+          return (Array.isArray(data.groups) ? data.groups : [])
+            .slice(0, 4)
+            .map(mapGroup);
+        } catch {
+          return [] as ActivityItem[];
+        }
+      })();
+
+      // Wait for all API requests
+      const [
+        liveEvents,
+        liveVenues,
+        liveGames,
+        liveCommunities,
+      ] = await Promise.all([
+        eventsPromise,
+        venuesPromise,
+        gamesPromise,
+        communitiesPromise,
+      ]);
+
+      if (cancelled) return;
+
+      // Display only real API data
+      setEvents(liveEvents);
+      setVenues(liveVenues);
+      setGames(liveGames);
+      setCommunities(liveCommunities);
+
+      setReady(true);
+    })().catch(() => {
+      if (cancelled) return;
+
+      setEvents([]);
+      setVenues([]);
+      setGames([]);
+      setCommunities([]);
+      setReady(true);
+    });
+
     return () => {
       cancelled = true;
     };
@@ -361,7 +445,10 @@ export default function ActivityTabs({ children }: { children: ReactNode }) {
     venues,
   };
 
-  const emptyByTab: Record<TabId, { message: string; href: string; cta: string }> = {
+  const emptyByTab: Record<
+    TabId,
+    { message: string; href: string; cta: string }
+  > = {
     games: {
       message: "No open games near you yet.",
       href: "/play",
@@ -385,18 +472,27 @@ export default function ActivityTabs({ children }: { children: ReactNode }) {
   };
 
   const items = itemsByTab[tab];
-  useLandingAutoScroll(carouselRef, ":scope > a.activity-card", items.length, tab);
+
+  useLandingAutoScroll(
+    carouselRef,
+    ":scope > a.activity-card",
+    items.length,
+    tab,
+  );
 
   return (
     <>
       <div className="live-head">
         {children}
+
         <div className="tabs reveal visible">
           {tabs.map((item) => (
             <button
               key={item.id}
               type="button"
-              className={`tab${tab === item.id ? " active" : ""}`}
+              className={`tab${
+                tab === item.id ? " active" : ""
+              }`}
               data-tab={item.id}
               onClick={() => setTab(item.id)}
             >
@@ -405,6 +501,7 @@ export default function ActivityTabs({ children }: { children: ReactNode }) {
           ))}
         </div>
       </div>
+
       <div
         ref={carouselRef}
         className="activity-grid landing-carousel"
@@ -420,11 +517,18 @@ export default function ActivityTabs({ children }: { children: ReactNode }) {
             <p>Loading what’s happening…</p>
           </div>
         ) : null}
+
         {ready && items.length === 0 ? (
           <EmptyTab {...emptyByTab[tab]} />
         ) : null}
+
         {ready
-          ? items.map((item) => <Card key={`${tab}-${item.id}`} item={item} />)
+          ? items.map((item) => (
+              <Card
+                key={`${tab}-${item.id}`}
+                item={item}
+              />
+            ))
           : null}
       </div>
     </>
