@@ -3223,3 +3223,33 @@ html.pacee-welcome .event-mini:nth-of-type(2){animation-delay:1.5s}
     display: none !important;
   }
 }
+
+/* Keep PACEE navbar above all page elements */
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 9999;
+  isolation: isolate;
+  background: #ffffff;
+}
+
+/* Keep mobile navigation above page content */
+.mobile-menu {
+  position: relative;
+  z-index: 10000;
+  background: #ffffff;
+}
+
+/* Clearly highlight active desktop page */
+.nav-links a.is-active {
+  color: #ff4d00 !important;
+  font-weight: 800;
+}
+
+/* Clearly highlight active mobile page */
+.mobile-menu a.is-active {
+  color: #ff4d00 !important;
+  background: #fff0e9 !important;
+  font-weight: 800;
+  border-radius: 10px;
+}
