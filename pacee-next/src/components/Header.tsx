@@ -87,15 +87,16 @@ export default function Header() {
                 Profile
               </Link>
               <button
-                type="button"
-                onClick={() => {
-                  setOpen(false);
-                  void onLogout();
-                }}
-                disabled={signingOut}
-              >
-                Log out
-              </button>
+  type="button"
+  className="btn btn-ghost account-logout"
+  onClick={() => {
+    setOpen(false);
+    void onLogout();
+  }}
+  disabled={signingOut}
+>
+  Log out
+</button>
             </>
           ) : (
             <>
