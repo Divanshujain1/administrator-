@@ -290,10 +290,10 @@ function SaveDateBlock({
           </span>
           <span className="events-save-tile-copy">
             <strong>Download .ics</strong>
-            <small>Apple, Outlook &amp; others</small>
+            <small>Google Calendar, Apple, Outlook &amp; others</small>
           </span>
         </button>
-        <a
+        {/* <a
           className="events-save-tile"
           href={googleCalUrl}
           target="_blank"
@@ -306,7 +306,7 @@ function SaveDateBlock({
             <strong>Google Calendar</strong>
             <small>Add with one tap</small>
           </span>
-        </a>
+        </a> */}
       </div>
 
       <p className="events-save-note">
