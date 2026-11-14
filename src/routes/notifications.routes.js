@@ -69,6 +69,7 @@ router.get("/unread-count", requireAuth, getUnreadCount);
  *         description: "{ markedRead: number }"
  */
 router.patch("/read-all", requireAuth, markAllAsRead);
+router.post("/read-all", requireAuth, markAllAsRead);
 
 /**
  * @swagger

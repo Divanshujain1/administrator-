@@ -12,6 +12,7 @@ import { acceptConnectionRequest, declineConnectionRequest } from "../services/d
 import { notifyUser } from "../utils/notify.js";
 import { sql } from "../config/db.js";
 import { sendUnexpectedError } from "../utils/errorResponse.js";
+import { isUuid, validateNotificationListQuery } from "../utils/notificationValidation.js";
 /**
  * GET /notifications
  * Paginated notification list.
@@ -24,12 +25,16 @@ import { sendUnexpectedError } from "../utils/errorResponse.js";
  *   - timeAgo    → human-readable relative timestamp
  */
 export const getNotifications = async (req, res) => {
-  const { page = 1, limit = 20, unread_only } = req.query;
+  const { page = 1, limit = 20, unread_only, cursor: rawCursor, filter, category } = req.query;
 
   try {
+    const validationError = validateNotificationListQuery({ limit, page, unread_only, cursor: rawCursor, filter, category });
+    if (validationError) return res.status(400).json({ error: validationError });
+    let cursor = null;
+    if (rawCursor) cursor = JSON.parse(Buffer.from(String(rawCursor), "base64url").toString());
     const result = await getUserNotificationsService(req.userId, {
       page: Math.max(1, parseInt(page, 10) || 1),
-      limit: Math.min(50, Math.max(1, parseInt(limit, 10) || 20)),
+      limit: Math.min(50, Math.max(1, parseInt(limit, 10) || 20)), cursor, filter, category,
       unreadOnly: unread_only === "true",
     });
 
@@ -63,6 +68,7 @@ export const markAsRead = async (req, res) => {
   const { id } = req.params;
 
   try {
+    if (!isUuid(id)) return res.status(400).json({ error: "Invalid notification id" });
     const success = await markAsReadService(id, req.userId);
     if (!success) return res.status(404).json({ error: "Notification not found" });
     return res.json({ ok: true });
@@ -100,6 +106,7 @@ export const deleteNotification = async (req, res) => {
   const { id } = req.params;
 
   try {
+    if (!isUuid(id)) return res.status(400).json({ error: "Invalid notification id" });
     const success = await deleteNotificationService(id, req.userId);
     if (!success) return res.status(404).json({ error: "Notification not found" });
     return res.json({ ok: true });
@@ -113,6 +120,7 @@ export const deleteNotification = async (req, res) => {
   }
 };
 
+
 /**
  * PATCH /notifications/:id/action
  * Perform an action on a notification using an opaque actionKey.
@@ -125,6 +133,7 @@ export const handleNotificationAction = async (req, res) => {
   const { id } = req.params;
   const { actionKey } = req.body;
 
+  if (!isUuid(id)) return res.status(400).json({ error: "Invalid notification id" });
   if (!actionKey || typeof actionKey !== "string") {
     return res.status(400).json({ error: "actionKey is required" });
   }
@@ -133,6 +142,9 @@ export const handleNotificationAction = async (req, res) => {
     const notification = await getNotificationById(id, req.userId);
     if (!notification) {
       return res.status(404).json({ error: "Notification not found" });
+    }
+    if (notification.expiresAt && new Date(notification.expiresAt).getTime() <= Date.now()) {
+      return res.status(410).json({ error: "Notification action has expired" });
     }
 
     if (notification.actionStatus && notification.actionStatus !== "pending") {

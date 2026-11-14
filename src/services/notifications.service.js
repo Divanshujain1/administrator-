@@ -1,5 +1,32 @@
 import { sql } from "../config/db.js";
 import { presentNotification } from "../utils/notificationPresenter.js";
+import { notificationRegistry, buildNotificationDeepLink } from "./notificationRegistry.js";
+import { randomUUID } from "node:crypto";
+import { canBundleNotification, isQuietHours, notificationExpired } from "./notificationPolicy.js";
+
+export const notify = async ({ userId, userIds, type, data = {}, actorId = null, dedupeKey, priority, expiresAt, title, message }) => {
+  const definition = notificationRegistry[type];
+  if (!definition) throw new TypeError(`Unknown notification type: ${type}`);
+  const recipients = [...new Set((userIds ?? [userId]).filter(Boolean))].filter((id) => !actorId || id !== actorId);
+  const delivered = [];
+  for (const recipientId of recipients) {
+    try {
+      const key = dedupeKey ?? `${type}:${recipientId}:${data.matchId ?? data.groupId ?? data.mergeRequestId ?? randomUUID()}`;
+      if (notificationExpired(expiresAt)) continue;
+      const link = buildNotificationDeepLink(type, data);
+      const safeData = Object.fromEntries(Object.entries(data).filter(([name, value]) => /^(matchId|groupId|mergeRequestId|sessionId|paymentId)$/.test(name) && typeof value === "string"));
+      const rows = await sql`
+        INSERT INTO notification_outbox (event_key, recipient_id, type, title, message, reference_id, reference_type, actor_id, category, priority, data, deep_link, expires_at, dedupe_key)
+        VALUES (${key}, ${recipientId}, ${type}, ${title ?? definition.title}, ${message ?? definition.body}, ${data.matchId ?? data.groupId ?? data.mergeRequestId ?? null}, ${data.matchId ? "match" : data.groupId ? "group" : data.mergeRequestId ? "merge_request" : null}, ${actorId}, ${definition.category}, ${priority ?? definition.priority}, ${JSON.stringify(safeData)}::jsonb, ${link}, ${expiresAt ?? (definition.ttl ? new Date(Date.now() + definition.ttl) : null)}, ${key})
+        ON CONFLICT (event_key) DO NOTHING RETURNING id
+      `;
+      delivered.push({ userId: recipientId, queued: rows.length > 0, deepLink: link, category: definition.category, priority: priority ?? definition.priority, expiresAt: expiresAt ?? null, quietHours: isQuietHours(new Date()) });
+    } catch (error) {
+      console.error(JSON.stringify({ event: "notification_enqueue_failed", type, userId: recipientId, code: error?.code ?? "UNKNOWN" }));
+    }
+  }
+  return delivered;
+};
 
 /**
  * Create a new notification for a user.
@@ -37,7 +64,7 @@ export const createNotification = async ({
  */
 export const getUserNotifications = async (
   userId,
-  { limit = 20, page = 1, unreadOnly = false } = {},
+  { limit = 20, page = 1, unreadOnly = false, cursor = null, filter = null, category = null } = {},
 ) => {
   const offset = (page - 1) * limit;
 
@@ -45,6 +72,10 @@ export const getUserNotifications = async (
   if (unreadOnly) {
     whereClause = sql`${whereClause} AND n.is_read = FALSE`;
   }
+  if (filter === "unread") whereClause = sql`${whereClause} AND n.is_read = FALSE`;
+  whereClause = sql`${whereClause} AND n.deleted_at IS NULL`;
+  if (category) whereClause = sql`${whereClause} AND n.category = ${category}`;
+  if (cursor) whereClause = sql`${whereClause} AND (n.created_at, n.id) < (${cursor.createdAt}::timestamptz, ${cursor.id}::uuid)`;
 
   const rows = await sql`
     SELECT
@@ -55,8 +86,8 @@ export const getUserNotifications = async (
     LEFT JOIN users u ON u.id = n.actor_id
     LEFT JOIN profiles p ON p.user_id = u.id
     WHERE ${whereClause}
-    ORDER BY n.created_at DESC
-    LIMIT ${limit} OFFSET ${offset}
+    ORDER BY n.created_at DESC, n.id DESC
+    LIMIT ${limit + 1} OFFSET ${cursor ? 0 : offset}
   `;
 
   const countRows = await sql`
@@ -66,6 +97,9 @@ export const getUserNotifications = async (
   `;
 
   const total = countRows[0]?.total ?? 0;
+  const hasMore = rows.length > limit;
+  if (hasMore) rows.pop();
+  const last = rows.at(-1);
 
   return {
     notifications: rows.map((row) => {
@@ -79,11 +113,13 @@ export const getUserNotifications = async (
         : null;
       return presentNotification(base, actor);
     }),
+    items: rows.map((row) => ({ ...presentNotification(formatNotification(row)), category: row.category, priority: row.priority, data: row.data, deepLink: row.deep_link, expiresAt: row.expires_at })),
+    nextCursor: hasMore && last ? Buffer.from(JSON.stringify({ createdAt: last.created_at, id: last.id })).toString("base64url") : null,
     pagination: {
       page,
       limit,
       total,
-      hasMore: offset + limit < total,
+      hasMore: cursor ? hasMore : offset + limit < total,
     },
   };
 };
@@ -95,7 +131,7 @@ export const getUnreadCount = async (userId) => {
   const rows = await sql`
     SELECT COUNT(*)::int AS count
     FROM notifications
-    WHERE user_id = ${userId} AND is_read = FALSE
+    WHERE user_id = ${userId} AND is_read = FALSE AND deleted_at IS NULL
   `;
   return rows[0]?.count ?? 0;
 };
@@ -181,8 +217,8 @@ export const deleteNotificationsByReference = async (referenceId) => {
  */
 export const deleteNotification = async (notificationId, userId) => {
   const rows = await sql`
-    DELETE FROM notifications
-    WHERE id = ${notificationId} AND user_id = ${userId}
+    UPDATE notifications SET deleted_at = NOW()
+    WHERE id = ${notificationId} AND user_id = ${userId} AND deleted_at IS NULL
     RETURNING id
   `;
   return rows.length > 0;
@@ -217,4 +253,9 @@ const formatNotification = (row) => ({
   referenceType: row.reference_type,
   actorId: row.actor_id,
   createdAt: row.created_at,
+  category: row.category ?? null,
+  priority: row.priority ?? "normal",
+  data: row.data ?? {},
+  deepLink: row.deep_link ?? null,
+  expiresAt: row.expires_at ?? null,
 });
