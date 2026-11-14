@@ -7,6 +7,7 @@ import { useAuthOptional } from "@/components/AuthProvider";
 import { mobileNavLinks, navLinks } from "@/data/nav";
 import { logout } from "@/lib/auth";
 import { profileFirstName, profileInitials } from "@/lib/profile";
+import NotificationBell from "@/components/NotificationBell";
 
 export default function Header() {
   const pathname = usePathname();
@@ -51,13 +52,14 @@ export default function Header() {
         <div className="nav-actions">
           {signedIn ? (
             <>
+              <button type="button" className="btn btn-ghost account-logout" onClick={() => void onLogout()} disabled={signingOut}>
+                Log out
+              </button>
+              <NotificationBell />
               <Link className="account-chip" href="/profile">
                 <span className="account-avatar">{chipPhoto ? <img src={chipPhoto} alt="" /> : chipInitials}</span>
                 <span>{chipName}</span>
               </Link>
-              <button type="button" className="btn btn-ghost account-logout" onClick={() => void onLogout()} disabled={signingOut}>
-                Log out
-              </button>
             </>
           ) : (
             <>
@@ -83,9 +85,6 @@ export default function Header() {
           ))}
           {signedIn ? (
             <>
-              <Link href="/profile" onClick={() => setOpen(false)}>
-                Profile
-              </Link>
               <button
   type="button"
   className="btn btn-ghost account-logout"
@@ -97,6 +96,8 @@ export default function Header() {
 >
   Log out
 </button>
+              <Link href="/notifications" onClick={() => setOpen(false)}>Notifications</Link>
+              <Link href="/profile" onClick={() => setOpen(false)}>Profile</Link>
             </>
           ) : (
             <>
