@@ -12,6 +12,7 @@ let acceptPlayCall, declinePlayCall, withdrawPlayCall;
 let createBlock, removeBlock, getBlockStatus;
 let getPublicProfile;
 let createMatch, cancelMatch;
+let getUserConnections;
 let dbReachable = true;
 
 try {
@@ -36,6 +37,7 @@ if (dbReachable) {
   ({ createBlock, removeBlock, getBlockStatus } = await import("./blocks.service.js"));
   ({ getPublicProfile } = await import("./profile.services.js"));
   ({ createMatch, cancelMatch } = await import("./matches.service.js"));
+  ({ getUserConnections } = await import("./discover.service.js"));
 }
 
 const p1 = "cccc0001-0000-0000-0000-000000000001"; // sender
@@ -49,6 +51,7 @@ let badmintonSportId, badmintonSportName, tennisSportId;
 
 const cleanup = async () => {
   await sql`DELETE FROM notifications WHERE user_id = ANY(${allUserIds}::uuid[])`;
+  await sql`DELETE FROM player_connections WHERE user1_id = ANY(${allUserIds}::uuid[]) OR user2_id = ANY(${allUserIds}::uuid[])`;
   await sql`DELETE FROM play_calls WHERE sender_id = ANY(${allUserIds}::uuid[]) OR recipient_id = ANY(${allUserIds}::uuid[])`;
   await sql`DELETE FROM user_blocks WHERE blocker_id = ANY(${allUserIds}::uuid[]) OR blocked_id = ANY(${allUserIds}::uuid[])`;
   await sql`DELETE FROM conversation_participants WHERE user_id = ANY(${allUserIds}::uuid[])`;
@@ -86,6 +89,7 @@ after(async () => {
 beforeEach(async () => {
   if (!dbReachable) return;
   await sql`DELETE FROM notifications WHERE user_id = ANY(${allUserIds}::uuid[])`;
+  await sql`DELETE FROM player_connections WHERE user1_id = ANY(${allUserIds}::uuid[]) OR user2_id = ANY(${allUserIds}::uuid[])`;
   await sql`DELETE FROM play_calls WHERE sender_id = ANY(${allUserIds}::uuid[]) OR recipient_id = ANY(${allUserIds}::uuid[])`;
   await sql`DELETE FROM user_blocks WHERE blocker_id = ANY(${allUserIds}::uuid[]) OR blocked_id = ANY(${allUserIds}::uuid[])`;
   await sql`DELETE FROM conversation_participants WHERE user_id = ANY(${allUserIds}::uuid[])`;
@@ -172,6 +176,14 @@ test("8. reverse-direction call resolves into one mutual accepted connection, no
       AND status = 'accepted'
   `;
   assert.equal(acceptedRows.length, 1);
+  const connections = await sql`
+    SELECT id FROM player_connections
+    WHERE user1_id = LEAST(${p1}::uuid, ${p2}::uuid)
+      AND user2_id = GREATEST(${p1}::uuid, ${p2}::uuid)
+  `;
+  assert.equal(connections.length, 1);
+  assert.ok((await getUserConnections(p1)).some((connection) => connection.partner.id === p2));
+  assert.ok((await getUserConnections(p2)).some((connection) => connection.partner.id === p1));
 });
 
 // ─── 9-11: reads ────────────────────────────────────────────────────────
@@ -212,6 +224,24 @@ test("12. recipient accepts a valid pending Play Call", async (t) => {
   const accepted = await acceptPlayCall(pc.id, p2);
   assert.equal(accepted.status, "accepted");
   assert.ok(accepted.conversationId);
+  assert.ok((await getUserConnections(p1)).some((connection) => connection.partner.id === p2));
+  assert.ok((await getUserConnections(p2)).some((connection) => connection.partner.id === p1));
+  const persisted = await sql`
+    SELECT id FROM player_connections
+    WHERE user1_id = LEAST(${p1}::uuid, ${p2}::uuid)
+      AND user2_id = GREATEST(${p1}::uuid, ${p2}::uuid)
+  `;
+  assert.equal(persisted.length, 1);
+});
+
+test("pending and declined Play Calls do not create connections", async (t) => {
+  if (!dbReachable) return t.skip("DB not reachable");
+  const pending = await createPlayCall(p1, p2, { sportId: badmintonSportId });
+  assert.equal(pending.status, "pending");
+  assert.equal((await getUserConnections(p1)).length, 0);
+  await declinePlayCall(pending.id, p2);
+  assert.equal((await getUserConnections(p1)).length, 0);
+  assert.equal((await getUserConnections(p2)).length, 0);
 });
 
 test("13. accept by the wrong user (not the recipient) is rejected", async (t) => {
@@ -328,6 +358,12 @@ test("24. an accepted Play Call creates exactly one DM conversation", async (t) 
     WHERE type = 'dm' AND ((dm_user1_id = ${p1} AND dm_user2_id = ${p2}) OR (dm_user1_id = ${p2} AND dm_user2_id = ${p1}))
   `;
   assert.equal(convos.length, 1);
+  const connections = await sql`
+    SELECT id FROM player_connections
+    WHERE user1_id = LEAST(${p1}::uuid, ${p2}::uuid)
+      AND user2_id = GREATEST(${p1}::uuid, ${p2}::uuid)
+  `;
+  assert.equal(connections.length, 1);
 });
 
 test("25. duplicate accept (calling accept twice) is safe — second call is rejected, no double DM/notification", async (t) => {
@@ -353,6 +389,14 @@ test("26. concurrent accept calls: exactly one succeeds", async (t) => {
   assert.equal(fulfilled.length, 1);
   assert.equal(rejected.length, 1);
   assert.match(rejected[0].reason.message, /PLAY_CALL_NOT_PENDING/);
+  const connections = await sql`
+    SELECT id FROM player_connections
+    WHERE user1_id = LEAST(${p1}::uuid, ${p2}::uuid)
+      AND user2_id = GREATEST(${p1}::uuid, ${p2}::uuid)
+  `;
+  assert.equal(connections.length, 1);
+  assert.ok((await getUserConnections(p1)).some((connection) => connection.partner.id === p2));
+  assert.ok((await getUserConnections(p2)).some((connection) => connection.partner.id === p1));
 });
 
 test("27. concurrent accept vs withdraw: exactly one wins, no corrupted state", async (t) => {

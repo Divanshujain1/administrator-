@@ -191,6 +191,13 @@ export const createPlayCall = async (senderId, recipientId, { sportId, format, c
           AND sport_id = ${sportId} AND status = 'pending' AND expires_at > NOW()
         RETURNING *
       ),
+      connected AS (
+        INSERT INTO player_connections (user1_id, user2_id, initiator_id)
+        SELECT LEAST(sender_id, recipient_id), GREATEST(sender_id, recipient_id), sender_id
+        FROM flipped
+        ON CONFLICT (user1_id, user2_id) DO NOTHING
+        RETURNING id
+      ),
       inserted AS (
         INSERT INTO play_calls (sender_id, recipient_id, sport_id, format, context_note, expires_at)
         SELECT ${senderId}::uuid, ${recipientId}::uuid, ${sportId}, ${format ?? null},
@@ -198,7 +205,8 @@ export const createPlayCall = async (senderId, recipientId, { sportId, format, c
         WHERE NOT EXISTS (SELECT 1 FROM flipped)
         RETURNING *
       )
-      SELECT 'accepted'::text AS outcome, flipped.* FROM flipped
+      SELECT 'accepted'::text AS outcome, flipped.*
+      FROM flipped CROSS JOIN (SELECT COUNT(*) FROM connected) connection_write
       UNION ALL
       SELECT 'created'::text AS outcome, inserted.* FROM inserted
       `,
@@ -372,10 +380,21 @@ export const acceptPlayCall = async (id, userId) => {
   }
 
   const updated = await sql`
-    UPDATE play_calls
-    SET status = 'accepted', accepted_at = NOW(), updated_at = NOW()
-    WHERE id = ${id} AND status = 'pending' AND expires_at > NOW()
-    RETURNING *
+    WITH accepted AS (
+      UPDATE play_calls
+      SET status = 'accepted', accepted_at = NOW(), updated_at = NOW()
+      WHERE id = ${id} AND status = 'pending' AND expires_at > NOW()
+      RETURNING *
+    ),
+    connected AS (
+      INSERT INTO player_connections (user1_id, user2_id, initiator_id)
+      SELECT LEAST(sender_id, recipient_id), GREATEST(sender_id, recipient_id), sender_id
+      FROM accepted
+      ON CONFLICT (user1_id, user2_id) DO NOTHING
+      RETURNING id
+    )
+    SELECT accepted.* FROM accepted
+    CROSS JOIN (SELECT COUNT(*) FROM connected) connection_write
   `;
 
   if (updated.length === 0) {
