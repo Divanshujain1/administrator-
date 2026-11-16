@@ -3,6 +3,7 @@ import { presentNotification } from "../utils/notificationPresenter.js";
 import { notificationRegistry, buildNotificationDeepLink } from "./notificationRegistry.js";
 import { randomUUID } from "node:crypto";
 import { canBundleNotification, isQuietHours, notificationExpired } from "./notificationPolicy.js";
+import { getNotificationPreferences, isPreferenceEnabled } from "./notificationPreferences.service.js";
 
 export const notify = async ({ userId, userIds, type, data = {}, actorId = null, dedupeKey, priority, expiresAt, title, message }) => {
   const definition = notificationRegistry[type];
@@ -11,10 +12,12 @@ export const notify = async ({ userId, userIds, type, data = {}, actorId = null,
   const delivered = [];
   for (const recipientId of recipients) {
     try {
+      const preferences = await getNotificationPreferences(recipientId);
+      if (!isPreferenceEnabled(preferences, definition.category)) continue;
       const key = dedupeKey ?? `${type}:${recipientId}:${data.matchId ?? data.groupId ?? data.mergeRequestId ?? randomUUID()}`;
       if (notificationExpired(expiresAt)) continue;
       const link = buildNotificationDeepLink(type, data);
-      const safeData = Object.fromEntries(Object.entries(data).filter(([name, value]) => /^(matchId|groupId|mergeRequestId|sessionId|paymentId)$/.test(name) && typeof value === "string"));
+      const safeData = Object.fromEntries(Object.entries(data).filter(([name, value]) => /^(matchId|groupId|mergeRequestId|sessionId|paymentId|conversationId)$/.test(name) && typeof value === "string"));
       const rows = await sql`
         INSERT INTO notification_outbox (event_key, recipient_id, type, title, message, reference_id, reference_type, actor_id, category, priority, data, deep_link, expires_at, dedupe_key)
         VALUES (${key}, ${recipientId}, ${type}, ${title ?? definition.title}, ${message ?? definition.body}, ${data.matchId ?? data.groupId ?? data.mergeRequestId ?? null}, ${data.matchId ? "match" : data.groupId ? "group" : data.mergeRequestId ? "merge_request" : null}, ${actorId}, ${definition.category}, ${priority ?? definition.priority}, ${JSON.stringify(safeData)}::jsonb, ${link}, ${expiresAt ?? (definition.ttl ? new Date(Date.now() + definition.ttl) : null)}, ${key})

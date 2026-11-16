@@ -8,8 +8,12 @@ import {
   handleNotificationAction,
 } from "../controllers/notifications.controller.js";
 import { requireAuth } from "../middleware/auth.middleware.js";
+import { getPreferences, putPreferences } from "../controllers/notificationPreferences.controller.js";
 
 const router = express.Router();
+
+router.get("/preferences", requireAuth, getPreferences);
+router.put("/preferences", requireAuth, putPreferences);
 
 /**
  * @swagger

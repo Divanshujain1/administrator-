@@ -1,5 +1,6 @@
 import { sql } from "../config/db.js";
 import { validateChatMessageContent } from "../utils/chatMessage.js";
+import { notify } from "./notifications.service.js";
 
 export const findDmConversation = async (userIdA, userIdB) => {
   const result = await sql`
@@ -117,6 +118,13 @@ export const saveMessageIfParticipant = async (conversationId, senderId, content
   if (rows.length === 0) return null;
 
   const first = rows[0];
+  await notify({
+    userIds: rows.map((row) => row.participant_id),
+    actorId: senderId,
+    type: "message_received",
+    data: { conversationId },
+    dedupeKey: `message:${first.id}`,
+  });
   return {
     message: {
       id: first.id,

@@ -46,6 +46,7 @@ export const notificationRegistry = Object.freeze({
   group_session_scheduled: entry("group", "normal", "Group session scheduled.", "A group session was scheduled.", "/groups/{groupId}"),
   group_session_updated: entry("group", "normal", "Group session updated.", "A group session changed.", "/groups/{groupId}"),
   group_session_cancelled: entry("group", "normal", "Group session cancelled.", "A group session was cancelled.", "/groups/{groupId}"),
+  message_received: entry("messages", "normal", "New message.", "You received a new message.", "/chat?conversation={conversationId}"),
 });
 
 export const buildNotificationDeepLink = (type, data = {}) => {
