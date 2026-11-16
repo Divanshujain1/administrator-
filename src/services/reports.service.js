@@ -64,3 +64,25 @@ export const createReport = async (
     throw err;
   }
 };
+
+/** Private reporter view. Deliberately omits reporter identity and report details. */
+export const listMyReports = async (reporterId) => {
+  const rows = await sql`
+    SELECT r.id, r.reported_user_id, r.status, r.created_at,
+      COALESCE(NULLIF(TRIM(COALESCE(p.first_name, '') || ' ' || COALESCE(p.last_name, '')), ''), u.display_name, 'PACEE member') AS reported_display_name,
+      u.photo_url AS reported_photo_url
+    FROM user_reports r
+    JOIN users u ON u.id = r.reported_user_id
+    LEFT JOIN profiles p ON p.user_id = u.id
+    WHERE r.reporter_id = ${reporterId}
+    ORDER BY r.created_at DESC, r.id
+  `;
+  return rows.map((row) => ({
+    id: row.id,
+    reportedUserId: row.reported_user_id,
+    reportedDisplayName: row.reported_display_name,
+    reportedPhotoUrl: row.reported_photo_url,
+    status: row.status,
+    createdAt: row.created_at,
+  }));
+};

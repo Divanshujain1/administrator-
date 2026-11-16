@@ -1,4 +1,4 @@
-import { createReport as createReportService } from "../services/reports.service.js";
+import { createReport as createReportService, listMyReports } from "../services/reports.service.js";
 import { sendUnexpectedError } from "../utils/errorResponse.js";
 
 const KNOWN_ERROR = {
@@ -37,5 +37,14 @@ export const createReport = async (req, res) => {
     const mapped = KNOWN_ERROR[err.message];
     if (mapped) return res.status(mapped[0]).json({ error: mapped[1] });
     return sendUnexpectedError(res, "Create report error", err, "Failed to submit report");
+  }
+};
+
+export const getMyReports = async (req, res) => {
+  try {
+    const reports = await listMyReports(req.userId);
+    return res.json({ reports });
+  } catch (err) {
+    return sendUnexpectedError(res, "Get my reports error", err, "Failed to fetch submitted reports");
   }
 };

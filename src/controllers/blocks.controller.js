@@ -1,4 +1,4 @@
-import { createBlock, removeBlock, getBlockStatus } from "../services/blocks.service.js";
+import { createBlock, removeBlock, getBlockStatus, listMyBlocks } from "../services/blocks.service.js";
 import { sendUnexpectedError } from "../utils/errorResponse.js";
 
 /** POST /users/:userId/block */
@@ -40,5 +40,14 @@ export const blockStatus = async (req, res) => {
       return res.status(404).json({ error: "User not found" });
     }
     return sendUnexpectedError(res, "Get block status error", err, "Failed to fetch block status");
+  }
+};
+
+export const myBlocks = async (req, res) => {
+  try {
+    const blocks = await listMyBlocks(req.userId);
+    return res.json({ blocks });
+  } catch (err) {
+    return sendUnexpectedError(res, "Get my blocks error", err, "Failed to fetch blocked accounts");
   }
 };

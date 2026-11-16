@@ -1,11 +1,12 @@
 import express from "express";
-import { blockUser, unblockUser, blockStatus } from "../controllers/blocks.controller.js";
+import { blockUser, unblockUser, blockStatus, myBlocks } from "../controllers/blocks.controller.js";
 import { requireAuth } from "../middleware/auth.middleware.js";
 import { blockWriteLimiter } from "../middleware/rateLimit.middleware.js";
 
 // Mounted at /api/v1/users in app.js. Minimal safety foundation for P2P
 // (Phase P11.2) — not a full moderation system, see user_blocks migration.
 const router = express.Router();
+router.get("/blocks", requireAuth, myBlocks);
 
 /**
  * @swagger

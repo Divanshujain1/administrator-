@@ -1,11 +1,12 @@
 import express from "express";
-import { createReport } from "../controllers/reports.controller.js";
+import { createReport, getMyReports } from "../controllers/reports.controller.js";
 import { requireAuth } from "../middleware/auth.middleware.js";
 import { reportWriteLimiter } from "../middleware/rateLimit.middleware.js";
 
 // Mounted at /api/v1/reports in app.js. Minimal report foundation for P2P
 // (Phase P11.8) — not a moderation system, see user_reports migration.
 const router = express.Router();
+router.get("/mine", requireAuth, getMyReports);
 
 /**
  * @swagger

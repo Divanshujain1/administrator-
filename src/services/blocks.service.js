@@ -82,3 +82,19 @@ export const getBlockStatus = async (userId, otherUserId) => {
     blockedMe: rows.some((r) => r.blocker_id === otherUserId),
   };
 };
+
+/** Return only the authenticated user's outgoing block list. */
+export const listMyBlocks = async (userId) => {
+  const rows = await sql`
+    SELECT b.blocked_id AS user_id,
+      COALESCE(NULLIF(TRIM(COALESCE(p.first_name, '') || ' ' || COALESCE(p.last_name, '')), ''), u.display_name, 'PACEE member') AS display_name,
+      u.photo_url,
+      b.created_at
+    FROM user_blocks b
+    JOIN users u ON u.id = b.blocked_id
+    LEFT JOIN profiles p ON p.user_id = u.id
+    WHERE b.blocker_id = ${userId}
+    ORDER BY b.created_at DESC, b.blocked_id
+  `;
+  return rows.map((row) => ({ userId: row.user_id, displayName: row.display_name, photoUrl: row.photo_url, blockedAt: row.created_at }));
+};

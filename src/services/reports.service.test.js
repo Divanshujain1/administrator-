@@ -7,6 +7,7 @@ process.env.DATABASE_URL = TEST_DATABASE_URL;
 
 let sql;
 let createReport;
+let listMyReports;
 let dbReachable = true;
 
 try {
@@ -17,7 +18,7 @@ try {
 }
 
 if (dbReachable) {
-  ({ createReport } = await import("./reports.service.js"));
+  ({ createReport, listMyReports } = await import("./reports.service.js"));
 }
 
 const reporter = "eeee0001-0000-0000-0000-000000000001";
@@ -140,4 +141,23 @@ test("report does not create or modify any user_blocks row — reporting never a
   const blockRows =
     await sql`SELECT 1 FROM user_blocks WHERE blocker_id = ${reporter} AND blocked_id = ${reported}`;
   assert.equal(blockRows.length, 0);
+});
+
+test("reporter history is owner-scoped and returns only public target fields", async (t) => {
+  if (!dbReachable) return t.skip("DB not reachable");
+  await createReport(reporter, {
+    reportedUserId: reported,
+    reason: "spam",
+    details: "Private details must not be returned in report history",
+  });
+
+  const ownReports = await listMyReports(reporter);
+  const otherReports = await listMyReports(reported);
+  assert.equal(ownReports.length, 1);
+  assert.equal(ownReports[0].reportedUserId, reported);
+  assert.equal(ownReports[0].reportedDisplayName, "Test User");
+  assert.equal(ownReports[0].reportedPhotoUrl, null);
+  assert.equal("details" in ownReports[0], false);
+  assert.equal("reporterId" in ownReports[0], false);
+  assert.deepEqual(otherReports, []);
 });
