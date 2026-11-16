@@ -36,12 +36,38 @@ describe("Play match editing helpers", () => {
     expect(canEditPlayMatch({ status: "open", matchDate: "2026-11-15", startTime: "18:30", timeFlexible: true }, now)).toBe(false);
   });
 
-  it("validates capacity against the current confirmed roster and rejects malformed amounts", () => {
+    it("validates capacity against the current confirmed roster and rejects malformed amounts", () => {
     const form = toPlayMatchEditForm(sample);
-    expect(validatePlayMatchEdit({ ...form, maxPlayers: "3" }, 4, ["Badminton"])).toMatch(/confirmed players/);
-    expect(validatePlayMatchEdit({ ...form, depositAmount: "20.999" }, 4, ["Badminton"])).toMatch(/Deposit/);
-    expect(validatePlayMatchEdit(form, 4, ["Badminton"], new Date("2026-11-01T12:00:00+05:30"))).toBe("");
-    expect(validatePlayMatchEdit({ ...form, endTime: "18:00" }, 4, ["Badminton"], new Date("2026-11-01T12:00:00+05:30"))).toMatch(/End time/);
-    expect(validatePlayMatchEdit({ ...form, matchDate: "2026-02-31" }, 4, ["Badminton"], new Date("2026-11-01T12:00:00+05:30"))).toMatch(/valid match date/);
+    const testNow = new Date("2026-11-01T12:00:00+05:30");
+
+    expect(validatePlayMatchEdit(
+      { ...form, maxPlayers: "3" },
+      4,
+      ["Badminton"],
+      testNow,
+    )).toMatch(/confirmed players/);
+
+    expect(validatePlayMatchEdit(
+      { ...form, depositAmount: "20.999" },
+      4,
+      ["Badminton"],
+      testNow,
+    )).toMatch(/Deposit/);
+
+    expect(validatePlayMatchEdit(form, 4, ["Badminton"], testNow)).toBe("");
+
+    expect(validatePlayMatchEdit(
+      { ...form, endTime: "18:00" },
+      4,
+      ["Badminton"],
+      testNow,
+    )).toMatch(/End time/);
+
+    expect(validatePlayMatchEdit(
+      { ...form, matchDate: "2026-02-31" },
+      4,
+      ["Badminton"],
+      testNow,
+    )).toMatch(/valid match date/);
   });
 });

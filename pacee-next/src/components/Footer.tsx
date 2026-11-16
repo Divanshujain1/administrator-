@@ -29,7 +29,7 @@ const footerConfig = {
       title: "PACEE",
       links: [
         { label: "About", href: "/about" },
-        { label: "Safety", href: "#" },
+        { label: "Safety", href: "/terms#sports" },
         {
           label: "Careers",
           href: "mailto:hello@pacee.in?subject=PACEE%20careers",
@@ -37,7 +37,7 @@ const footerConfig = {
         },
         {
           label: "Contact",
-          href: "mailto:hello@pacee.in",
+          href: "mailto:info@pacee.in",
           external: true,
         },
       ],
@@ -48,7 +48,7 @@ const footerConfig = {
         { label: "Privacy", href: "/privacy" },
         { label: "Terms", href: "/terms" },
         { label: "Delete Account", href: "/delete-account" },
-        { label: "Community Guidelines", href: "#" },
+        { label: "Community Guidelines", href: "/terms#acceptable-use" },
       ],
     },
   ],
@@ -98,7 +98,9 @@ export default function Footer() {
           </span>
 
           <span>
-            {footerConfig.website} · {footerConfig.tagline}
+            <a className="footer-bottom-link" href="https://pacee.in">
+              {footerConfig.website}
+            </a>{" "}· {footerConfig.tagline}
           </span>
         </div>
       </div>

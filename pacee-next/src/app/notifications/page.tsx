@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { useAuthOptional } from "@/components/AuthProvider";
@@ -13,6 +13,7 @@ type ResponseData = { items?: Notice[]; notifications?: Notice[]; nextCursor?: s
 const categoryGlyph: Record<string, string> = { match: "M", group: "G", merge: "↗", payment: "$", safety: "!", reminder: "◷", social: "S", event: "E", venue: "V" };
 const CATEGORY_FALLBACKS = ["event", "group", "match", "merge request", "payment", "play call", "reminder", "safety", "social", "venue"];
 const normalizeCategory = (value: string) => value.toLowerCase().replace(/[\s_-]+/g, "");
+const categoryLabel = (value: string) => value.replace(/[_-]+/g, " ").replace(/\b\w/g, (character) => character.toUpperCase());
 const relativeTime = (value: string) => {
   const elapsed = Math.max(0, Date.now() - new Date(value).getTime());
   const minutes = Math.floor(elapsed / 60000);
@@ -32,6 +33,9 @@ export default function NotificationsPage() {
   const [cursor, setCursor] = useState<string | null>(null);
   const [filter, setFilter] = useState("all");
   const [category, setCategory] = useState("");
+  const [categoryOpen, setCategoryOpen] = useState(false);
+  const categoryFilterRef = useRef<HTMLDivElement>(null);
+  const categoryTriggerRef = useRef<HTMLButtonElement>(null);
   const [knownCategories, setKnownCategories] = useState<string[]>(CATEGORY_FALLBACKS);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -59,6 +63,14 @@ export default function NotificationsPage() {
   }, [token, filter, category]);
 
   useEffect(() => { const initialLoad = window.setTimeout(() => { void load(true); }, 0); return () => window.clearTimeout(initialLoad); }, [load]);
+  useEffect(() => {
+    if (!categoryOpen) return;
+    const closeOnOutsideClick = (event: PointerEvent) => {
+      if (!categoryFilterRef.current?.contains(event.target as Node)) setCategoryOpen(false);
+    };
+    document.addEventListener("pointerdown", closeOnOutsideClick);
+    return () => document.removeEventListener("pointerdown", closeOnOutsideClick);
+  }, [categoryOpen]);
   useEffect(() => {
     if (!token || typeof BroadcastChannel === "undefined") return;
     const channel = new BroadcastChannel("pacee-notifications");
@@ -130,7 +142,17 @@ export default function NotificationsPage() {
       </header>
       <nav className="notification-filters flex flex-col gap-2 sm:flex-row sm:items-center" aria-label="Filter notifications">
         <div className="notification-filter-tabs flex gap-2"><button className={`min-h-[44px] ${filter === "all" ? "active" : ""}`} aria-pressed={filter === "all"} onClick={() => { setFilter("all"); setCursor(null); }}>All</button><button className={`min-h-[44px] ${filter === "unread" ? "active" : ""}`} aria-pressed={filter === "unread"} onClick={() => { setFilter("unread"); setCursor(null); }}>Unread{filter === "unread" && unreadCount > 0 ? ` · ${unreadCount}` : ""}</button></div>
-        <label className="notification-category-select w-full min-w-0 sm:w-auto"><span>Category</span><select className="w-full min-w-0 min-h-[44px] sm:w-auto" aria-label="Category" value={category} onChange={(event) => { setCategory(event.target.value); setCursor(null); }}><option value="">All categories</option>{knownCategories.map((item) => <option key={normalizeCategory(item)} value={item}>{item.replace(/[_-]+/g, " ").replace(/\b\w/g, (character) => character.toUpperCase())}</option>)}</select></label>
+        <div className="notification-category-select w-full min-w-0 sm:w-auto" ref={categoryFilterRef}>
+          <span id="notification-category-label">Category</span>
+          <div className="notification-category-control">
+            <button ref={categoryTriggerRef} className="notification-category-trigger" type="button" aria-label="Category" aria-labelledby="notification-category-label notification-category-value" aria-haspopup="listbox" aria-expanded={categoryOpen} onClick={() => setCategoryOpen((open) => !open)} onKeyDown={(event) => { if (event.key === "Escape") setCategoryOpen(false); if (event.key === "ArrowDown") { event.preventDefault(); setCategoryOpen(true); requestAnimationFrame(() => categoryFilterRef.current?.querySelector<HTMLButtonElement>("[role=option]")?.focus()); } }}>
+              <span id="notification-category-value">{category ? categoryLabel(category) : "All categories"}</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+            </button>
+            {categoryOpen && <div className="notification-category-menu" role="listbox" aria-labelledby="notification-category-label" onKeyDown={(event) => { const options = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>("[role=option]")); const index = options.indexOf(document.activeElement as HTMLButtonElement); if (event.key === "Escape") { event.preventDefault(); setCategoryOpen(false); categoryTriggerRef.current?.focus(); } else if (event.key === "ArrowDown" || event.key === "ArrowUp") { event.preventDefault(); options[(index + (event.key === "ArrowDown" ? 1 : -1) + options.length) % options.length]?.focus(); } else if (event.key === "Home") { event.preventDefault(); options[0]?.focus(); } else if (event.key === "End") { event.preventDefault(); options[options.length - 1]?.focus(); } }}>
+              {[{ value: "", label: "All categories" }, ...knownCategories.map((item) => ({ value: item, label: categoryLabel(item) }))].map((option) => <button className={`notification-category-option${category === option.value ? " selected" : ""}`} type="button" role="option" aria-selected={category === option.value} key={option.value || "all"} onClick={() => { setCategory(option.value); setCursor(null); setCategoryOpen(false); categoryTriggerRef.current?.focus(); }}><span>{option.label}</span>{category === option.value && <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8 3 3 7-7"/></svg>}</button>)}
+            </div>}
+          </div>
+        </div>
       </nav>
       {actionError && <p role="alert" className="notification-action-error">{actionError}</p>}
       <div className="notification-feed">
