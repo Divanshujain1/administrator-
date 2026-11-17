@@ -369,6 +369,152 @@ if (normalizedCity && normalizedCity.length > 100) {
   };
 };
 
+/** Create and link one match from an accepted Play Call, atomically. */
+export const createMatchFromPlayCall = async (playCallId, creatorId, input = {}) => {
+  const [call] = await sql`
+    SELECT pc.id, pc.sender_id, pc.recipient_id, pc.sport_id, pc.format, pc.status,
+           pc.match_id, s.name AS sport_name
+    FROM play_calls pc
+    JOIN sports s ON s.id = pc.sport_id
+    WHERE pc.id = ${playCallId}::uuid
+    LIMIT 1
+  `;
+  if (!call) throw new Error("PLAY_CALL_NOT_ACCESSIBLE");
+  if (call.sender_id !== creatorId) throw new Error("NOT_PLAY_CALL_SENDER");
+  if (call.status !== "accepted") throw new Error("PLAY_CALL_NOT_ACCEPTED");
+  if (call.match_id) throw new Error("PLAY_CALL_MATCH_ALREADY_CREATED");
+
+  if (Number(input.maxPlayers) < 2) throw new Error("INVALID_MAX_PLAYERS");
+  const maxPlayers = assertMatchCapacity(input.maxPlayers, 2);
+  const depositAmount = input.depositAmount ?? 0;
+  depositRupeesToPaise(depositAmount);
+  const skillLevel = input.skillLevel ?? "intermediate";
+  if (!isValidMatchSkillLevel(skillLevel)) throw new Error("INVALID_SKILL_LEVEL");
+  const matchType = input.matchType ?? "casual";
+  if (!["casual", "competitive", "practice"].includes(matchType)) {
+    throw new Error("INVALID_MATCH_TYPE");
+  }
+  const visibility = input.visibility ?? "public";
+  if (!["public", "private", "group_only"].includes(visibility)) {
+    throw new Error("INVALID_VISIBILITY");
+  }
+  if (visibility === "group_only") throw new Error("PLAY_CALL_GROUP_VISIBILITY_UNAVAILABLE");
+  const matchDate = input.matchDate;
+  const parsedMatchDate = typeof matchDate === "string"
+    ? new Date(`${matchDate}T00:00:00.000Z`)
+    : null;
+  if (
+    typeof matchDate !== "string" ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(matchDate) ||
+    !parsedMatchDate ||
+    Number.isNaN(parsedMatchDate.getTime()) ||
+    parsedMatchDate.toISOString().slice(0, 10) !== matchDate
+  ) {
+    throw new Error("INVALID_MATCH_DATE");
+  }
+  const timeFlexible = input.timeFlexible === true;
+  const startTime = input.startTime || null;
+  const endTime = input.endTime || null;
+  if (!timeFlexible && !startTime) throw new Error("START_TIME_REQUIRED");
+  validateMatchDuration(call.sport_name, startTime, endTime);
+  const businessClock = Object.fromEntries(
+    new Intl.DateTimeFormat("en-CA", {
+      timeZone: BUSINESS_TZ,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).formatToParts(new Date()).map(({ type, value }) => [type, value]),
+  );
+  const businessToday = `${businessClock.year}-${businessClock.month}-${businessClock.day}`;
+  const currentBusinessMinutes = Number(businessClock.hour) * 60 + Number(businessClock.minute);
+  if (
+    matchDate < businessToday ||
+    (matchDate === businessToday && startTime && parseTimeToMinutes(startTime) <= currentBusinessMinutes)
+  ) {
+    throw new Error("MATCH_START_IN_PAST");
+  }
+  const city = typeof input.city === "string" ? input.city.trim().replace(/\s+/g, " ") : "";
+  if (city.length > 100) throw new Error("CITY_TOO_LONG");
+  const locationText = typeof input.locationText === "string" ? input.locationText.trim() : null;
+  if (locationText && locationText.length > 250) throw new Error("LOCATION_TOO_LONG");
+  const title = typeof input.title === "string" && input.title.trim()
+    ? input.title.trim()
+    : `${call.sport_name} pickup`;
+  if (title.length > 120) throw new Error("TITLE_TOO_LONG");
+
+  const [row] = await sql`
+    WITH eligible_call AS MATERIALIZED (
+      SELECT pc.id, pc.sender_id, pc.recipient_id, pc.sport_id, pc.format
+      FROM play_calls pc
+      WHERE pc.id = ${playCallId}::uuid
+        AND pc.sender_id = ${creatorId}::uuid
+        AND pc.status = 'accepted'
+        AND pc.match_id IS NULL
+      FOR UPDATE
+    ),
+    new_match AS (
+      INSERT INTO matches (
+        creator_id, sport_id, title, match_type, match_date, start_time, end_time,
+        time_flexible, max_players, current_players, skill_level, deposit_amount,
+        visibility, location_text, city, latitude, longitude, format, status
+      )
+      SELECT ${creatorId}::uuid, ec.sport_id, ${title}, ${matchType}, ${matchDate}::date,
+        ${startTime}::time, ${endTime}::time, ${timeFlexible}, ${maxPlayers}, 2,
+        ${skillLevel}, ${depositAmount}, ${visibility}, ${locationText},
+        NULLIF(${city}, ''), ${input.latitude ?? null}, ${input.longitude ?? null},
+        ec.format, CASE WHEN ${maxPlayers} = 2 THEN 'full' ELSE 'open' END
+      FROM eligible_call ec
+      RETURNING *
+    ),
+    new_conversation AS (
+      INSERT INTO conversations (type, name, avatar_color, match_id, created_by)
+      SELECT 'group', nm.title, '#6366f1', nm.id, ${creatorId}::uuid FROM new_match nm
+      RETURNING id, match_id
+    ),
+    participants AS (
+      INSERT INTO conversation_participants (conversation_id, user_id)
+      SELECT nc.id, ec.sender_id FROM new_conversation nc CROSS JOIN eligible_call ec
+      UNION
+      SELECT nc.id, ec.recipient_id FROM new_conversation nc CROSS JOIN eligible_call ec
+      ON CONFLICT DO NOTHING
+      RETURNING conversation_id
+    ),
+    accepted_participant AS (
+      INSERT INTO match_join_requests (match_id, requester_id, status)
+      SELECT nm.id, ec.recipient_id, 'accepted'
+      FROM new_match nm CROSS JOIN eligible_call ec
+      ON CONFLICT (match_id, requester_id) DO NOTHING
+      RETURNING match_id
+    ),
+    linked_call AS (
+      UPDATE play_calls pc SET match_id = nm.id, updated_at = NOW()
+      FROM new_match nm, eligible_call ec
+      WHERE pc.id = ec.id AND pc.match_id IS NULL
+      RETURNING pc.id
+    )
+    SELECT nm.*, nc.id AS chat_conversation_id
+    FROM new_match nm
+    JOIN new_conversation nc ON nc.match_id = nm.id
+    CROSS JOIN (SELECT COUNT(*) FROM participants) participant_write
+    CROSS JOIN (SELECT COUNT(*) FROM accepted_participant) accepted_write
+    CROSS JOIN linked_call
+  `;
+
+  if (!row) {
+    const [current] = await sql`SELECT match_id FROM play_calls WHERE id = ${playCallId}::uuid`;
+    if (current?.match_id) throw new Error("PLAY_CALL_MATCH_ALREADY_CREATED");
+    throw new Error("PLAY_CALL_NOT_CREATABLE");
+  }
+  return {
+    ...formatMatch(row),
+    chatConversationId: row.chat_conversation_id,
+    playCallRecipientId: call.recipient_id,
+  };
+};
+
 /**
  * Get a single match by ID with creator info.
  *
@@ -470,18 +616,23 @@ export const canAccessMatchRealtime = async (matchId, userId) => {
  */
 export const getMatchesFeed = async (
   userId,
-  { sport, skillLevel, matchType, visibility, sort = "soonest", latitude = null, longitude = null, limit = 10, page = 1 },
+  { sport, skillLevel, matchType, visibility, city = null, sort = "soonest", latitude = null, longitude = null, limit = 10, page = 1 },
 ) => {
   const validCoordinate = (value, min, max) => value !== null && value !== "" && value !== undefined && Number.isFinite(Number(value)) && Number(value) >= min && Number(value) <= max;
   if (!["soonest", "nearest", "reliable_organizer"].includes(sort)) throw new Error("INVALID_MATCH_SORT");
   if (sort === "nearest" && (!validCoordinate(latitude, -90, 90) || !validCoordinate(longitude, -180, 180))) throw new Error("MATCH_SORT_COORDINATES_REQUIRED");
   const offset = (page - 1) * limit;
+  const businessDate = sql`(NOW() AT TIME ZONE ${BUSINESS_TZ})::date`;
+  const businessTime = sql`(NOW() AT TIME ZONE ${BUSINESS_TZ})::time`;
 
   // Build WHERE conditions dynamically
   let conditions = sql`
     m.creator_id != ${userId}
     AND m.status IN ('open')
-    AND (m.match_date > CURRENT_DATE OR (m.match_date = CURRENT_DATE AND m.start_time > CURRENT_TIME))
+    AND (
+      m.match_date > ${businessDate}
+      OR (m.match_date = ${businessDate} AND m.start_time > ${businessTime})
+    )
     AND m.id NOT IN (SELECT match_id FROM match_dismissed WHERE user_id = ${userId})
     AND m.id NOT IN (SELECT match_id FROM match_join_requests WHERE requester_id = ${userId})
     AND (
@@ -524,6 +675,14 @@ export const getMatchesFeed = async (
   // Optional visibility filter (public / group_only)
   if (visibility) {
     conditions = sql`${conditions} AND m.visibility = ${visibility}`;
+  }
+
+  if (city) {
+    const normalizedCity = String(city).trim().replace(/\s+/g, " ");
+    if (normalizedCity.length > 100) throw new Error("INVALID_MATCH_CITY");
+    if (normalizedCity) {
+      conditions = sql`${conditions} AND LOWER(TRIM(COALESCE(NULLIF(m.city, ''), v.city))) = LOWER(${normalizedCity})`;
+    }
   }
 
   const matchLatitude = sql`CASE WHEN m.latitude IS NOT NULL AND m.longitude IS NOT NULL THEN m.latitude ELSE v.location[1] END`;
@@ -1920,7 +2079,11 @@ export const expireOldMatches = async () => {
     UPDATE matches
     SET status = 'expired', updated_at = NOW()
     WHERE status IN ('open', 'full')
-      AND (match_date < CURRENT_DATE OR (match_date = CURRENT_DATE AND start_time <= CURRENT_TIME))
+      AND (
+        match_date < (NOW() AT TIME ZONE ${BUSINESS_TZ})::date
+        OR (match_date = (NOW() AT TIME ZONE ${BUSINESS_TZ})::date
+          AND start_time <= (NOW() AT TIME ZONE ${BUSINESS_TZ})::time)
+      )
     RETURNING id
   `;
   return rows.length;
@@ -1975,6 +2138,7 @@ const formatMatch = (row) => ({
   sportId: row.sport_id,
   title: row.title,
   matchType: row.match_type,
+  format: row.format ?? null,
   matchDate: formatDateOnly(row.match_date),
   startTime: row.start_time,
   endTime: row.end_time,

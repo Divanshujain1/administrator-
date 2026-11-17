@@ -9,6 +9,7 @@ import {
   declinePlayCall,
   withdrawPlayCall,
   linkPlayCallToMatch,
+  createMatchFromPlayCall,
 } from "../controllers/playCalls.controller.js";
 import { requireAuth } from "../middleware/auth.middleware.js";
 import { playCallWriteLimiter } from "../middleware/rateLimit.middleware.js";
@@ -331,5 +332,8 @@ router.delete("/:id", requireAuth, playCallWriteLimiter, withdrawPlayCall);
  *         description: Server error
  */
 router.put("/:id/link-match", requireAuth, playCallWriteLimiter, linkPlayCallToMatch);
+
+/** Create a match from an accepted Play Call and link it atomically. */
+router.post("/:id/create-match", requireAuth, playCallWriteLimiter, createMatchFromPlayCall);
 
 export default router;

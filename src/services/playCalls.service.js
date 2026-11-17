@@ -147,13 +147,9 @@ const formatPlayCallList = async (rows, viewerId) => {
 // ─── Create ──────────────────────────────────────────────────────────────
 
 /**
- * Create a Play Call, with built-in mutual/reverse-call resolution (locked
- * decision — see the final report's "Reverse Play Call Handling" section
- * for the full race-safety reasoning): if the recipient already has a
- * PENDING call to the sender for the same sport, this call is instead
- * treated as accepting THAT one — no new row is inserted, exactly one
- * planning DM is created/reused, and the pre-existing row (now accepted)
- * is returned.
+ * Create a Play Call with the supported retry rules. A pair advisory lock
+ * serializes requests across sports and directions; resolved history remains
+ * intact and only active conflicts block a new request.
  */
 export const createPlayCall = async (senderId, recipientId, { sportId, format, contextNote }) => {
   if (isSelfPlayCall(senderId, recipientId)) throw new Error("SELF_PLAY_CALL");
@@ -174,51 +170,54 @@ export const createPlayCall = async (senderId, recipientId, { sportId, format, c
   const trimmedNote = contextNote?.trim() || null;
 
   try {
-    // Serialize both directions of a pair/sport for this one statement.
-    // Without a shared key, simultaneous reciprocal requests could each
-    // miss the other's pending row and leave one accepted plus one pending.
-    const [, createdRows] = await sql.transaction([
+    // Serialize both directions and all sports. Expire stale pending rows
+    // before checking conflicts because the partial unique index covers all
+    // rows whose status remains pending.
+    const [, , historyRows, createdRows] = await sql.transaction([
       sql`SELECT pg_advisory_xact_lock(hashtextextended(
         LEAST(${senderId}::uuid::text, ${recipientId}::uuid::text) || ':' ||
-        GREATEST(${senderId}::uuid::text, ${recipientId}::uuid::text) || ':' || ${sportId}::text,
+        GREATEST(${senderId}::uuid::text, ${recipientId}::uuid::text),
         0
       ))`,
+      sql`UPDATE play_calls SET status = 'expired', updated_at = NOW()
+        WHERE ((sender_id = ${senderId}::uuid AND recipient_id = ${recipientId}::uuid)
+          OR (sender_id = ${recipientId}::uuid AND recipient_id = ${senderId}::uuid))
+          AND status = 'pending' AND expires_at <= NOW()`,
+      sql`SELECT sender_id, recipient_id, sport_id, status
+        FROM play_calls
+        WHERE (sender_id = ${senderId}::uuid AND recipient_id = ${recipientId}::uuid)
+           OR (sender_id = ${recipientId}::uuid AND recipient_id = ${senderId}::uuid)`,
       sql`
-      WITH flipped AS (
-        UPDATE play_calls
-        SET status = 'accepted', accepted_at = NOW(), updated_at = NOW()
-        WHERE sender_id = ${recipientId}::uuid AND recipient_id = ${senderId}::uuid
-          AND sport_id = ${sportId} AND status = 'pending' AND expires_at > NOW()
-        RETURNING *
-      ),
-      connected AS (
-        INSERT INTO player_connections (user1_id, user2_id, initiator_id)
-        SELECT LEAST(sender_id, recipient_id), GREATEST(sender_id, recipient_id), sender_id
-        FROM flipped
-        ON CONFLICT (user1_id, user2_id) DO NOTHING
-        RETURNING id
-      ),
-      inserted AS (
-        INSERT INTO play_calls (sender_id, recipient_id, sport_id, format, context_note, expires_at)
-        SELECT ${senderId}::uuid, ${recipientId}::uuid, ${sportId}, ${format ?? null},
-               ${trimmedNote}, NOW() + (${PLAY_CALL_TTL_MS} * INTERVAL '1 millisecond')
-        WHERE NOT EXISTS (SELECT 1 FROM flipped)
-        RETURNING *
+      INSERT INTO play_calls (sender_id, recipient_id, sport_id, format, context_note, expires_at)
+      SELECT ${senderId}::uuid, ${recipientId}::uuid, ${sportId}, ${format ?? null},
+             ${trimmedNote}, NOW() + (${PLAY_CALL_TTL_MS} * INTERVAL '1 millisecond')
+      WHERE NOT EXISTS (
+        SELECT 1 FROM play_calls
+        WHERE (status = 'accepted' AND sport_id = ${sportId}
+          AND ((sender_id = ${senderId}::uuid AND recipient_id = ${recipientId}::uuid)
+            OR (sender_id = ${recipientId}::uuid AND recipient_id = ${senderId}::uuid)))
+           OR (status = 'pending' AND expires_at > NOW()
+             AND ((sender_id = ${recipientId}::uuid AND recipient_id = ${senderId}::uuid AND sport_id = ${sportId})
+               OR (sender_id = ${senderId}::uuid AND recipient_id = ${recipientId}::uuid AND sport_id = ${sportId})))
       )
-      SELECT 'accepted'::text AS outcome, flipped.*
-      FROM flipped CROSS JOIN (SELECT COUNT(*) FROM connected) connection_write
-      UNION ALL
-      SELECT 'created'::text AS outcome, inserted.* FROM inserted
+      RETURNING *
       `,
     ]);
     const created = createdRows[0];
 
-    if (!created) throw new Error("PLAY_CALL_CREATE_FAILED");
-    const { outcome, ...row } = created;
-    if (outcome === "accepted") {
-      const resolved = await finalizeMutualAcceptance(row, senderId);
-      return formatPlayCall({ ...resolved, sport_name: sportName }, senderId);
+    if (!created) {
+      const hasAccepted = historyRows.some(
+        (row) => row.status === "accepted" && Number(row.sport_id) === sportId,
+      );
+      const hasReversePending = historyRows.some((row) =>
+        row.status === "pending" && row.sender_id === recipientId && row.recipient_id === senderId
+          && Number(row.sport_id) === sportId,
+      );
+      if (hasAccepted) throw new Error("PLAY_CALL_ALREADY_ACCEPTED");
+      if (hasReversePending) throw new Error("PLAY_CALL_REVERSE_PENDING");
+      throw new Error("PLAY_CALL_ALREADY_PENDING");
     }
+    const row = created;
 
     await bestEffort(() => notifyUser(recipientId, {
       type: "play_call_received",
@@ -238,11 +237,9 @@ export const createPlayCall = async (senderId, recipientId, { sportId, format, c
 };
 
 /**
- * Shared by both the reverse-call resolution in createPlayCall AND the
- * defensive reverse-call cleanup in acceptPlayCall (see that function) —
- * one place that creates/reuses exactly one DM and notifies both users,
- * so mutual acceptance behaves identically no matter which path triggered
- * it. `newlyAcceptedRow` must already be in `status = 'accepted'`.
+ * Finalizes the recipient's explicit acceptance by creating/reusing one DM
+ * and notifying the other participant. `newlyAcceptedRow` must already be
+ * in `status = 'accepted'` and have its connection committed.
  */
 const finalizeMutualAcceptance = async (newlyAcceptedRow, accepterActingAsId) => {
   const conversationId = await getOrCreateDmConversation(
@@ -380,11 +377,18 @@ export const acceptPlayCall = async (id, userId) => {
   }
 
   const updated = await sql`
-    WITH accepted AS (
-      UPDATE play_calls
+    WITH pair_lock AS MATERIALIZED (
+      SELECT pg_advisory_xact_lock(hashtextextended(
+        LEAST(${existing.sender_id}::uuid::text, ${existing.recipient_id}::uuid::text) || ':' ||
+        GREATEST(${existing.sender_id}::uuid::text, ${existing.recipient_id}::uuid::text),
+        0
+      ))
+    ), accepted AS (
+      UPDATE play_calls pc
       SET status = 'accepted', accepted_at = NOW(), updated_at = NOW()
-      WHERE id = ${id} AND status = 'pending' AND expires_at > NOW()
-      RETURNING *
+      FROM pair_lock
+      WHERE pc.id = ${id} AND pc.status = 'pending' AND pc.expires_at > NOW()
+      RETURNING pc.*
     ),
     connected AS (
       INSERT INTO player_connections (user1_id, user2_id, initiator_id)

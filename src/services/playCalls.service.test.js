@@ -11,7 +11,7 @@ let getPlayCallByConversationId, linkPlayCallToMatch;
 let acceptPlayCall, declinePlayCall, withdrawPlayCall;
 let createBlock, removeBlock, getBlockStatus;
 let getPublicProfile;
-let createMatch, cancelMatch;
+let createMatch, createMatchFromPlayCall, cancelMatch;
 let getUserConnections;
 let dbReachable = true;
 
@@ -36,7 +36,7 @@ if (dbReachable) {
   } = await import("./playCalls.service.js"));
   ({ createBlock, removeBlock, getBlockStatus } = await import("./blocks.service.js"));
   ({ getPublicProfile } = await import("./profile.services.js"));
-  ({ createMatch, cancelMatch } = await import("./matches.service.js"));
+  ({ createMatch, createMatchFromPlayCall, cancelMatch } = await import("./matches.service.js"));
   ({ getUserConnections } = await import("./discover.service.js"));
 }
 
@@ -146,23 +146,29 @@ test("6. recipient has blocked sender rejects the call", async (t) => {
   await removeBlock(p2, p1);
 });
 
-test("7. duplicate pending Play Call (same sender/recipient/sport) is rejected", async (t) => {
+test("7. active same-sport pending calls are rejected, while another same-direction sport is allowed", async (t) => {
   if (!dbReachable) return t.skip("DB not reachable");
   await createPlayCall(p1, p2, { sportId: badmintonSportId });
   await assert.rejects(
     () => createPlayCall(p1, p2, { sportId: badmintonSportId }),
     /PLAY_CALL_ALREADY_PENDING/,
   );
+  await sql`INSERT INTO user_sports (user_id, sport_id) VALUES (${p1}, ${tennisSportId}) ON CONFLICT DO NOTHING`;
+  const otherSport = await createPlayCall(p1, p2, { sportId: tennisSportId });
+  assert.equal(otherSport.status, "pending");
+  await assert.rejects(() => createPlayCall(p2, p1, { sportId: badmintonSportId }), /PLAY_CALL_REVERSE_PENDING/);
+  await sql`DELETE FROM user_sports WHERE user_id = ${p1} AND sport_id = ${tennisSportId}`;
 });
 
-test("8. reverse-direction call resolves into one mutual accepted connection, not two pending rows", async (t) => {
+test("8. reverse-direction send is rejected; recipient accepts the original call to establish a connection", async (t) => {
   if (!dbReachable) return t.skip("DB not reachable");
   const first = await createPlayCall(p1, p2, { sportId: badmintonSportId });
   assert.equal(first.status, "pending");
 
-  const second = await createPlayCall(p2, p1, { sportId: badmintonSportId });
-  assert.equal(second.status, "accepted");
-  assert.ok(second.conversationId);
+  await assert.rejects(() => createPlayCall(p2, p1, { sportId: badmintonSportId }), /PLAY_CALL_REVERSE_PENDING/);
+  const accepted = await acceptPlayCall(first.id, p2);
+  assert.equal(accepted.status, "accepted");
+  assert.ok(accepted.conversationId);
 
   const incoming = await listIncomingPlayCalls(p1);
   const outgoing = await listOutgoingPlayCalls(p1);
@@ -444,21 +450,63 @@ test("29. blocking prevents future Play Calls", async (t) => {
   await removeBlock(p1, p2);
 });
 
-test("30. historical withdrawn/declined records are preserved, never deleted", async (t) => {
+test("30. withdrawn and declined calls keep history and allow eligible retries", async (t) => {
   if (!dbReachable) return t.skip("DB not reachable");
   const pc1 = await createPlayCall(p1, p2, { sportId: badmintonSportId });
   await withdrawPlayCall(pc1.id, p1);
 
-  // p1 needs tennis in user_sports since p1 is the SENDER of this second call.
   await sql`INSERT INTO user_sports (user_id, sport_id) VALUES (${p1}, ${tennisSportId}) ON CONFLICT DO NOTHING`;
-  const pc2 = await createPlayCall(p1, p2, { sportId: tennisSportId });
-  await declinePlayCall(pc2.id, p2);
+  const differentSport = await createPlayCall(p1, p2, { sportId: tennisSportId });
+  await withdrawPlayCall(differentSport.id, p1);
+  const sameSportRetry = await createPlayCall(p1, p2, { sportId: badmintonSportId });
+  assert.equal(sameSportRetry.status, "pending");
 
-  const rows = await sql`SELECT id, status FROM play_calls WHERE id IN (${pc1.id}, ${pc2.id})`;
-  assert.equal(rows.length, 2);
-  assert.ok(rows.every((r) => ["withdrawn", "declined"].includes(r.status)));
+  const rows = await sql`SELECT id, status FROM play_calls WHERE id = ${pc1.id}`;
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].status, "withdrawn");
 
+  const declined = await createPlayCall(p1, p3, { sportId: badmintonSportId });
+  await declinePlayCall(declined.id, p3);
+  const declinedRetry = await createPlayCall(p1, p3, { sportId: badmintonSportId });
+  assert.equal(declinedRetry.status, "pending");
   await sql`DELETE FROM user_sports WHERE user_id = ${p1} AND sport_id = ${tennisSportId}`;
+});
+
+test("accepted history blocks the same sport but allows another sport", async (t) => {
+  if (!dbReachable) return t.skip("DB not reachable");
+  const accepted = await createPlayCall(p1, p2, { sportId: badmintonSportId });
+  await acceptPlayCall(accepted.id, p2);
+  await assert.rejects(
+    () => createPlayCall(p2, p1, { sportId: badmintonSportId }),
+    /PLAY_CALL_ALREADY_ACCEPTED/,
+  );
+  await sql`INSERT INTO user_sports (user_id, sport_id) VALUES (${p1}, ${tennisSportId}) ON CONFLICT DO NOTHING`;
+  const differentSport = await createPlayCall(p1, p2, { sportId: tennisSportId });
+  assert.equal(differentSport.status, "pending");
+  await sql`DELETE FROM user_sports WHERE user_id = ${p1} AND sport_id = ${tennisSportId}`;
+});
+
+test("reverse pending blocks the same sport but allows a different sport", async (t) => {
+  if (!dbReachable) return t.skip("DB not reachable");
+  await sql`INSERT INTO user_sports (user_id, sport_id) VALUES (${p1}, ${tennisSportId}), (${p2}, ${tennisSportId}) ON CONFLICT DO NOTHING`;
+  const badminton = await createPlayCall(p2, p1, { sportId: badmintonSportId });
+  await assert.rejects(() => createPlayCall(p1, p2, { sportId: badmintonSportId }), /PLAY_CALL_REVERSE_PENDING/);
+  const tennis = await createPlayCall(p1, p2, { sportId: tennisSportId });
+  assert.equal(badminton.status, "pending");
+  assert.equal(tennis.status, "pending");
+  await sql`DELETE FROM user_sports WHERE user_id = ${p1} AND sport_id = ${tennisSportId}`;
+  await sql`DELETE FROM user_sports WHERE user_id = ${p2} AND sport_id = ${tennisSportId}`;
+});
+
+test("expired pending calls are marked expired and can be retried", async (t) => {
+  if (!dbReachable) return t.skip("DB not reachable");
+
+  const expired = await createPlayCall(p1, p3, { sportId: badmintonSportId });
+  await sql`UPDATE play_calls SET expires_at = NOW() - INTERVAL '1 minute' WHERE id = ${expired.id}`;
+  const retry = await createPlayCall(p1, p3, { sportId: badmintonSportId });
+  assert.equal(retry.status, "pending");
+  const old = (await sql`SELECT status FROM play_calls WHERE id = ${expired.id}`)[0];
+  assert.equal(old.status, "expired");
 });
 
 // ─── 31-32: validation ──────────────────────────────────────────────────
@@ -647,6 +695,80 @@ test("42. a still-pending Play Call cannot be linked to a match", async (t) => {
   await assert.rejects(() => linkPlayCallToMatch(pc.id, p1, match.id), /PLAY_CALL_NOT_ACCEPTED/);
 });
 
+test("accepted Play Call creates and links a flexible-time match without a start time", async (t) => {
+  if (!dbReachable) return t.skip("DB not reachable");
+  const pc = await createPlayCall(p1, p2, { sportId: badmintonSportId, format: "singles" });
+  await acceptPlayCall(pc.id, p2);
+  const match = await createMatchFromPlayCall(pc.id, p1, {
+    title: "Badminton with a connection",
+    matchDate: "2027-01-20",
+    startTime: null,
+    endTime: null,
+    timeFlexible: true,
+    maxPlayers: 2,
+    skillLevel: "intermediate",
+    depositAmount: 0,
+    visibility: "public",
+    city: "Pune",
+  });
+  assert.ok(match.id);
+  assert.equal(match.sportId, badmintonSportId);
+  assert.equal(match.format, "singles");
+  assert.equal(match.startTime, null);
+  assert.equal(match.timeFlexible, true);
+  assert.equal(match.currentPlayers, 2);
+  assert.equal(match.status, "full");
+  assert.equal(match.playCallRecipientId, p2);
+  const call = (await sql`SELECT match_id FROM play_calls WHERE id = ${pc.id}`)[0];
+  assert.equal(call.match_id, match.id);
+  const participants = await sql`
+    SELECT requester_id FROM match_join_requests
+    WHERE match_id = ${match.id} AND requester_id = ${p2} AND status = 'accepted'
+  `;
+  assert.equal(participants.length, 1);
+  await assert.rejects(
+    () => createMatchFromPlayCall(pc.id, p1, { matchDate: "2027-01-20", startTime: "10:00", maxPlayers: 2 }),
+    /PLAY_CALL_MATCH_ALREADY_CREATED/,
+  );
+});
+
+test("creating a match from a Play Call rejects missing, unauthorized, and pending calls", async (t) => {
+  if (!dbReachable) return t.skip("DB not reachable");
+  const pc = await createPlayCall(p1, p2, { sportId: badmintonSportId });
+  const details = { matchDate: "2027-01-20", startTime: "10:00", maxPlayers: 2 };
+  await assert.rejects(
+    () => createMatchFromPlayCall("cccc0000-0000-0000-0000-000000000000", p1, details),
+    /PLAY_CALL_NOT_ACCESSIBLE/,
+  );
+  await assert.rejects(() => createMatchFromPlayCall(pc.id, outsider, details), /NOT_PLAY_CALL_SENDER/);
+  await assert.rejects(() => createMatchFromPlayCall(pc.id, p1, details), /PLAY_CALL_NOT_ACCEPTED/);
+});
+
+test("creating a match from an accepted Play Call rejects a past start", async (t) => {
+  if (!dbReachable) return t.skip("DB not reachable");
+  const pc = await createPlayCall(p1, p2, { sportId: badmintonSportId });
+  await acceptPlayCall(pc.id, p2);
+  await assert.rejects(
+    () => createMatchFromPlayCall(pc.id, p1, {
+      matchDate: "2000-01-01",
+      startTime: "10:00",
+      endTime: "11:00",
+      maxPlayers: 2,
+    }),
+    /MATCH_START_IN_PAST/,
+  );
+  await assert.rejects(
+    () => createMatchFromPlayCall(pc.id, p1, {
+      matchDate: "2027-01-20",
+      startTime: "10:00",
+      endTime: "11:00",
+      maxPlayers: 2,
+      visibility: "group_only",
+    }),
+    /PLAY_CALL_GROUP_VISIBILITY_UNAVAILABLE/,
+  );
+});
+
 test("43. only the match's own creator can link it, even if they are a Play Call participant", async (t) => {
   if (!dbReachable) return t.skip("DB not reachable");
   const pc = await createPlayCall(p1, p2, { sportId: badmintonSportId });
@@ -722,13 +844,15 @@ test("48. reading an accepted call repairs a missing planning conversation link"
   assert.equal(row.conversation_id, accepted.conversationId);
 });
 
-test("49. simultaneous reciprocal creates resolve to one accepted Play Call", async (t) => {
+test("49. simultaneous reciprocal creates leave only one pending Play Call and do not accept it", async (t) => {
   if (!dbReachable) return t.skip("DB not reachable");
-  const results = await Promise.all([
+  const results = await Promise.allSettled([
     createPlayCall(p1, p2, { sportId: badmintonSportId }),
     createPlayCall(p2, p1, { sportId: badmintonSportId }),
   ]);
-  assert.deepEqual(results.map((call) => call.status).sort(), ["accepted", "pending"]);
+  assert.equal(results.filter((result) => result.status === "fulfilled").length, 1);
+  assert.equal(results.filter((result) => result.status === "rejected").length, 1);
+  assert.match(results.find((result) => result.status === "rejected").reason.message, /PLAY_CALL_(REVERSE_PENDING|ALREADY_PENDING)/);
   const rows = await sql`
     SELECT status, conversation_id FROM play_calls
     WHERE sport_id = ${badmintonSportId}
@@ -736,6 +860,22 @@ test("49. simultaneous reciprocal creates resolve to one accepted Play Call", as
         OR (sender_id = ${p2} AND recipient_id = ${p1}))
   `;
   assert.equal(rows.length, 1);
-  assert.equal(rows[0].status, "accepted");
-  assert.ok(rows[0].conversation_id);
+  assert.equal(rows[0].status, "pending");
+  assert.equal(rows[0].conversation_id, null);
+});
+
+test("50. simultaneous same-direction same-sport creates insert exactly one pending Play Call", async (t) => {
+  if (!dbReachable) return t.skip("DB not reachable");
+  const results = await Promise.allSettled([
+    createPlayCall(p1, p2, { sportId: badmintonSportId }),
+    createPlayCall(p1, p2, { sportId: badmintonSportId }),
+  ]);
+  assert.equal(results.filter((result) => result.status === "fulfilled").length, 1);
+  assert.equal(results.filter((result) => result.status === "rejected").length, 1);
+  assert.match(results.find((result) => result.status === "rejected").reason.message, /PLAY_CALL_ALREADY_PENDING/);
+  const rows = await sql`
+    SELECT id, status FROM play_calls
+    WHERE sender_id = ${p1} AND recipient_id = ${p2} AND sport_id = ${badmintonSportId} AND status = 'pending'
+  `;
+  assert.equal(rows.length, 1);
 });

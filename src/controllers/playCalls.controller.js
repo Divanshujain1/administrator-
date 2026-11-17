@@ -10,9 +10,11 @@ import {
   linkPlayCallToMatch as linkPlayCallToMatchService,
 } from "../services/playCalls.service.js";
 import { sendUnexpectedError } from "../utils/errorResponse.js";
+import { createMatchFromPlayCall as createMatchFromPlayCallService } from "../services/matches.service.js";
 import { isPlayCallUuid, parsePlayCallSportId } from "../utils/playCalls.validation.js";
 import { getIO } from "../config/socket.js";
 import { emitPlayCallChanged } from "../socket/realtimeEvents.js";
+import { notifyUser } from "../utils/notify.js";
 
 const emitPlayCallChangeBestEffort = (actorId, playCall) => {
   try {
@@ -40,6 +42,14 @@ const KNOWN_ERROR = {
     409,
     "You already have a pending Play Call with this player for this sport",
   ],
+  PLAY_CALL_ALREADY_ACCEPTED: [
+    409,
+    "You are already connected through an accepted Play Call.",
+  ],
+  PLAY_CALL_REVERSE_PENDING: [
+    409,
+    "This player already has a pending Play Call to you. Respond to that request first.",
+  ],
   PLAY_CALL_NOT_ACCESSIBLE: [404, "Play Call not found"],
   NOT_PLAY_CALL_RECIPIENT: [403, "This Play Call isn't addressed to you"],
   NOT_PLAY_CALL_SENDER: [403, "Only the sender can withdraw a Play Call"],
@@ -51,6 +61,23 @@ const KNOWN_ERROR = {
   MATCH_CANCELLED: [400, "A cancelled match cannot be linked to a Play Call"],
   MATCH_SPORT_MISMATCH: [400, "The linked match must use the Play Call sport"],
   PLAY_CALL_ALREADY_LINKED: [409, "This Play Call is already linked to a different match"],
+  PLAY_CALL_NOT_CREATABLE: [409, "This Play Call cannot create a match"],
+  PLAY_CALL_MATCH_ALREADY_CREATED: [409, "A match has already been created from this Play Call"],
+  INVALID_MAX_PLAYERS: [400, "Maximum players must be at least 2"],
+  INVALID_DEPOSIT_AMOUNT: [400, "Deposit amount must be a valid non-negative INR amount"],
+  INVALID_SKILL_LEVEL: [400, "Invalid skill level"],
+  INVALID_MATCH_TYPE: [400, "Invalid match type"],
+  INVALID_VISIBILITY: [400, "Invalid visibility"],
+  PLAY_CALL_GROUP_VISIBILITY_UNAVAILABLE: [400, "Group-only visibility requires selecting a group"],
+  INVALID_MATCH_DATE: [400, "A valid match date is required"],
+  MATCH_START_IN_PAST: [400, "Match date and start time must be in the future"],
+  START_TIME_REQUIRED: [400, "Start time is required unless match time is flexible"],
+  CITY_TOO_LONG: [400, "City must be 100 characters or fewer"],
+  LOCATION_TOO_LONG: [400, "Location must be 250 characters or fewer"],
+  TITLE_TOO_LONG: [400, "Match title must be 120 characters or fewer"],
+  INVALID_TIME_FORMAT: [400, "Enter a valid start and end time"],
+  END_NOT_AFTER_START: [400, "End time must be later than start time"],
+  DURATION_TOO_SHORT: [400, "Match duration is too short for this sport"],
 };
 
 const handleKnownOrUnexpected = (res, err, context, fallback) => {
@@ -221,6 +248,36 @@ export const linkPlayCallToMatch = async (req, res) => {
       err,
       "Link Play Call to match error",
       "Failed to link Play Call to match",
+    );
+  }
+};
+
+/** POST /play-calls/:id/create-match — sender-only, atomic create and link. */
+export const createMatchFromPlayCall = async (req, res) => {
+  const { id } = req.params;
+  if (!isPlayCallUuid(id)) return invalidId(res);
+  try {
+    const match = await createMatchFromPlayCallService(id, req.userId, req.body || {});
+    const { playCallRecipientId, ...publicMatch } = match;
+    try {
+      await notifyUser(playCallRecipientId, {
+        type: "match_updated",
+        title: "Your Play Call is now a match",
+        message: "A match was created from the Play Call you accepted.",
+        referenceId: match.id,
+        referenceType: "match",
+        actorId: req.userId,
+      });
+    } catch (notificationError) {
+      console.error("Play Call match notification failed:", notificationError?.message || "unknown error");
+    }
+    return res.status(201).json({ match: publicMatch });
+  } catch (err) {
+    return handleKnownOrUnexpected(
+      res,
+      err,
+      "Create match from Play Call error",
+      "Failed to create match",
     );
   }
 };
