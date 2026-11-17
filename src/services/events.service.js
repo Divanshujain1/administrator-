@@ -1186,7 +1186,7 @@ export const registerForEvent = async (userId, eventId, role = "player", details
     // viewer → player upgrade
     const upgraded = await sql`
       WITH locked AS (
-        SELECT id, capacity, status, event_date
+        SELECT id, capacity, status, event_date, fee_inr
         FROM events
         WHERE id = ${eventId}::uuid
         FOR UPDATE
@@ -1201,7 +1201,7 @@ export const registerForEvent = async (userId, eventId, role = "player", details
         UPDATE event_registrations er
         SET role = 'player', full_name = ${fullName}, phone = ${phone}, email = ${email},
             emergency_contact = ${emergencyContact}, notes = ${notes}, consent_accepted = TRUE,
-            payment_status = CASE WHEN ${raw.fee_inr} <= 0 THEN 'not_required' ELSE 'pending' END,
+            payment_status = CASE WHEN l.fee_inr <= 0 THEN 'not_required' ELSE 'pending' END,
             updated_at = NOW()
         FROM locked l, player_count pc
         WHERE er.id = ${existing.id}::uuid
@@ -1245,7 +1245,7 @@ export const registerForEvent = async (userId, eventId, role = "player", details
   // Fresh registration
   const inserted = await sql`
     WITH locked AS (
-      SELECT id, capacity, status, event_date
+      SELECT id, capacity, status, event_date, fee_inr
       FROM events
       WHERE id = ${eventId}::uuid
       FOR UPDATE
@@ -1263,7 +1263,7 @@ export const registerForEvent = async (userId, eventId, role = "player", details
     )
     SELECT l.id, ${userId}::uuid, ${role}, ${fullName}, ${phone}, ${email},
            ${emergencyContact}, ${notes}, TRUE,
-           CASE WHEN ${role} = 'viewer' OR ${raw.fee_inr} <= 0 THEN 'not_required' ELSE 'pending' END
+           CASE WHEN ${role} = 'viewer' OR l.fee_inr <= 0 THEN 'not_required' ELSE 'pending' END
       FROM locked l, player_count pc
       WHERE l.status <> 'cancelled'
         AND l.event_date >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date
