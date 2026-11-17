@@ -9,6 +9,7 @@ import {
   useState,
   type KeyboardEvent,
 } from "react";
+import { createPortal } from "react-dom";
 import styles from "./FilterDropdown.module.css";
 
 export type FilterDropdownOption = {
@@ -29,6 +30,8 @@ type FilterDropdownProps = {
   highlightSelected?: boolean;
   /** Flip above the trigger when there is insufficient room below. */
   flipOnOverflow?: boolean;
+  /** Render the list outside clipping ancestors, positioned against the trigger. */
+  portal?: boolean;
   /** Shown when value is empty or not in options. */
   placeholder?: string;
 };
@@ -85,10 +88,14 @@ export default function FilterDropdown({
   wide = false,
   highlightSelected = false,
   flipOnOverflow = false,
+  portal = false,
   placeholder = "Select an option",
 }: FilterDropdownProps) {
   const [open, setOpen] = useState(false);
+  const [renderList, setRenderList] = useState(false);
   const [openAbove, setOpenAbove] = useState(false);
+  const [portalPosition, setPortalPosition] = useState<{ top: number; left: number; width: number; maxHeight: number } | null>(null);
+  const closeTimerRef = useRef<number | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
@@ -106,13 +113,14 @@ export default function FilterDropdown({
 
     function handlePointerDown(event: PointerEvent) {
       if (!rootRef.current?.contains(event.target as Node)) {
-        setOpen(false);
+        if (listRef.current?.contains(event.target as Node)) return;
+        closeList();
       }
     }
 
     function handleKeyDown(event: globalThis.KeyboardEvent) {
       if (event.key === "Escape") {
-        setOpen(false);
+        closeList();
         triggerRef.current?.focus();
       }
     }
@@ -133,7 +141,7 @@ export default function FilterDropdown({
   }, [open, selectedIndex]);
 
   const updateOpenPlacement = useCallback(() => {
-    if (!flipOnOverflow || !rootRef.current) {
+    if ((!flipOnOverflow && !portal) || !rootRef.current) {
       setOpenAbove(false);
       return;
     }
@@ -147,17 +155,42 @@ export default function FilterDropdown({
       window.innerHeight * 0.55,
     );
 
-    setOpenAbove(spaceBelow < expectedHeight && spaceAbove > spaceBelow);
-  }, [flipOnOverflow, options.length]);
+    const above = spaceBelow < expectedHeight && spaceAbove > spaceBelow;
+    setOpenAbove(above);
+    if (portal) {
+      const available = above ? spaceAbove : spaceBelow;
+      const maxHeight = Math.max(0, Math.min(expectedHeight, available));
+      const width = Math.min(Math.max(bounds.width, listRef.current?.scrollWidth ?? 0), window.innerWidth - 32);
+      setPortalPosition({
+        top: above ? Math.max(8, bounds.top - maxHeight - 6) : bounds.bottom + 6,
+        left: Math.max(16, Math.min(bounds.left, window.innerWidth - width - 16)),
+        width,
+        maxHeight,
+      });
+    }
+  }, [flipOnOverflow, options.length, portal]);
+
+  function closeList() {
+    setOpen(false);
+    if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
+    closeTimerRef.current = window.setTimeout(() => {
+      setRenderList(false);
+      setPortalPosition(null);
+      closeTimerRef.current = null;
+    }, 150);
+  }
 
   function openList() {
     if (disabled) return;
+    if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
+    closeTimerRef.current = null;
     updateOpenPlacement();
+    setRenderList(true);
     setOpen(true);
   }
 
   useEffect(() => {
-    if (!open || !flipOnOverflow) return;
+    if (!open || (!flipOnOverflow && !portal)) return;
 
     function handleViewportChange() {
       updateOpenPlacement();
@@ -169,11 +202,15 @@ export default function FilterDropdown({
       window.removeEventListener("resize", handleViewportChange);
       window.removeEventListener("scroll", handleViewportChange, true);
     };
-  }, [flipOnOverflow, open, updateOpenPlacement]);
+  }, [flipOnOverflow, open, portal, updateOpenPlacement]);
+
+  useEffect(() => () => {
+    if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
+  }, []);
 
   function chooseOption(option: FilterDropdownOption) {
     onChange(option.value);
-    setOpen(false);
+    closeList();
     triggerRef.current?.focus();
   }
 
@@ -204,7 +241,7 @@ export default function FilterDropdown({
         nextIndex = options.length - 1;
         break;
       case "Tab":
-        setOpen(false);
+        closeList();
         return;
       default:
         return;
@@ -225,6 +262,54 @@ export default function FilterDropdown({
     }
   }
 
+  const dropdownList = renderList ? (
+    <ul
+      ref={listRef}
+      id={listId}
+      className={`${styles.list}${openAbove && !portal ? ` ${styles.listAbove}` : ""}${open ? ` ${styles.listOpen}` : ` ${styles.listClosing}`}`}
+      style={portal && portalPosition ? {
+        position: "fixed",
+        top: portalPosition.top,
+        left: portalPosition.left,
+        width: portalPosition.width,
+        minWidth: portalPosition.width,
+        maxWidth: "calc(100vw - 32px)",
+        maxHeight: portalPosition.maxHeight,
+        zIndex: 1300,
+      } : undefined}
+      role="listbox"
+      aria-label={label}
+      aria-hidden={!open}
+      data-location-dropdown={portal ? "true" : undefined}
+      onKeyDown={handleListKeyDown}
+    >
+      {options.map((option, index) => {
+        const selected = option.value === value;
+
+        return (
+          <li key={option.value}>
+            <button
+              ref={(element) => {
+                optionRefs.current[index] = element;
+              }}
+              type="button"
+              role="option"
+              aria-selected={selected}
+              tabIndex={open ? 0 : -1}
+              className={`${styles.option}${
+                selected ? ` ${styles.optionSelected}` : ""
+              }${selected && highlightSelected ? ` ${styles.optionHighlighted}` : ""}`}
+              onClick={() => chooseOption(option)}
+            >
+              <span>{option.label}</span>
+              {selected ? <CheckIcon /> : null}
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  ) : null;
+
   return (
     <div
       ref={rootRef}
@@ -241,7 +326,7 @@ export default function FilterDropdown({
         aria-expanded={open}
         aria-controls={listId}
         disabled={disabled}
-        onClick={() => (open ? setOpen(false) : openList())}
+        onClick={() => (open ? closeList() : openList())}
         onKeyDown={handleTriggerKeyDown}
       >
         <span
@@ -254,40 +339,9 @@ export default function FilterDropdown({
         <ChevronIcon open={open} />
       </button>
 
-      {open && (
-        <ul
-          ref={listRef}
-          id={listId}
-          className={`${styles.list}${openAbove ? ` ${styles.listAbove}` : ""}`}
-          role="listbox"
-          aria-label={label}
-          onKeyDown={handleListKeyDown}
-        >
-          {options.map((option, index) => {
-            const selected = option.value === value;
-
-            return (
-              <li key={option.value}>
-                <button
-                  ref={(element) => {
-                    optionRefs.current[index] = element;
-                  }}
-                  type="button"
-                  role="option"
-                  aria-selected={selected}
-                  className={`${styles.option}${
-                    selected ? ` ${styles.optionSelected}` : ""
-                  }${selected && highlightSelected ? ` ${styles.optionHighlighted}` : ""}`}
-                  onClick={() => chooseOption(option)}
-                >
-                  <span>{option.label}</span>
-                  {selected ? <CheckIcon /> : null}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+      {portal && dropdownList && typeof document !== "undefined"
+        ? createPortal(dropdownList, document.body)
+        : dropdownList}
     </div>
   );
 }

@@ -27,7 +27,7 @@ type Match = {
   title: string;
   matchType: string;
   matchDate: string;
-  startTime: string;
+  startTime: string | null;
   endTime: string | null;
   timeFlexible: boolean;
   maxPlayers: number;
@@ -1096,7 +1096,7 @@ async function handleSaveAttendance() {
   <div className="match-info-item">
     <span>Time</span>
     <strong>
-      {formatTime(match.startTime)} – {formatTime(match.endTime)}
+      {match.startTime ? `${formatTime(match.startTime)}${match.endTime ? ` – ${formatTime(match.endTime)}` : ""}` : "Flexible time"}
     </strong>
   </div>
 

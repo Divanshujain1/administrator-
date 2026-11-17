@@ -1,10 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ThemeSelect } from "@/components/account/editors";
 import { ApiError } from "@/lib/api";
-import { createPlayCall, SPORT_FORMATS } from "@/lib/people";
+import { createPlayCall, selectedPlayCallSportName, SPORT_FORMATS } from "@/lib/people";
 import { fetchSports, type SportOption } from "@/lib/profile";
 
 export default function PlayCallSheet({
@@ -31,6 +31,7 @@ export default function PlayCallSheet({
   const [format, setFormat] = useState("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const submittingRef = useRef(false);
   const [error, setError] = useState("");
   const [catalogError, setCatalogError] = useState("");
 
@@ -38,11 +39,11 @@ export default function PlayCallSheet({
     () => [...new Set(mySports.filter((name) => theirSports.includes(name)))].sort(),
     [mySports, theirSports],
   );
-  const selectedSport = shared.includes(sportName) ? sportName : shared[0] || "";
+  const selectedSport = selectedPlayCallSportName(shared, sportName);
   const formats = useMemo(() => SPORT_FORMATS[selectedSport] || [], [selectedSport]);
 
   const closeSheet = useCallback(() => {
-    if (busy) return;
+    if (busy || submittingRef.current) return;
     setError("");
     setCatalogError("");
     setNote("");
@@ -89,7 +90,7 @@ export default function PlayCallSheet({
   if (!open || typeof document === "undefined") return null;
 
   async function submit() {
-    if (busy) return;
+    if (submittingRef.current) return;
     if (!shared.includes(selectedSport)) {
       setError("You and this player need to share a sport before sending a Play Call.");
       return;
@@ -99,29 +100,42 @@ export default function PlayCallSheet({
       setError("Pick a sport to play.");
       return;
     }
+    submittingRef.current = true;
     setBusy(true);
     setError("");
     try {
-      await createPlayCall(token, {
+      const playCall = await createPlayCall(token, {
         recipientId,
         sportId: sport.id,
         format: format || undefined,
         contextNote: note.trim() || undefined,
       });
+      if (!playCall?.id) throw new Error("The server did not confirm the Play Call. Please retry.");
       onSent();
       setError("");
       setCatalogError("");
       setNote("");
       setFormat("");
       setSportName("");
-      setBusy(false);
       onClose();
     } catch (err) {
-      if (err instanceof ApiError && err.status === 409) {
-        setError("Play Call already sent.");
+      if (err instanceof ApiError && err.status === 401) {
+        setError("Your session expired. Sign in again, then retry.");
+      } else if (err instanceof ApiError && err.status === 404) {
+        setError("This player is no longer available. Refresh Discover and try again.");
+      } else if (err instanceof ApiError && err.status === 409) {
+        setError(err.message || "A Play Call already exists with this player. Open Play Calls to review it.");
+      } else if (err instanceof ApiError && err.status === 429) {
+        setError("Too many Play Calls were sent. Wait a moment, then retry.");
+      } else if (err instanceof ApiError && err.status === 403) {
+        setError("You can’t send a Play Call to this player.");
+      } else if (err instanceof ApiError && err.status === 408) {
+        setError("The request timed out. Check your connection and retry.");
       } else {
-        setError(err instanceof Error ? err.message : "Couldn't send Play Call");
+        setError(err instanceof Error ? err.message : "Couldn't send the Play Call. Check your connection and retry.");
       }
+    } finally {
+      submittingRef.current = false;
       setBusy(false);
     }
   }
@@ -189,7 +203,7 @@ export default function PlayCallSheet({
             <button type="button" className="btn btn-ghost" onClick={closeSheet} disabled={busy}>
               Cancel
             </button>
-            <button type="button" className="btn btn-primary" onClick={() => void submit()} disabled={busy || !sportName || shared.length === 0 || !catalog.length}>
+            <button type="button" className="btn btn-primary" onClick={() => void submit()} disabled={busy || !selectedSport || shared.length === 0 || !catalog.length} aria-busy={busy}>
               {busy ? "Sending…" : "Send Play Call"}
             </button>
           </div>

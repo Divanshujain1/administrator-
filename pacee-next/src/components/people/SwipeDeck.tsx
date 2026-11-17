@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import PlayerCard from "@/components/people/PlayerCard";
 import type { DiscoverPlayer } from "@/lib/people";
 
@@ -81,7 +81,9 @@ export default function SwipeDeck({
   const pendingOffsetRef = useRef<{ x: number; y: number } | null>(null);
   const exitTokenRef = useRef(0);
 
-  offsetRef.current = offset;
+  useLayoutEffect(() => {
+    offsetRef.current = offset;
+  }, [offset]);
 
   const locked = animating;
   const current = exiting ?? players[index] ?? null;
@@ -204,6 +206,11 @@ export default function SwipeDeck({
         return;
       }
 
+      if (direction === "play") {
+        onPlay(current);
+        return;
+      }
+
       await animateOut(direction, current);
     },
     [
@@ -212,6 +219,7 @@ export default function SwipeDeck({
       current,
       exiting,
       locked,
+      onPlay,
       onBlockedPlay,
       snapBack,
     ],
@@ -352,10 +360,10 @@ function onPointerDown(event: React.PointerEvent) {
         <div className="people-stage people-stage-wide">
           <div className="people-stage-board">
             <div className="people-deck-empty">
-              <h3>No more players nearby</h3>
+              <h3>No more players to show</h3>
 
               <p>
-                Check back soon, or refresh to see if anyone new showed up.
+                You’ve reached the end of this set. Load more eligible players, or choose another city above.
               </p>
 
               <button
@@ -363,7 +371,7 @@ function onPointerDown(event: React.PointerEvent) {
                 className="btn btn-primary"
                 onClick={onRefresh}
               >
-                Refresh
+                Show more players
               </button>
             </div>
           </div>
@@ -529,6 +537,7 @@ function onPointerDown(event: React.PointerEvent) {
             <button
               type="button"
               className="btn btn-ghost"
+              title="Undo the latest skip in this set. Loading more players ends this undo window."
               disabled={!canUndo || locked}
               onClick={() => void onUndo()}
             >
@@ -568,6 +577,7 @@ function onPointerDown(event: React.PointerEvent) {
           type="button"
           className="people-action undo"
           aria-label="Undo"
+          title="Undo the latest skip in this set. Loading more players ends this undo window."
           disabled={!canUndo || locked}
           onClick={() => void onUndo()}
         >
@@ -600,8 +610,8 @@ function onPointerDown(event: React.PointerEvent) {
 
       <p className="people-hint">
         {canPlay
-          ? "Drag the card, or use ← Skip · → Play Call · Backspace Undo"
-          : "No shared sport — open their profile to pick one, or skip"}
+          ? "Drag to skip or open a Play Call. Undo the latest skip before loading another set."
+          : "No shared sport — open their profile to pick one, or skip. Undo is available until you load another set."}
       </p>
 
       <style jsx global>{`

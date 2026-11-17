@@ -3,6 +3,7 @@ import type { Connection } from "@/lib/profile";
 
 export type DiscoverPlayer = {
   id: string;
+  photoURL?: string | null;
   displayName: string;
   firstName?: string | null;
   age: number | null;
@@ -11,11 +12,23 @@ export type DiscoverPlayer = {
   sharedSports: number;
   sports: string[];
   bio: string;
-  reliabilityScore: number;
-  respectScore: number;
-  matchesPlayed: number;
+  reliabilityScore: number | null;
+  respectScore: number | null;
+  matchesPlayed: number | null;
   skillLevel: string;
 };
+
+export function rankDiscoverPlayersByDistance<T extends { distance: number | null }>(
+  players: T[],
+  nearby: boolean,
+): T[] {
+  if (!nearby) return players;
+  return [...players].sort((left, right) => {
+    if (left.distance == null) return right.distance == null ? 0 : 1;
+    if (right.distance == null) return -1;
+    return left.distance - right.distance;
+  });
+}
 
 export type PublicProfile = {
   id: string;
@@ -114,6 +127,10 @@ export function sharedSportName(mySports: string[], theirSports: string[]): stri
   return mySports.filter((name) => theirs.has(name)).sort()[0] ?? null;
 }
 
+export function selectedPlayCallSportName(sharedSports: string[], selected: string): string {
+  return sharedSports.includes(selected) ? selected : sharedSports[0] || "";
+}
+
 export function playCallOther(call: PlayCall): PlayCallPerson | null {
   return call.sender || call.recipient || null;
 }
@@ -138,7 +155,21 @@ export function avatarGradient(seed: string) {
   return AVATAR_GRADIENTS[Math.abs(hash) % AVATAR_GRADIENTS.length];
 }
 
-export function fetchDiscoverPlayers(token: string, opts?: { city?: string }) {
+export function fetchDiscoverPlayers(
+  token: string,
+  opts?: { city?: string; coords?: { lat: number; lng: number } | null },
+) {
+  if (opts?.coords) {
+    // Round to ~100 m before sending. The backend uses these transient values
+    // only to calculate distance and never stores or returns raw coordinates.
+    const lat = Math.round(opts.coords.lat * 1000) / 1000;
+    const lng = Math.round(opts.coords.lng * 1000) / 1000;
+    return api<{ players: DiscoverPlayer[] }>("/api/v1/discover/players/session", {
+      method: "POST",
+      token,
+      body: { city: opts.city?.trim() || null, lat, lng },
+    }).then((data) => data.players);
+  }
   const params = new URLSearchParams();
   if (opts?.city?.trim()) params.set("city", opts.city.trim());
   const qs = params.toString();
@@ -199,6 +230,18 @@ export function fetchPlayCall(token: string, id: string) {
   return api<{ playCall: PlayCall }>(`/api/v1/play-calls/${id}`, { token }).then((data) => data.playCall);
 }
 
+export function createMatchFromPlayCall(
+  token: string,
+  playCallId: string,
+  body: Record<string, unknown>,
+) {
+  return api<{ match: { id: string } }>(`/api/v1/play-calls/${encodeURIComponent(playCallId)}/create-match`, {
+    method: "POST",
+    token,
+    body,
+  });
+}
+
 export function acceptPlayCall(token: string, id: string) {
   return api<{ playCall: PlayCall }>(`/api/v1/play-calls/${id}/accept`, { method: "POST", token, body: {} }).then(
     (data) => data.playCall,
@@ -227,6 +270,25 @@ export function linkPlayCallToMatch(token: string, playCallId: string, matchId: 
 
 export function fetchBlockStatus(token: string, userId: string) {
   return api<BlockStatus>(`/api/v1/users/${userId}/block-status`, { token });
+}
+
+export type MyBlock = { userId: string; displayName: string; photoUrl: string | null; blockedAt: string };
+export type MyReport = {
+  id: string;
+  reportedUserId: string;
+  reportedDisplayName: string;
+  reportedPhotoUrl: string | null;
+  reason: ReportReason;
+  status: "open" | "resolved";
+  createdAt: string;
+};
+
+export function fetchMyBlocks(token: string) {
+  return api<{ blocks: MyBlock[] }>("/api/v1/users/blocks", { token });
+}
+
+export function fetchMyReports(token: string) {
+  return api<{ reports: MyReport[] }>("/api/v1/reports/mine", { token });
 }
 
 export function blockUser(token: string, userId: string) {

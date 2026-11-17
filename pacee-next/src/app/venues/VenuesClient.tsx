@@ -181,6 +181,7 @@ export default function VenuesClient() {
                 value={sport}
                 options={SPORT_FILTERS}
                 onChange={setSport}
+                flipOnOverflow
               />
             </div>
 
@@ -197,17 +198,17 @@ export default function VenuesClient() {
 
             <div className={styles.filterField}>
               <span className={styles.filterLabel}>Price</span>
-              <FilterDropdown label="Price range" value={priceRange} options={PRICE_OPTIONS} onChange={(value) => setPriceRange(value as VenuePriceRange | "")} />
+              <FilterDropdown label="Price range" value={priceRange} options={PRICE_OPTIONS} onChange={(value) => setPriceRange(value as VenuePriceRange | "")} flipOnOverflow />
             </div>
 
             <div className={styles.filterField}>
               <span className={styles.filterLabel}>Venue type</span>
-              <FilterDropdown label="Venue type" value={venueType} options={TYPE_OPTIONS} onChange={(value) => setVenueType(value as VenueTypeFilter | "")} />
+              <FilterDropdown label="Venue type" value={venueType} options={TYPE_OPTIONS} onChange={(value) => setVenueType(value as VenueTypeFilter | "")} flipOnOverflow />
             </div>
 
             <div className={styles.filterField}>
               <span className={styles.filterLabel}>Rating</span>
-              <FilterDropdown label="Minimum rating" value={minRating} options={RATING_OPTIONS} onChange={setMinRating} />
+              <FilterDropdown label="Minimum rating" value={minRating} options={RATING_OPTIONS} onChange={setMinRating} flipOnOverflow />
             </div>
 
             <div className={styles.filterField}>
@@ -218,6 +219,7 @@ export default function VenuesClient() {
                 options={RADIUS_OPTIONS}
                 disabled={!coords}
                 onChange={setRadius}
+                flipOnOverflow
               />
             </div>
           </div>

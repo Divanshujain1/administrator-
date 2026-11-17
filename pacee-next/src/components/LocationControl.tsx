@@ -85,10 +85,12 @@ export default function LocationControl({
   } = useLocationPreference();
 
   const [open, setOpen] = useState(false);
+  const [renderPanel, setRenderPanel] = useState(false);
   const [panelPos, setPanelPos] = useState<PanelPos | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const closeTimerRef = useRef<number | null>(null);
   const panelId = useId();
 
   const cityOptions = cities.includes(city) || !city
@@ -97,8 +99,26 @@ export default function LocationControl({
 
   const hasCityFilter = Boolean(city.trim());
 
+  function openPanel() {
+    if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
+    closeTimerRef.current = null;
+    ensureCitiesLoaded();
+    setRenderPanel(true);
+    setOpen(true);
+  }
+
+  function closePanel() {
+    setOpen(false);
+    if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
+    closeTimerRef.current = window.setTimeout(() => {
+      setRenderPanel(false);
+      setPanelPos(null);
+      closeTimerRef.current = null;
+    }, 160);
+  }
+
   useLayoutEffect(() => {
-    if (!open || !triggerRef.current) {
+    if (!renderPanel || !triggerRef.current) {
       setPanelPos(null);
       return;
     }
@@ -114,14 +134,20 @@ export default function LocationControl({
         Math.min(rect.left, window.innerWidth - width - 16),
       );
 
-      // Keep the panel below the trigger.
-      const top = rect.bottom + 8;
+      const panelHeight = Math.min(panelRef.current?.scrollHeight ?? 430, window.innerHeight - 32);
+      const spaceBelow = window.innerHeight - rect.bottom - 16;
+      const spaceAbove = rect.top - 16;
+      const openAbove = spaceBelow < Math.min(panelHeight, 360) && spaceAbove > spaceBelow;
+      const maxHeight = Math.max(160, openAbove ? spaceAbove : spaceBelow);
+      const top = openAbove
+        ? Math.max(16, rect.top - Math.min(panelHeight, maxHeight) - 8)
+        : rect.bottom + 8;
 
       setPanelPos({
         top,
         left,
         width,
-        maxHeight: Math.max(0, window.innerHeight - top - 16),
+        maxHeight: Math.max(160, Math.min(maxHeight, window.innerHeight - top - 16)),
       });
     }
 
@@ -134,27 +160,29 @@ export default function LocationControl({
       window.removeEventListener("resize", placePanel);
       window.removeEventListener("scroll", placePanel, true);
     };
-  }, [open]);
+  }, [renderPanel]);
 
   useEffect(() => {
     if (!open) return;
 
     function onPointerDown(event: PointerEvent) {
       const target = event.target as Node;
+      const isCityOptionsList = target instanceof Element && target.closest("[data-location-dropdown]");
 
       if (
+        isCityOptionsList ||
         rootRef.current?.contains(target) ||
         panelRef.current?.contains(target)
       ) {
         return;
       }
 
-      setOpen(false);
+      closePanel();
     }
 
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
-        setOpen(false);
+        closePanel();
         triggerRef.current?.focus();
       }
     }
@@ -167,6 +195,10 @@ export default function LocationControl({
       document.removeEventListener("keydown", onKeyDown);
     };
   }, [open]);
+
+  useEffect(() => () => {
+    if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
+  }, []);
 
   const showPanelStatus =
     geoStatus === "pending" ||
@@ -201,8 +233,8 @@ export default function LocationControl({
           aria-expanded={open}
           aria-controls={panelId}
           onClick={() => {
-            if (!open) ensureCitiesLoaded();
-            setOpen((value) => !value);
+            if (open) closePanel();
+            else openPanel();
           }}
         >
           <span className="location-trigger-icon" aria-hidden="true">
@@ -239,11 +271,11 @@ export default function LocationControl({
         ) : null}
       </div>
 
-      {open && panelPos ? (
+      {renderPanel && panelPos ? (
         <div
           ref={panelRef}
           id={panelId}
-          className="location-panel"
+          className={`location-panel${open ? " is-visible" : " is-closing"}`}
           role="dialog"
           aria-label="Choose location"
           style={{
@@ -273,7 +305,7 @@ export default function LocationControl({
                 className="location-panel-clear"
                 onClick={() => {
                   clearCity();
-                  setOpen(false);
+                  closePanel();
                 }}
               >
                 Clear filter
@@ -295,15 +327,17 @@ export default function LocationControl({
                   })),
                 ]}
                 disabled={citiesLoading && cities.length === 0}
+                portal
+                flipOnOverflow
                 onChange={(value) => {
                   setCity(value);
-                  setOpen(false);
+                  closePanel();
                 }}
               />
             </div>
 
             {citiesLoading ? (
-              <p className="location-panel-hint">Loading citiesâ€¦</p>
+              <p className="location-panel-hint">Loading cities...</p>
             ) : null}
           </div>
 
@@ -312,7 +346,7 @@ export default function LocationControl({
           <div className="location-panel-section">
             <p className="location-panel-label">Device location</p>
             <p className="location-panel-hint">
-              Nearby ranks by distance. It doesnâ€™t replace your city filter.
+              Nearby users distance ranking without changing your city selection.
             </p>
 
             <div className="location-panel-actions">
@@ -323,7 +357,7 @@ export default function LocationControl({
                 onClick={() => void requestLocation()}
               >
                 {geoStatus === "pending"
-                  ? "Locatingâ€¦"
+                  ? "Locating..."
                   : coords
                     ? "Refresh location"
                     : "Use my location"}

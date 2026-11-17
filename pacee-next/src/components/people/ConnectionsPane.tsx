@@ -47,9 +47,9 @@ function toSuggestionCard(player: DiscoverPlayer): CardPerson {
     name: player.displayName || "Player",
     city: player.city || null,
     sports,
-    respectScore: player.respectScore,
-    reliabilityScore: player.reliabilityScore,
-    matchesPlayed: player.matchesPlayed,
+    respectScore: player.respectScore ?? undefined,
+    reliabilityScore: player.reliabilityScore ?? undefined,
+    matchesPlayed: player.matchesPlayed ?? undefined,
     subtitle: player.skillLevel?.trim() || player.city?.trim() || "On PACEE",
     cta: "View Profile",
   };

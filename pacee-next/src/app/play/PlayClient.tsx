@@ -3,6 +3,7 @@
 import Loader from "@/components/ui/Loader";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import FilterBar from "@/components/FilterBar";
 import Reveal from "@/components/Reveal";
 import { api } from "@/lib/api";
@@ -10,7 +11,9 @@ import { getAuthToken, waitForAuthUser } from "@/lib/auth";
 import carouselStyles from "@/styles/Playcarousel.module.css";
 import { requestPlayJoinWithPayments } from "@/lib/playJoinWithPayments";
 import { useLocationPreference } from "@/components/LocationProvider";
+import LocationControl from "@/components/LocationControl";
 import { formatDistanceKm } from "@/lib/location";
+import { createMatchFromPlayCall, fetchPlayCall, type PlayCall } from "@/lib/people";
 import playStyles from "./PlayClient.module.css";
 
 type Match = {
@@ -19,7 +22,7 @@ type Match = {
   sport: string;
   matchType: string;
   matchDate: string;
-  startTime: string;
+  startTime: string | null;
   endTime: string;
   timeFlexible: boolean;
   maxPlayers: number;
@@ -179,7 +182,8 @@ function formatDate(date: string) {
   });
 }
 
-function formatTime(time: string) {
+function formatTime(time: string | null) {
+  if (!time) return "Flexible time";
   const [hours, minutes] = time.split(":").map(Number);
 
   if (Number.isNaN(hours) || Number.isNaN(minutes)) return time;
@@ -191,6 +195,11 @@ function formatTime(time: string) {
     hour: "numeric",
     minute: "2-digit",
   });
+}
+
+function formatTimeRange(startTime: string | null, endTime: string | null) {
+  if (!startTime) return "Flexible time";
+  return `${formatTime(startTime)}${endTime ? ` – ${formatTime(endTime)}` : ""}`;
 }
 
 function formatSkillLevel(level: string | null | undefined) {
@@ -280,8 +289,8 @@ function extractMatch(value: unknown): Match | null {
     typeof record.title === "string" &&
     typeof record.sport === "string" &&
     typeof record.matchDate === "string" &&
-    typeof record.startTime === "string" &&
-    typeof record.endTime === "string" &&
+    (typeof record.startTime === "string" || record.startTime === null) &&
+    (typeof record.endTime === "string" || record.endTime === null) &&
     typeof record.maxPlayers === "number" &&
     typeof record.currentPlayers === "number";
 
@@ -340,8 +349,9 @@ function useMediaQuery(query: string, initial = false) {
   return matches;
 }
 
-export default function PlayClient() {
-  const { coords, requestLocation, geoStatus, geoMessage } = useLocationPreference();
+export default function PlayClient({ initialPlayCallId }: { initialPlayCallId?: string }) {
+  const router = useRouter();
+  const { city, coords, requestLocation, geoStatus, geoMessage } = useLocationPreference();
   const [activeSport, setActiveSport] = useState("");
   const [activeSkillLevel, setActiveSkillLevel] = useState("");
   const [activeMatchType, setActiveMatchType] = useState("");
@@ -369,12 +379,14 @@ export default function PlayClient() {
   const [sports, setSports] = useState<Sport[]>([]);
   const [loadingSports, setLoadingSports] = useState(false);
 
-  const [showCreateMatch, setShowCreateMatch] = useState(false);
+  const [showCreateMatch, setShowCreateMatch] = useState(Boolean(initialPlayCallId));
   const [creatingMatch, setCreatingMatch] = useState(false);
   const [createError, setCreateError] = useState("");
   const [createSuccess, setCreateSuccess] = useState("");
   const [createForm, setCreateForm] =
     useState<CreateMatchForm>(getInitialForm);
+  const [playCallContext, setPlayCallContext] = useState<PlayCall | null>(null);
+  const [playCallLoading, setPlayCallLoading] = useState(Boolean(initialPlayCallId));
 
   // Request IDs prevent older/duplicated requests from overwriting newer data.
   // This is especially useful when React Strict Mode runs effects twice in dev.
@@ -427,6 +439,43 @@ export default function PlayClient() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!initialPlayCallId) return;
+    let cancelled = false;
+
+    void (async () => {
+      try {
+        const token = await getAuthToken();
+        if (!token) {
+          router.replace("/signin");
+          return;
+        }
+        const call = await fetchPlayCall(token, initialPlayCallId);
+        if (call.status !== "accepted" || call.direction !== "outgoing") {
+          throw new Error("Only an accepted Play Call you sent can create a match.");
+        }
+        if (cancelled) return;
+        setPlayCallContext(call);
+        setCreateForm((current) => ({
+          ...current,
+          sport: call.sport.name,
+          title: `${call.sport.name} with ${call.recipient?.displayName || "your connection"}`,
+          maxPlayers: "2",
+        }));
+      } catch (error) {
+        if (!cancelled) {
+          setCreateError(error instanceof Error ? error.message : "Could not load this Play Call.");
+        }
+      } finally {
+        if (!cancelled) setPlayCallLoading(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [initialPlayCallId, router]);
+
   const loadMatches = useCallback(
     async (requestedPage: number, append = false) => {
       const requestId = ++matchesRequestId.current;
@@ -462,6 +511,7 @@ export default function PlayClient() {
           params.set("lat", String(coords.lat));
           params.set("lng", String(coords.lng));
         }
+        if (city.trim()) params.set("city", city.trim());
 
         if (activeSport) params.set("sport", activeSport);
         if (activeSkillLevel) params.set("skill_level", activeSkillLevel);
@@ -521,6 +571,7 @@ export default function PlayClient() {
       activeVisibility,
       sortMode,
       coords,
+      city,
     ]
   );
 
@@ -659,12 +710,12 @@ export default function PlayClient() {
   }, [matches]);
 
   useEffect(() => {
-    void loadMatches(1);
-  }, [loadMatches]);
+  void Promise.resolve().then(() => loadMatches(1));
+}, [loadMatches]);
 
-  useEffect(() => {
-    void loadMyCreatedMatches();
-  }, [loadMyCreatedMatches]);
+useEffect(() => {
+  void Promise.resolve().then(() => loadMyCreatedMatches());
+}, [loadMyCreatedMatches]);
 
   useEffect(() => {
     let cancelled = false;
@@ -710,7 +761,7 @@ export default function PlayClient() {
 
       if (!user) {
         setShowCreateMatch(false);
-        window.location.href = "/signin";
+        router.push("/signin");
         return;
       }
 
@@ -820,14 +871,13 @@ export default function PlayClient() {
       /^([01]\d|2[0-3]):[0-5]\d$/.test(time);
 
     if (
-      !validTime(createForm.startTime) ||
-      !validTime(createForm.endTime)
+      !createForm.timeFlexible && (!validTime(createForm.startTime) || !validTime(createForm.endTime))
     ) {
       setCreateError("Please enter a valid start and end time.");
       return;
     }
 
-    if (createForm.endTime <= createForm.startTime) {
+    if (!createForm.timeFlexible && createForm.endTime <= createForm.startTime) {
       setCreateError("End time must be later than start time.");
       return;
     }
@@ -886,31 +936,36 @@ export default function PlayClient() {
       const user = await waitForAuthUser();
 
       if (!user) {
-        window.location.href = "/signin";
+        router.push("/signin");
         return;
       }
 
       const token = await user.getIdToken();
 
-      await api("/api/v1/matches", {
-        method: "POST",
-        token,
-        body: {
-          sportName: createForm.sport,
-          title,
-          matchType: createForm.matchType,
-          matchDate: createForm.matchDate,
-          startTime: createForm.startTime,
-          endTime: createForm.endTime,
-          timeFlexible: createForm.timeFlexible,
-          maxPlayers,
-          skillLevel: createForm.skillLevel,
-          depositAmount,
-          visibility: createForm.visibility,
-          locationText,
-          city: createForm.city.trim(),
-        },
-      });
+      const matchDetails = {
+        sportName: createForm.sport,
+        title,
+        matchType: createForm.matchType,
+        matchDate: createForm.matchDate,
+        startTime: createForm.startTime,
+        endTime: createForm.endTime,
+        timeFlexible: createForm.timeFlexible,
+        maxPlayers,
+        skillLevel: createForm.skillLevel,
+        depositAmount,
+        visibility: createForm.visibility,
+        locationText,
+        city: createForm.city.trim(),
+      };
+
+      if (initialPlayCallId) {
+        const created = await createMatchFromPlayCall(token, initialPlayCallId, matchDetails);
+        setCreateSuccess("Match created and linked to your Play Call.");
+        router.push(`/play/${encodeURIComponent(created.match.id)}`);
+        return;
+      }
+
+      await api("/api/v1/matches", { method: "POST", token, body: matchDetails });
 
       setCreateSuccess("Match created successfully!");
 
@@ -959,7 +1014,7 @@ async function handleJoin(matchId: string) {
     const token = await getAuthToken();
 
     if (!token) {
-      window.location.href = "/signin";
+      router.push("/signin");
       return;
     }
 
@@ -1088,9 +1143,9 @@ async function handleJoin(matchId: string) {
 
   const activeCarouselIndex = Math.min(carouselIndex, maxCarouselIndex);
 
-  useEffect(() => {
-    setCarouselIndex((current) => Math.min(current, maxCarouselIndex));
-  }, [maxCarouselIndex]);
+  // useEffect(() => {
+  //   setCarouselIndex((current) => Math.min(current, maxCarouselIndex));
+  // }, [maxCarouselIndex]);
 
   const carouselPaused =
     carouselHovered || carouselFocused || reducedMotion || !canSlide;
@@ -1328,7 +1383,7 @@ async function handleJoin(matchId: string) {
 ) : visibleCreatedMatches.length === 0 ? (
               !createdMatchesError && (
                 <div className="empty-state">
-                  <p>You haven't created any matches yet.</p>
+                  <p>You haven&apos;t created any matches yet.</p>
                 </div>
               )
             ) : (
@@ -1442,8 +1497,7 @@ async function handleJoin(matchId: string) {
 
                               <div className="info">
                                 {formatDate(match.matchDate)} ·{" "}
-                                {formatTime(match.startTime)} ·{" "}
-                                {formatTime(match.endTime)} · ₹
+                                {formatTimeRange(match.startTime, match.endTime)} · ₹
                                 {match.depositAmount}
                               </div>
                             </Link>
@@ -1504,6 +1558,7 @@ async function handleJoin(matchId: string) {
               marginBottom: 24,
             }}
           >
+            <LocationControl />
             <FilterBar
               variant="dropdown"
               ariaLabel="Sort matches"
@@ -1515,7 +1570,7 @@ async function handleJoin(matchId: string) {
             {!coords && <button className={playStyles.nearestLocationButton} type="button" onClick={() => void requestLocation()} disabled={geoStatus === "pending"}>
               {geoStatus === "pending" ? "Finding location…" : "Enable location for nearest"}
             </button>}
-            {geoMessage && !coords && geoStatus !== "idle" && geoStatus !== "pending" && <span role="status">{geoMessage}</span>}
+            {geoMessage && !coords && geoStatus !== "idle" && geoStatus !== "pending" && <span className={playStyles.locationStatus} role="status">{geoMessage}</span>}
             <FilterBar
               variant="dropdown"
               ariaLabel="Filter by sport"
@@ -1747,7 +1802,7 @@ async function handleJoin(matchId: string) {
 
                           <div className="info">
                             {formatDate(match.matchDate)} ·{" "}
-                            {formatTime(match.startTime)} ·{" "}
+                            {formatTimeRange(match.startTime, match.endTime)} ·{" "}
                             {formatSkillLevel(match.skillLevel)} · ₹
                             {match.depositAmount}
                           </div>
@@ -1892,6 +1947,12 @@ async function handleJoin(matchId: string) {
                 <p className={carouselStyles.modalSubtitle}>
                   Set up your game and find people to play with.
                 </p>
+                {initialPlayCallId && playCallContext ? (
+                  <p className={carouselStyles.modalSubtitle}>
+                    From your accepted Play Call with {playCallContext.recipient?.displayName || "your connection"}
+                    {playCallContext.format ? ` · ${playCallContext.format}` : ""}. They’ll be added to the match.
+                  </p>
+                ) : null}
               </div>
 
               <button
@@ -1914,7 +1975,9 @@ async function handleJoin(matchId: string) {
               </div>
             )}
 
-            {loadingSports ? (
+            {playCallLoading ? (
+              <Loader variant="section" label="Checking your accepted Play Call..." />
+            ) : loadingSports ? (
   <Loader variant="section" label="Loading available sports..." />
 ) : (
               <form onSubmit={handleCreateMatch}>
@@ -1956,7 +2019,7 @@ async function handleJoin(matchId: string) {
                       onChange={(value) =>
                         updateCreateField("sport", value)
                       }
-                      disabled={creatingMatch || sports.length === 0}
+                      disabled={creatingMatch || sports.length === 0 || Boolean(initialPlayCallId)}
                     />
                   </div>
 
@@ -1977,7 +2040,7 @@ async function handleJoin(matchId: string) {
                   </label>
 
                   <label className={carouselStyles.field}>
-                    Start time *
+                    Start time{createForm.timeFlexible ? " (optional)" : " *"}
                     <input
                       type="time"
                       name="startTime"
@@ -1985,14 +2048,14 @@ async function handleJoin(matchId: string) {
                       onChange={(event) =>
                         updateCreateField("startTime", event.target.value)
                       }
-                      required
+                      required={!createForm.timeFlexible}
                       disabled={creatingMatch}
                       className={carouselStyles.input}
                     />
                   </label>
 
                   <label className={carouselStyles.field}>
-                    End time *
+                    End time{createForm.timeFlexible ? " (optional)" : " *"}
                     <input
                       type="time"
                       name="endTime"
@@ -2000,7 +2063,7 @@ async function handleJoin(matchId: string) {
                       onChange={(event) =>
                         updateCreateField("endTime", event.target.value)
                       }
-                      required
+                      required={!createForm.timeFlexible}
                       disabled={creatingMatch}
                       className={carouselStyles.input}
                     />

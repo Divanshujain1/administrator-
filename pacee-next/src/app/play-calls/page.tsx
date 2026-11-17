@@ -76,7 +76,7 @@ function CallCard({
         {call.status === "accepted" && !call.matchId ? (
           <Link
             className="btn btn-primary"
-            href={`/play/new?playCallId=${encodeURIComponent(call.id)}&sport=${encodeURIComponent(call.sport?.name || "")}&format=${encodeURIComponent(call.format || "")}`}
+            href={`/play/new?playCallId=${encodeURIComponent(call.id)}`}
           >
             Create match
           </Link>

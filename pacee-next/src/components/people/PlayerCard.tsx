@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
+import { useState } from "react";
 import type { CSSProperties } from "react";
 import {
   avatarGradient,
@@ -12,9 +14,9 @@ function kpi(
   value: number | null | undefined,
   kind: "pct" | "score" | "count",
 ) {
-  if (value == null || value <= 0) return "–";
-  if (kind === "pct") return `${value}%`;
-  if (kind === "score") return Number(value).toFixed(1);
+  if (value == null) return "–";
+  if (kind === "pct") return value > 0 ? `${value}%` : "–";
+  if (kind === "score") return value > 0 ? Number(value).toFixed(1) : "–";
   return String(value);
 }
 
@@ -31,7 +33,9 @@ export default function PlayerCard({
   playOpacity?: number;
   sharedSport?: string | null;
 }) {
+  const [photoFailed, setPhotoFailed] = useState(false);
   const name = player.displayName || "Player";
+  const otherSports = (player.sports || []).filter((sport) => sport !== sharedSport);
 
   const location = [
     player.city,
@@ -46,6 +50,16 @@ export default function PlayerCard({
         className="player-card-hero"
         style={{ background: avatarGradient(player.id) }}
       >
+        {player.photoURL && !photoFailed ? (
+          <Image
+            src={player.photoURL}
+            alt={`${name}`}
+            fill
+            unoptimized
+            sizes="(max-width: 680px) 100vw, 420px"
+            onError={() => setPhotoFailed(true)}
+          />
+        ) : null}
         <div className="player-initials">{initialsFromName(name)}</div>
 
         <div
@@ -87,9 +101,9 @@ export default function PlayerCard({
           </div>
         ) : null}
 
-        {player.sports?.length ? (
+        {otherSports.length ? (
           <div className="player-card-sports">
-            {player.sports.slice(0, 6).map((sport) => (
+            {otherSports.slice(0, 6).map((sport) => (
               <span key={sport} className="player-chip">
                 {sport}
               </span>

@@ -67,6 +67,8 @@
 .player-card-next .player-card-hero{min-height:100%}
 .player-card:active{cursor:grabbing}
 .player-card-hero{position:relative;flex:1 1 auto;min-height:280px;display:grid;place-items:center;color:#fff}
+.player-card-hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.player-card-hero:has(img) .player-initials{display:none}
 .player-card-hero .player-initials{width:96px;height:96px;border-radius:50%;background:rgba(255,255,255,.18);border:3px solid rgba(255,255,255,.35);display:grid;place-items:center;font-size:34px;font-weight:800;letter-spacing:-.04em}
 .player-card-stamp{position:absolute;top:22px;padding:8px 14px;border:3px solid;border-radius:12px;font-size:22px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;opacity:0;pointer-events:none}
 .player-card-stamp.skip{left:18px;color:#111;border-color:#111;transform:rotate(-12deg)}
@@ -621,6 +623,41 @@
   bottom:16px;
 }
 
+/* Keep the discovery deck viewport-sized while allowing the shared footer below it to scroll into view. */
+@media (min-width: 681px) {
+  .product-page:has(.people-page-fit) {
+    height: auto;
+    max-height: none;
+    min-height: 100dvh;
+    overflow: visible;
+  }
+  .people-page-fit {
+    flex: none;
+    min-height: calc(100dvh - 76px);
+    height: auto;
+    max-height: none;
+    overflow: visible;
+  }
+  .people-page-fit .people-body {
+    flex: none;
+    min-height: 0;
+    overflow: visible;
+    display: block;
+  }
+  .people-page-fit .people-body-inner {
+    flex: none;
+    min-height: 0;
+  }
+  .people-page-fit .people-stage-wide {
+    flex: none;
+    grid-template-rows: auto auto;
+  }
+  .people-page-fit .people-stage-board {
+    height: auto;
+    overflow: visible;
+  }
+}
+
 @media(min-width:981px){
   .people-page-fit .people-stage-board{
     grid-template-columns:minmax(0,38%) minmax(0,1fr);
@@ -641,3 +678,19 @@
   .people-page-fit .people-stage-wide{gap:8px}
   .people-page-fit .people-body{padding-bottom:6px}
 }
+
+@media(max-width:680px){
+  .product-page:has(.people-page-fit){height:auto;max-height:none;min-height:100svh;overflow:visible}
+  .people-page-fit{flex:none;min-height:0;height:auto;max-height:none;overflow:visible;display:block;padding-bottom:28px;overscroll-behavior:auto}
+  .people-page-fit .people-body{display:block;min-height:0;overflow:visible;padding-bottom:16px}
+  .people-page-fit .people-body-inner{display:block;flex:none;min-height:0;height:auto;width:min(100% - 24px,1180px);max-width:calc(100% - 24px)}
+  .people-page-fit .people-stage-wide{display:flex;flex:none;min-height:0;gap:10px}
+  .people-page-fit .people-stage-board{display:block;min-height:0;overflow:visible}
+  .people-page-fit .people-deck{height:clamp(270px,68svh,470px);min-height:270px;max-height:470px}
+  .people-page-fit .people-actions.people-actions-mobile{position:relative;bottom:auto}
+}
+
+/* Keep the discover content in normal document flow at every viewport so the
+   single SiteChrome footer remains reachable after the player deck. */
+.product-page:has(.people-page-fit){height:auto;max-height:none;min-height:100svh;overflow:visible}
+.people-page-fit{max-height:none;overflow:visible}

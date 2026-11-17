@@ -17,7 +17,7 @@ export type PlayMatchEditForm = {
 export type EditablePlayMatch = {
   status: string;
   matchDate: string;
-  startTime: string;
+  startTime: string | null;
   timeFlexible: boolean;
 };
 
@@ -26,7 +26,7 @@ export const toPlayMatchEditForm = (match: {
   sport: string;
   matchType: string;
   matchDate: string;
-  startTime: string;
+  startTime: string | null;
   endTime: string | null;
   timeFlexible: boolean;
   skillLevel: string;

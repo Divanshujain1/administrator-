@@ -1,109 +1,13 @@
-
-import Link from "next/link";
-
-const footerConfig = {
-  brand: {
-    name: "PACEE",
-    logo: "/assets/pacee-mark.png",
-    description:
-      "Building the social infrastructure for recreational sport. Never Play Alone Again.",
-  },
-  sections: [
-    {
-      title: "Explore",
-      links: [
-        { label: "Play", href: "/play" },
-        { label: "Community", href: "/communities" },
-        { label: "Events", href: "/events" },
-      ],
-    },
-    {
-      title: "For business",
-      links: [
-        { label: "VenueOS", href: "/business" },
-        { label: "Capabilities", href: "/business#capabilities" },
-        { label: "Enquire", href: "/business#enquire" },
-      ],
-    },
-    {
-      title: "PACEE",
-      links: [
-        { label: "About", href: "/about" },
-        { label: "Safety", href: "/terms#sports" },
-        {
-          label: "Careers",
-          href: "mailto:hello@pacee.in?subject=PACEE%20careers",
-          external: true,
-        },
-        {
-          label: "Contact",
-          href: "mailto:info@pacee.in",
-          external: true,
-        },
-      ],
-    },
-    {
-      title: "Legal",
-      links: [
-        { label: "Privacy", href: "/privacy" },
-        { label: "Terms", href: "/terms" },
-        { label: "Delete Account", href: "/delete-account" },
-        { label: "Community Guidelines", href: "/terms#acceptable-use" },
-      ],
-    },
-  ],
-  company: "Pacee Arena Private Limited",
-  website: "pacee.in",
-  tagline: "Never Play Alone Again.",
-};
+const groups = [
+  { title: "Explore", links: [["Play", "https://pacee.in/play"], ["Community", "https://pacee.in/communities"], ["Events", "https://pacee.in/events"]] },
+  { title: "For business", links: [["VenueOS", "https://pacee.in/business"], ["Capabilities", "https://pacee.in/business#capabilities"], ["Enquire", "https://pacee.in/business#enquire"]] },
+  { title: "PACEE", links: [["About", "https://pacee.in/about"], ["Safety", "https://pacee.in/terms#sports"], ["Careers", "mailto:hello@pacee.in?subject=PACEE%20careers"], ["Contact", "mailto:info@pacee.in"]] },
+  { title: "Legal", links: [["Privacy", "https://pacee.in/privacy"], ["Terms", "https://pacee.in/terms"], ["Delete Account", "https://pacee.in/delete-account"], ["Community Guidelines", "https://pacee.in/terms#acceptable-use"]] },
+] as const;
 
 export default function Footer() {
-  const currentYear = new Date().getFullYear();
-
-  return (
-    <footer className="footer">
-      <div className="container">
-        <div className="footer-grid">
-          <div className="footer-brand">
-            <Link className="brand" href="/">
-              <img src={footerConfig.brand.logo} alt={footerConfig.brand.name} />
-              <span>{footerConfig.brand.name}</span>
-            </Link>
-
-            <p>{footerConfig.brand.description}</p>
-          </div>
-
-          {footerConfig.sections.map((section) => (
-            <div className="footer-column" key={section.title}>
-              <h4>{section.title}</h4>
-
-              {section.links.map((link) =>
-                link.external ? (
-                  <a href={link.href} key={link.label}>
-                    {link.label}
-                  </a>
-                ) : (
-                  <Link href={link.href} key={link.label}>
-                    {link.label}
-                  </Link>
-                )
-              )}
-            </div>
-          ))}
-        </div>
-
-        <div className="footer-bottom">
-          <span>
-            © {currentYear} {footerConfig.company}
-          </span>
-
-          <span>
-            <a className="footer-bottom-link" href="https://pacee.in">
-              {footerConfig.website}
-            </a>{" "}· {footerConfig.tagline}
-          </span>
-        </div>
-      </div>
-    </footer>
-  );
+  return <footer className="footer"><div className="container"><div className="footer-grid">
+    <div className="footer-brand"><a className="brand" href="https://pacee.in/"><img src="https://pacee.in/assets/pacee-mark.png" alt="PACEE"/><span>PACEE</span></a><p>Building the social infrastructure for recreational sport. Never Play Alone Again.</p></div>
+    {groups.map((group) => <div className="footer-column" key={group.title}><h4>{group.title}</h4>{group.links.map(([label, href]) => <a href={href} key={label}>{label}</a>)}</div>)}
+  </div><div className="footer-bottom"><span>© {new Date().getFullYear()} Pacee Arena Private Limited</span><span><a className="footer-bottom-link" href="https://pacee.in/">pacee.in</a> · Never Play Alone Again.</span></div></div></footer>;
 }

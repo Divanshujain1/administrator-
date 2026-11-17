@@ -7,13 +7,13 @@ import LocationControl from "@/components/LocationControl";
 import { useLocationPreference } from "@/components/LocationProvider";
 import ConnectionsPane from "@/components/people/ConnectionsPane";
 import SwipeDeck from "@/components/people/SwipeDeck";
+import PlayCallSheet from "@/components/people/PlayCallSheet";
 import Loader from "@/components/ui/Loader";
-import { ApiError } from "@/lib/api";
 import { authMessage } from "@/lib/auth";
 import {
-  createPlayCall,
   fetchDiscoverPlayers,
   fetchPeopleConnections,
+  rankDiscoverPlayersByDistance,
   sharedSportName,
   swipePass,
   unswipePlayer,
@@ -42,7 +42,7 @@ function CenteredLoader({ label }: { label: string }) {
 
 export default function DiscoverPage() {
   const { ready, token, profile } = useAuth();
-  const { city } = useLocationPreference();
+  const { city, coords } = useLocationPreference();
 
   const [tab, setTab] = useState<Tab>("discover");
   const [players, setPlayers] = useState<DiscoverPlayer[]>([]);
@@ -57,9 +57,13 @@ export default function DiscoverPage() {
   const connectionLoadSequence = useRef(0);
   const [toast, setToast] = useState("");
   const [error, setError] = useState("");
+  const [playCallTarget, setPlayCallTarget] = useState<DiscoverPlayer | null>(null);
 
   const mySports = useMemo(() => profile?.sports || [], [profile?.sports]);
-  const current = players[index] ?? null;
+  const discoverPlayers = useMemo(() => {
+    return rankDiscoverPlayersByDistance(players, Boolean(coords));
+  }, [coords, players]);
+  const current = discoverPlayers[index] ?? null;
   const shared = current
     ? sharedSportName(mySports, current.sports || [])
     : null;
@@ -89,7 +93,7 @@ export default function DiscoverPage() {
       const [list, sports] = await Promise.all([
         fetchDiscoverPlayers(
           token,
-          city.trim() ? { city: city.trim() } : undefined,
+          { city, coords },
         ),
         fetchSports(token),
       ]);
@@ -109,7 +113,7 @@ export default function DiscoverPage() {
         setLoadingPlayers(false);
       }
     }
-  }, [token, city]);
+  }, [token, city, coords]);
 
   const loadConnections = useCallback(async () => {
     if (!token) return;
@@ -170,38 +174,6 @@ export default function DiscoverPage() {
     window.scrollTo(0, 0);
   }, [tab]);
 
-  useEffect(() => {
-    const html = document.documentElement;
-    const body = document.body;
-
-    const prevHtml = html.style.overflow;
-    const prevBody = body.style.overflow;
-
-    if (tab === "discover") {
-      html.style.overflow = "hidden";
-      body.style.overflow = "hidden";
-    } else {
-      html.style.overflow = "";
-      body.style.overflow = "";
-    }
-
-    return () => {
-      html.style.overflow = prevHtml;
-      body.style.overflow = prevBody;
-    };
-  }, [tab]);
-
-  const sportIdFor = useCallback(
-    (player: DiscoverPlayer) => {
-      const name = sharedSportName(mySports, player.sports || []);
-
-      if (!name) return null;
-
-      return catalog.find((sport) => sport.name === name)?.id ?? null;
-    },
-    [catalog, mySports],
-  );
-
   function handleSkip(player: DiscoverPlayer) {
     if (!token) return;
 
@@ -228,37 +200,7 @@ export default function DiscoverPage() {
 
   function handlePlay(player: DiscoverPlayer) {
     if (!token) return;
-
-    const sportId = sportIdFor(player);
-
-    if (sportId == null) {
-      showToast("No shared sport to play");
-      return;
-    }
-
-    setIndex((prev) => prev + 1);
-
-    void createPlayCall(token, {
-      recipientId: player.id,
-      sportId,
-    })
-      .then(() => {
-        showToast("Play Call sent — waiting for them to accept.");
-      })
-      .catch((err) => {
-        if (err instanceof ApiError && err.status === 409) {
-          showToast("Play Call already sent");
-          return;
-        }
-
-        if (err instanceof ApiError && err.status === 403) {
-          showToast("Couldn't send Play Call");
-          return;
-        }
-
-        setIndex((prev) => Math.max(0, prev - 1));
-        showToast(authMessage(err));
-      });
+    setPlayCallTarget(player);
   }
 
   function handleUndo() {
@@ -431,7 +373,7 @@ export default function DiscoverPage() {
               </div>
             ) : (
               <SwipeDeck
-                players={players}
+                players={discoverPlayers}
                 index={index}
                 canUndo={canUndo}
                 canPlay={canPlay}
@@ -459,6 +401,21 @@ export default function DiscoverPage() {
       </section>
 
       {toast ? <div className="people-toast">{toast}</div> : null}
+      {playCallTarget && token ? (
+        <PlayCallSheet
+          open
+          token={token}
+          recipientId={playCallTarget.id}
+          recipientName={playCallTarget.displayName || "this player"}
+          mySports={mySports}
+          theirSports={playCallTarget.sports || []}
+          onClose={() => setPlayCallTarget(null)}
+          onSent={() => {
+            setIndex((currentIndex) => currentIndex + 1);
+            showToast("Play Call sent — waiting for them to accept.");
+          }}
+        />
+      ) : null}
     </main>
   );
 }

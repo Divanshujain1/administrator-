@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
   AccountSecurity,
@@ -15,6 +15,8 @@ import {
 } from "@/components/account/editors";
 import { useAuth } from "@/components/AuthProvider";
 import { authMessage } from "@/lib/auth";
+import { fetchNotificationPreferences, updateNotificationPreferences, type NotificationPreferences } from "@/lib/notificationPreferences";
+import { fetchMyBlocks, fetchMyReports, unblockUser, type MyBlock, type MyReport } from "@/lib/people";
 import {
   eventTypeLabel,
   formatEventDate,
@@ -49,20 +51,8 @@ import {
 } from "@/lib/profile";
 
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-const PREF_KEY = "pacee-notification-prefs";
-
-type Prefs = { matches: boolean; messages: boolean; bookings: boolean };
-const defaultPrefs: Prefs = { matches: true, messages: true, bookings: true };
-
-function loadPrefs(): Prefs {
-  if (typeof window === "undefined") return defaultPrefs;
-  try {
-    const raw = window.localStorage.getItem(PREF_KEY);
-    return raw ? { ...defaultPrefs, ...JSON.parse(raw) } : defaultPrefs;
-  } catch {
-    return defaultPrefs;
-  }
-}
+type Prefs = NotificationPreferences;
+const defaultPrefs: Prefs = { matchUpdates: true, messages: true };
 
 type Companion = {
   stats: ProfileStats | null;
@@ -243,21 +233,63 @@ export default function ProfilePage() {
   const [photoOverride, setPhotoOverride] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
   const [prefs, setPrefs] = useState<Prefs>(defaultPrefs);
+  const [prefsLoading, setPrefsLoading] = useState(true);
+  const [prefsLoadedToken, setPrefsLoadedToken] = useState<string | null>(null);
+  const [prefsSaving, setPrefsSaving] = useState(false);
+  const [prefsError, setPrefsError] = useState("");
+  const [prefsRetryTarget, setPrefsRetryTarget] = useState<{ key: keyof Prefs; value: boolean } | null>(null);
+  const prefsSaveLock = useRef(false);
   const [cancellingBookingId, setCancellingBookingId] = useState<string | null>(null);
   const [bookingActionError, setBookingActionError] = useState("");
   const [bookingActionSuccess, setBookingActionSuccess] = useState("");
   const [bookingToCancel, setBookingToCancel] = useState<Booking | null>(null);
+  const [blockedAccounts, setBlockedAccounts] = useState<MyBlock[]>([]);
+  const [safetyReports, setSafetyReports] = useState<MyReport[]>([]);
+  const [blocksLoading, setBlocksLoading] = useState(false);
+  const [reportsLoading, setReportsLoading] = useState(false);
+  const [blocksError, setBlocksError] = useState("");
+  const [reportsError, setReportsError] = useState("");
+  const [unblockingId, setUnblockingId] = useState<string | null>(null);
+  const prefsPending = prefsLoading || (!!token && prefsLoadedToken !== token);
+  const blockListLoading = !companionReady || blocksLoading;
+  const reportListLoading = !companionReady || reportsLoading;
 
   useEffect(() => {
-    setPrefs(loadPrefs());
-  }, []);
+    if (!token) return;
+    let cancelled = false;
+    void fetchNotificationPreferences(token)
+      .then((preferences) => { if (!cancelled) { setPrefs(preferences); setPrefsLoadedToken(token); setPrefsError(""); } })
+      .catch((error: unknown) => { if (!cancelled) setPrefsError(`Could not load notification preferences: ${authMessage(error)}`); })
+      .finally(() => { if (!cancelled) setPrefsLoading(false); });
+    return () => { cancelled = true; };
+  }, [token]);
 
-  function togglePref(key: keyof Prefs) {
-    setPrefs((current) => {
-      const next = { ...current, [key]: !current[key] };
-      window.localStorage.setItem(PREF_KEY, JSON.stringify(next));
-      return next;
-    });
+  async function savePreference(key: keyof Prefs, value: boolean) {
+    if (!token || prefsSaveLock.current || prefsPending) return;
+    prefsSaveLock.current = true;
+    setPrefsSaving(true); setPrefsError("");
+    try {
+      const saved = await updateNotificationPreferences(token, { ...prefs, [key]: value });
+      setPrefs(saved);
+      setPrefsRetryTarget(null);
+    } catch (error) {
+      setPrefsRetryTarget({ key, value });
+      setPrefsError(`Could not save this preference: ${authMessage(error)}`);
+    } finally { prefsSaveLock.current = false; setPrefsSaving(false); }
+  }
+
+  async function togglePref(key: keyof Prefs) {
+    await savePreference(key, !prefs[key]);
+  }
+
+  function retryPreferenceLoad() {
+    if (!token || prefsLoading) return;
+    setPrefsLoading(true);
+    setPrefsError("");
+    void fetchNotificationPreferences(token)
+      .then((preferences) => { setPrefs(preferences); setPrefsLoadedToken(token); })
+      .catch((error: unknown) => setPrefsError(`Could not load notification preferences: ${authMessage(error)}`))
+      .finally(() => setPrefsLoading(false));
   }
 
   async function onChanged() {
@@ -317,12 +349,17 @@ export default function ProfilePage() {
       return;
     }
 
-    let cancelled = false;
-    setCompanionReady(false);
+   let cancelled = false;
 
-    void (async () => {
-      const [stats, matches, photos, areas, windows, skills, groups, events, people, bookings] =
-        await Promise.all([
+void (async () => {
+  await Promise.resolve();
+
+  if (cancelled) return;
+
+  setCompanionReady(false);
+
+  const [stats, matches, photos, areas, windows, skills, groups, events, people, bookings, blocks, reports] =
+    await Promise.all([
           loadOne(() => fetchMyProfileStats(token)),
           loadOne(() => fetchMyMatchesPreview(token)),
           loadOne(() => fetchMyProfilePhotos(token)),
@@ -333,6 +370,8 @@ export default function ProfilePage() {
           loadOne(() => fetchMyEvents(token)),
           loadOne(() => fetchConnections(token)),
           loadOne(() => fetchMyBookings(token)),
+          loadOne(() => fetchMyBlocks(token)),
+          loadOne(() => fetchMyReports(token)),
         ]);
 
       if (cancelled) return;
@@ -362,12 +401,60 @@ export default function ProfilePage() {
         groupsError: groups.error,
       });
       setCompanionReady(true);
+      setBlockedAccounts(blocks.value?.blocks ?? []);
+      setSafetyReports(reports.value?.reports ?? []);
+      setBlocksError(blocks.error);
+      setReportsError(reports.error);
+      setBlocksLoading(false);
+      setReportsLoading(false);
     })();
 
     return () => {
       cancelled = true;
     };
   }, [ready, user, token, router, revision]);
+
+  async function handleUnblock(block: MyBlock) {
+    if (!token || unblockingId) return;
+    setUnblockingId(block.userId);
+    setBlocksError("");
+    try {
+      await unblockUser(token, block.userId);
+      setBlockedAccounts((current) => current.filter((item) => item.userId !== block.userId));
+    } catch (err) {
+      setBlocksError(authMessage(err));
+    } finally {
+      setUnblockingId(null);
+    }
+  }
+
+  async function retryBlockedAccounts() {
+    if (!token || blocksLoading) return;
+    setBlocksLoading(true);
+    setBlocksError("");
+    try {
+      const result = await fetchMyBlocks(token);
+      setBlockedAccounts(result.blocks);
+    } catch (err) {
+      setBlocksError(authMessage(err));
+    } finally {
+      setBlocksLoading(false);
+    }
+  }
+
+  async function retryReportedAccounts() {
+    if (!token || reportsLoading) return;
+    setReportsLoading(true);
+    setReportsError("");
+    try {
+      const result = await fetchMyReports(token);
+      setSafetyReports(result.reports);
+    } catch (err) {
+      setReportsError(authMessage(err));
+    } finally {
+      setReportsLoading(false);
+    }
+  }
 
   if (!ready || !user || !token) {
     return (
@@ -606,6 +693,52 @@ export default function ProfilePage() {
               )}
             </section>
 
+            <section className="product-card" id="account-safety">
+              <h2>Blocked Accounts</h2>
+              {blockListLoading ? <p className="small" role="status">Loading blocked accounts…</p> : null}
+              {blocksError ? <div className="safety-list-error" role="alert"><p>{blocksError}</p><button type="button" className="text-btn" disabled={blocksLoading} onClick={() => void retryBlockedAccounts()}>Try again</button></div> : null}
+              {!blockListLoading && !blocksError && companionReady && blockedAccounts.length === 0 ? (
+                <p className="profile-empty">You haven&apos;t blocked anyone.</p>
+              ) : (
+                !blockListLoading && !blocksError && <div className="safety-account-list">
+                  {blockedAccounts.map((item) => (
+                    <div className="safety-account-row" key={item.userId}>
+                      <Link className="safety-account-profile" href={`/user/${encodeURIComponent(item.userId)}`}>
+                        {item.photoUrl ? <img className="safety-account-avatar" src={item.photoUrl} alt="" /> : <span className="safety-account-avatar safety-account-avatar-fallback" aria-hidden="true">{item.displayName.trim().charAt(0).toUpperCase() || "P"}</span>}
+                        <span className="safety-account-name">{item.displayName || "PACEE member"}<small>Blocked {new Date(item.blockedAt).toLocaleDateString()}</small></span>
+                      </Link>
+                      <button type="button" className="btn btn-white" disabled={!!unblockingId} onClick={() => void handleUnblock(item)}>
+                        {unblockingId === item.userId ? "Unblocking…" : "Unblock"}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            <section className="product-card" id="my-reports">
+              <h2>Reported Accounts</h2>
+              <p className="small">Only you can see this list.</p>
+              {reportListLoading ? <p className="small" role="status">Loading reported accounts…</p> : null}
+              {reportsError ? <div className="safety-list-error" role="alert"><p>{reportsError}</p><button type="button" className="text-btn" disabled={reportsLoading} onClick={() => void retryReportedAccounts()}>Try again</button></div> : null}
+              {!reportListLoading && !reportsError && companionReady && safetyReports.length === 0 ? (
+                <p className="profile-empty">You haven&apos;t reported anyone.</p>
+              ) : (
+                !reportListLoading && !reportsError && <div className="safety-account-list">
+                  {safetyReports.map((item) => (
+                    <div className="safety-account-row safety-report-row" key={item.id}>
+                      <Link className="safety-account-profile" href={`/user/${encodeURIComponent(item.reportedUserId)}`}>
+                        {item.reportedPhotoUrl ? <img className="safety-account-avatar" src={item.reportedPhotoUrl} alt="" /> : <span className="safety-account-avatar safety-account-avatar-fallback" aria-hidden="true">{item.reportedDisplayName.trim().charAt(0).toUpperCase() || "P"}</span>}
+                        <span className="safety-account-name">{item.reportedDisplayName || "PACEE member"}<small>Reported {new Date(item.createdAt).toLocaleDateString()}</small></span>
+                      </Link>
+                      <span className="safety-report-meta"><span className="status-pill">{item.status === "resolved" ? "Resolved" : "Submitted"}</span>
+                      <small>Report submitted</small></span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+
             <section className="product-card">
               <h2>Upcoming matches</h2>
               {companion.matchesError ? <p className="small">{companion.matchesError}</p> : null}
@@ -775,27 +908,22 @@ export default function ProfilePage() {
 
             <section className="product-card">
               <h3>Notifications</h3>
-              <p className="notice">
-                These switches stay on this browser. They are not synced to the app.
-              </p>
-              <div className="account-form">
-                {(
-                  [
-                    ["matches", "Match updates"],
-                    ["messages", "Messages"],
-                    ["bookings", "Booking updates"],
-                  ] as const
-                ).map(([key, label]) => (
-                  <label className="consent" key={key}>
-                    <input
-                      type="checkbox"
-                      checked={prefs[key]}
-                      onChange={() => togglePref(key)}
-                    />
-                    {label}
-                  </label>
-                ))}
-              </div>
+              <p className="notice">Manage which updates are delivered to your account on all your devices.</p>
+              {prefsError && <p className="notice" role="alert">{prefsError}</p>}
+              {prefsPending && !prefsError && <p role="status">Loading preferences…</p>}
+              {prefsSaving && <p role="status">Saving preference…</p>}
+              {prefsError && prefsPending && <button type="button" className="btn btn-ghost" disabled={prefsLoading} onClick={retryPreferenceLoad}>Retry loading preferences</button>}
+              {prefsRetryTarget && !prefsPending && <button type="button" className="btn btn-ghost" disabled={prefsSaving} onClick={() => void savePreference(prefsRetryTarget.key, prefsRetryTarget.value)}>Retry saving {prefsRetryTarget.key === "matchUpdates" ? "Match updates" : "Messages"}</button>}
+              {!prefsPending && prefsLoadedToken === token && <div className="account-form notification-preferences">
+                <label className="notification-preference" htmlFor="pref-match-updates">
+                  <span className="notification-preference-copy"><strong>Match updates</strong><small>Receive notifications about match invitations, updates, cancellations and reminders.</small></span>
+                  <input id="pref-match-updates" type="checkbox" role="switch" aria-label="Match updates" checked={prefs.matchUpdates} disabled={prefsSaving} onChange={() => void togglePref("matchUpdates")} />
+                </label>
+                <label className="notification-preference" htmlFor="pref-messages">
+                  <span className="notification-preference-copy"><strong>Messages</strong><small>Receive notifications when someone sends you a message.</small></span>
+                  <input id="pref-messages" type="checkbox" role="switch" aria-label="Messages" checked={prefs.messages} disabled={prefsSaving} onChange={() => void togglePref("messages")} />
+                </label>
+              </div>}
             </section>
 
             <section className="product-card">

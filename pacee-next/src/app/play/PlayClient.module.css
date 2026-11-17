@@ -23,6 +23,15 @@
     box-shadow 0.18s ease;
 }
 
+.locationStatus {
+  flex: 1 0 100%;
+  min-width: 0;
+  color: #805000;
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
 .nearestLocationButton:hover:not(:disabled) {
   border-color: rgba(17, 17, 15, 0.32);
   background: #ecebe5;

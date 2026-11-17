@@ -34,6 +34,7 @@ export default function SiteChrome({ children }: { children: ReactNode }) {
           <div className="product-page">
             <Header />
             {children}
+            <Footer />
           </div>
         </LocationProvider>
       </AuthProvider>
