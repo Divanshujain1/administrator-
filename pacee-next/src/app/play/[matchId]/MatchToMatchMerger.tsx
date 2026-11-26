@@ -48,6 +48,13 @@ type OfferResponse = {
   };
 };
 
+function createMergeRequestKey() {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return `merge-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+}
+
 function formatDate(date?: string | null, time?: string | null) {
   if (!date) return "Date to be confirmed";
 
@@ -526,11 +533,7 @@ export default function MatchToMatchMerger({
         throw new Error("Please sign in to send a merge request.");
       }
 
-      const idempotencyKey =
-        typeof crypto !== "undefined" &&
-        typeof crypto.randomUUID === "function"
-          ? crypto.randomUUID()
-          : `merge-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+      const idempotencyKey = createMergeRequestKey();
 
       const result = await api<OfferResponse>(
         "/api/v1/match-merge-offers",

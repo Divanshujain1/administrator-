@@ -9,7 +9,7 @@ type RazorpaySuccessResponse = {
   razorpay_signature: string;
 };
 
-type ApiRequest = <T = any>(
+type ApiRequest = <T = unknown>(
   path: string,
   options?: {
     method?: string;

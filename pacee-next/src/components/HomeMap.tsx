@@ -17,7 +17,10 @@ export default function HomeMap({ areas, activeId, onSelect }: Props) {
   const mapRef = useRef<L.Map | null>(null);
   const markersRef = useRef<Map<string, L.Marker>>(new Map());
   const onSelectRef = useRef(onSelect);
-  onSelectRef.current = onSelect;
+
+  useEffect(() => {
+    onSelectRef.current = onSelect;
+  }, [onSelect]);
 
   const active = areas.find((area) => area.id === activeId) || areas[0] || null;
 

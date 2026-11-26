@@ -109,12 +109,13 @@ function FindingGames() {
 
   useEffect(() => {
     let index = 0;
-    let id = 0;
     const push = () => {
       const card = GAME_CARDS[index % GAME_CARDS.length];
       index += 1;
-      id += 1;
-      setDeck((current) => [...current, { id, ...card }].slice(-5));
+      // Derive the next ID from the latest state. React may replay this effect
+      // in development while retaining its state, so an effect-local counter
+      // can assign the same key twice.
+      setDeck((current) => [...current, { id: (current.at(-1)?.id ?? 0) + 1, ...card }].slice(-5));
     };
     push();
     const timer = window.setInterval(push, 680);

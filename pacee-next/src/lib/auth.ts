@@ -41,7 +41,12 @@ async function syncWithBackend(firebaseUser: User, extra: Record<string, unknown
 export async function loginWithEmail(email: string, password: string) {
   const { auth } = await getFirebaseClient();
   const cred = await signInWithEmailAndPassword(auth, email, password);
-  return syncWithBackend(cred.user, { provider: "email" });
+  try {
+    return await syncWithBackend(cred.user, { provider: "email", requireExisting: true });
+  } catch (err) {
+    await signOut(auth).catch(() => undefined);
+    throw err;
+  }
 }
 
 export async function loginWithPhone(phone: string, password: string) {
@@ -51,7 +56,12 @@ export async function loginWithPhone(phone: string, password: string) {
   });
   const { auth } = await getFirebaseClient();
   const cred = await signInWithCustomToken(auth, customToken);
-  return syncWithBackend(cred.user, { provider: "email" });
+  try {
+    return await syncWithBackend(cred.user, { provider: "email", requireExisting: true });
+  } catch (err) {
+    await signOut(auth).catch(() => undefined);
+    throw err;
+  }
 }
 
 /** Thrown when Google is used on Sign in for an email that has no PACEE account yet. */
@@ -78,7 +88,20 @@ export async function loginWithGoogle(options: { allowCreate?: boolean } = {}) {
     throw err;
   }
 
-  return syncWithBackend(cred.user, { provider: "google" });
+  try {
+    return await syncWithBackend(cred.user, {
+      provider: "google",
+      requireExisting: !allowCreate,
+    });
+  } catch (err) {
+    await signOut(auth).catch(() => undefined);
+    if (!allowCreate && err instanceof ApiError && err.status === 404) {
+      const missing = new Error(ACCOUNT_DOES_NOT_EXIST_MESSAGE) as Error & { code: string };
+      missing.code = ACCOUNT_DOES_NOT_EXIST_CODE;
+      throw missing;
+    }
+    throw err;
+  }
 }
 
 export async function registerWithEmail(email: string, password: string) {

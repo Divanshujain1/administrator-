@@ -6,6 +6,10 @@ type ClientConfig = {
   apiKey: string;
   projectId: string;
   authDomain: string;
+  appId?: string;
+  storageBucket?: string;
+  messagingSenderId?: string;
+  measurementId?: string;
 };
 
 type FirebaseClient = {
@@ -38,6 +42,10 @@ export async function getFirebaseClient() {
         apiKey: config.apiKey,
         authDomain: config.authDomain,
         projectId: config.projectId,
+        appId: config.appId,
+        storageBucket: config.storageBucket,
+        messagingSenderId: config.messagingSenderId,
+        measurementId: config.measurementId,
       });
 
   const googleProvider = new GoogleAuthProvider();

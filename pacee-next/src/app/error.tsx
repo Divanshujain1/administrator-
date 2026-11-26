@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import Link from "next/link";
 
 export default function AppError({
   error,
@@ -24,9 +25,9 @@ export default function AppError({
         <button type="button" className="btn primary" onClick={() => reset()}>
           Try again
         </button>
-        <a className="btn" href="/">
+        <Link className="btn" href="/">
           Home
-        </a>
+        </Link>
       </div>
     </main>
   );
