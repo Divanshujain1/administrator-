@@ -18,7 +18,6 @@ export const decideSwipeOutcome = ({
   alreadyConnected,
   targetRequestedMe,
   targetLikesMe,
-  myExistingRequestStatus,
 }) => {
   if (alreadyConnected) return { outcome: "already_connected" };
   if (direction === "pass") return { outcome: "recorded" };

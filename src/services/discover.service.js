@@ -28,17 +28,17 @@ const firstNameOf = async (userId) => {
   return row?.first_name || "Someone";
 };
 
-export const getDiscoverPlayers = async (userId, limit = 30, searchQuery = null) => {
-  const searchPattern = searchQuery == null
-    ? null
-    : `%${escapeDiscoverSearchPattern(searchQuery)}%`;
+export const getDiscoverPlayers = async (userId, limit = 30, searchQuery = null, options = {}) => {
+  const searchPattern =
+    searchQuery == null ? null : `%${escapeDiscoverSearchPattern(searchQuery)}%`;
   const [caller] = await sql`
     SELECT latitude, longitude FROM profiles WHERE user_id = ${userId}::uuid
   `;
   // Pass through as nullable floats so the SQL distance is computed only when
   // BOTH the caller and the candidate have coordinates.
-  const callerLat = caller?.latitude ?? null;
-  const callerLon = caller?.longitude ?? null;
+  const callerLat = options.lat ?? caller?.latitude ?? null;
+  const callerLon = options.lng ?? caller?.longitude ?? null;
+  const city = options.city?.trim() || null;
 
   // Discover is ranked by the two signals that matter for finding someone to play
   // with: LOCATION and SPORTS.
@@ -88,6 +88,7 @@ export const getDiscoverPlayers = async (userId, limit = 30, searchQuery = null)
     LEFT JOIN user_sports us ON us.user_id = u.id
     LEFT JOIN sports s ON s.id = us.sport_id
     WHERE u.id != ${userId}::uuid
+      AND (${city}::text IS NULL OR lower(p.city) = lower(${city}::text))
       AND u.id NOT IN (
         SELECT swipee_id FROM player_swipes WHERE swiper_id = ${userId}::uuid
       )

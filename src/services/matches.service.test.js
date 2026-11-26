@@ -267,7 +267,7 @@ test(
   async () => {
     const match = await createMatch({ creatorId, sportName, title: "Bench flow test", matchType: "casual", matchDate: "2030-02-04", startTime: "18:00", endTime: "19:00", timeFlexible: false, maxPlayers: 2, skillLevel: "intermediate", visibility: "public" });
     const first = await createJoinRequest(match.id, requesterA);
-    const replacement = await createJoinRequest(match.id, requesterB);
+    await createJoinRequest(match.id, requesterB);
     await respondToJoinRequest(first.joinRequest.id, creatorId, "accept");
     await moveMatchPlayerToBench(match.id, creatorId, requesterA);
     await inviteMatchBenchPlayer(match.id, creatorId, requesterB);

@@ -1,4 +1,4 @@
-import { verifyFirebaseIdToken, createCustomToken } from "../config/firebase-admin.js";
+import { verifyFirebaseIdToken, createCustomToken, isFirebaseAdminConfigured } from "../config/firebase-admin.js";
 import { verifyEmailPassword } from "../utils/firebaseAuthRest.js";
 import {
   upsertUser,
@@ -21,11 +21,19 @@ export const getClientConfig = (req, res) => {
   const authDomain =
     process.env.FIREBASE_AUTH_DOMAIN || (projectId ? `${projectId}.firebaseapp.com` : null);
 
-  if (!apiKey || !projectId || !authDomain) {
+  if (!apiKey || !projectId || !authDomain || !isFirebaseAdminConfigured()) {
     return res.status(503).json({ error: "Firebase client config is not configured" });
   }
 
-  return res.json({ apiKey, projectId, authDomain });
+  return res.json({
+    apiKey,
+    projectId,
+    authDomain,
+    appId: process.env.FIREBASE_APP_ID || undefined,
+    storageBucket: process.env.FIREBASE_STORAGE_BUCKET || undefined,
+    messagingSenderId: process.env.FIREBASE_MESSAGING_SENDER_ID || undefined,
+    measurementId: process.env.FIREBASE_MEASUREMENT_ID || undefined,
+  });
 };
 
 /**
@@ -68,6 +76,13 @@ export const syncUser = async (req, res) => {
     const existing = await getAnyUserByFirebaseUid(firebaseUid);
     if (existing?.deleted_at) {
       return res.status(403).json({ error: "This account has been deleted." });
+    }
+    // Sign-in must not silently create a fresh PACEE account when Firebase
+    // knows the user but our database has no matching record (for example,
+    // after switching to an empty database). Keep the default for older clients
+    // that use /sync as registration as well.
+    if (req.body.requireExisting === true && !existing) {
+      return res.status(404).json({ error: "No PACEE account was found. Please sign up." });
     }
 
     const result = await upsertUser({
@@ -128,11 +143,13 @@ export const loginPhone = async (req, res) => {
     }
 
     const uid = await verifyEmailPassword(user.email, password);
-    if (!uid) {
+    // The verified Firebase identity must be the same one attached to this
+    // phone number. Never mint a token for a different account's UID.
+    if (!uid || !user.firebase_uid || uid !== user.firebase_uid) {
       return invalidCredentials();
     }
 
-    const customToken = await createCustomToken(user.firebase_uid || uid);
+    const customToken = await createCustomToken(uid);
     return res.json({ customToken });
   } catch (err) {
     return sendUnexpectedError(res, "Phone login error", err, "Login failed. Please try again.");

@@ -10,14 +10,12 @@ const LEASE_SECONDS = 60;
 const DEAD_LETTER_PREFIX = "DEAD_LETTER:";
 let running = false;
 let emitter = (io, userId, payload) => io.to(`user:${userId}`).emit("notification:new", payload);
-let clock = () => new Date();
 
 export const notificationRetryDelayMs = (attempt, baseMs = 5000, capMs = 3600000) =>
   Math.min(capMs, baseMs * 2 ** Math.max(0, attempt - 1));
 
-export const configureNotificationWorker = ({ emit, now } = {}) => {
+export const configureNotificationWorker = ({ emit } = {}) => {
   if (emit) emitter = emit;
-  if (now) clock = now;
 };
 
 const claimOne = async () => {

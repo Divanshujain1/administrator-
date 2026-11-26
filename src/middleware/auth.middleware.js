@@ -8,7 +8,11 @@ import { sql } from "../config/db.js";
  *
  * Sets: req.firebaseUid, req.firebaseEmail, req.userId (UUID from users table)
  */
-export const requireAuth = async (req, res, next) => {
+export const createRequireAuth = ({
+  verifyToken = verifyFirebaseIdToken,
+  findUserId = getUserIdByFirebaseUid,
+  logger = console.error,
+} = {}) => async (req, res, next) => {
   const authHeader = req.headers.authorization || "";
 
   if (!authHeader.startsWith("Bearer ")) {
@@ -17,20 +21,33 @@ export const requireAuth = async (req, res, next) => {
 
   const token = authHeader.slice(7);
 
+  let decoded;
   try {
-    const decoded = await verifyFirebaseIdToken(token);
-    const userId = await getUserIdByFirebaseUid(decoded.uid);
-
-    req.firebaseUid = decoded.uid;
-    req.firebaseEmail = decoded.email || null;
-    req.userId = userId;
-
-    next();
+    decoded = await verifyToken(token);
   } catch (err) {
-    console.error("Auth middleware error:", err.message);
+    if (err?.message === "Firebase Admin is not configured") {
+      logger("Firebase Admin is not configured");
+      return res.status(503).json({ error: "Authentication service unavailable" });
+    }
     return res.status(401).json({ error: "Invalid or expired token" });
   }
+
+  let userId;
+  try {
+    userId = await findUserId(decoded.uid);
+  } catch {
+    logger("Auth database lookup failed");
+    return res.status(503).json({ error: "Database unavailable" });
+  }
+  if (!userId) return res.status(403).json({ error: "PACEE account not found. Please sign up." });
+
+  req.firebaseUid = decoded.uid;
+  req.firebaseEmail = decoded.email || null;
+  req.userId = userId;
+  return next();
 };
+
+export const requireAuth = createRequireAuth();
 
 /**
  * Requires the authenticated user to have role 'admin'. Runs AFTER requireAuth

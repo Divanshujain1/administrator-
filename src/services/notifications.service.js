@@ -2,7 +2,7 @@ import { sql } from "../config/db.js";
 import { presentNotification } from "../utils/notificationPresenter.js";
 import { notificationRegistry, buildNotificationDeepLink } from "./notificationRegistry.js";
 import { randomUUID } from "node:crypto";
-import { canBundleNotification, isQuietHours, notificationExpired } from "./notificationPolicy.js";
+import { isQuietHours, notificationExpired } from "./notificationPolicy.js";
 import { getNotificationPreferences, isPreferenceEnabled } from "./notificationPreferences.service.js";
 
 export const notify = async ({ userId, userIds, type, data = {}, actorId = null, dedupeKey, priority, expiresAt, title, message }) => {

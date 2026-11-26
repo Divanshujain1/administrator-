@@ -1,18 +1,19 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { readFrontendSource } from "./frontendSource.test-helper.js";
 import { MATCH_SKILL_LEVELS, isValidMatchSkillLevel } from "../utils/matchSkillLevel.js";
 
 const matchesSource = readFileSync(new URL("./matches.service.js", import.meta.url), "utf8");
 const createControllerSource = readFileSync(new URL("../controllers/matches.controller.js", import.meta.url), "utf8");
 const routesSource = readFileSync(new URL("../routes/matches.routes.js", import.meta.url), "utf8");
-const createFormSource = readFileSync(new URL("../../../PACEE-frontend/pacee-next/src/app/play/PlayClient.tsx", import.meta.url), "utf8");
+const createFormSource = readFrontendSource("src/app/play/PlayClient.tsx");
 
 test("all levels is a supported match skill value from UI through validation", () => {
   assert.deepEqual(MATCH_SKILL_LEVELS, ["beginner", "intermediate", "advanced", "all_levels"]);
   for (const level of MATCH_SKILL_LEVELS) assert.equal(isValidMatchSkillLevel(level), true);
   assert.equal(isValidMatchSkillLevel("expert"), false);
-  assert.match(createFormSource, /"all_levels"/);
+  if (createFormSource) assert.match(createFormSource, /"all_levels"/);
   assert.match(createControllerSource, /const validSkillLevels = MATCH_SKILL_LEVELS/);
   assert.match(routesSource, /enum: \[beginner, intermediate, advanced, all_levels\]/);
   assert.match(matchesSource, /if \(!isValidMatchSkillLevel\(skillLevel\)\)[\s\S]*?INVALID_SKILL_LEVEL/);

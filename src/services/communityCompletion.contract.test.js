@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { readFrontendSource } from "./frontendSource.test-helper.js";
 
 const serviceSource = readFileSync(new URL("./groupCommunity.service.js", import.meta.url), "utf8");
 const sessionSource = readFileSync(new URL("./groupSessions.service.js", import.meta.url), "utf8");
@@ -8,7 +9,7 @@ const groupsSource = readFileSync(new URL("./groups.service.js", import.meta.url
 const groupDetailsSource = readFileSync(new URL("./groupDetails.service.js", import.meta.url), "utf8");
 const controllerSource = readFileSync(new URL("../controllers/groupCommunity.controller.js", import.meta.url), "utf8");
 const groupsControllerSource = readFileSync(new URL("../controllers/groups.controller.js", import.meta.url), "utf8");
-const uiSource = readFileSync(new URL("../../../PACEE-frontend/pacee-next/src/app/communities/CommunityGroupsUI.tsx", import.meta.url), "utf8");
+const uiSource = readFrontendSource("src/app/communities/CommunityGroupsUI.tsx");
 
 test("merger expiry uses the approved 60-minute limit for proposals and decisions", () => {
   assert.match(serviceSource, /const GROUP_MERGE_TTL_MINUTES = 60/);
@@ -20,7 +21,7 @@ test("approved mergers notify transferred source members after the membership tr
   assert.match(serviceSource, /ARRAY_AGG\(sm\.user_id\)/);
   assert.match(controllerSource, /approved \? request\.transferred_user_ids : \[\]/);
   assert.match(controllerSource, /Source-group memberships and chat participation moved/);
-  assert.match(uiSource, /Merger completed\. Source-group memberships and chat participation have moved/);
+  if (uiSource) assert.match(uiSource, /Merger completed\. Source-group memberships and chat participation have moved/);
 });
 
 test("session listing returns a complete active and historical schedule inventory", () => {

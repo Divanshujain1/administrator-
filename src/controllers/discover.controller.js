@@ -1,4 +1,3 @@
-
 import {
   getDiscoverPlayers,
   recordSwipe,
@@ -6,19 +5,44 @@ import {
   getUserConnections,
 } from "../services/discover.service.js";
 import { notifyUser } from "../utils/notify.js";
-import {
-  validateSwipeInput,
-  validateSwipeTarget,
-} from "../utils/discoverValidation.js";
+import { validateSwipeInput, validateSwipeTarget } from "../utils/discoverValidation.js";
 import { sendUnexpectedError } from "../utils/errorResponse.js";
 import { normalizeDiscoverSearchQuery } from "../utils/discoverSearch.js";
 
 export const listPlayers = async (req, res) => {
   try {
-    const players = await getDiscoverPlayers(req.userId);
+    const city = typeof req.query.city === "string" ? req.query.city.trim().slice(0, 100) : null;
+    const players = await getDiscoverPlayers(req.userId, 30, null, { city });
     res.json({ players });
   } catch (err) {
     sendUnexpectedError(res, "listPlayers error", err, "Failed to fetch players");
+  }
+};
+
+export const listSessionPlayers = async (req, res) => {
+  const { city, lat, lng } = req.body ?? {};
+  if (
+    (city != null && (typeof city !== "string" || city.length > 100)) ||
+    typeof lat !== "number" ||
+    !Number.isFinite(lat) ||
+    lat < -90 ||
+    lat > 90 ||
+    typeof lng !== "number" ||
+    !Number.isFinite(lng) ||
+    lng < -180 ||
+    lng > 180
+  ) {
+    return res.status(400).json({ error: "Valid city and coordinates are required" });
+  }
+  try {
+    const players = await getDiscoverPlayers(req.userId, 30, null, {
+      city: city?.trim() || null,
+      lat,
+      lng,
+    });
+    return res.json({ players });
+  } catch (err) {
+    return sendUnexpectedError(res, "listSessionPlayers error", err, "Failed to fetch players");
   }
 };
 

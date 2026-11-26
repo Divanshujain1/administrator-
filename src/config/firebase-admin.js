@@ -6,8 +6,14 @@ dotenv.config();
 const projectId = process.env.FIREBASE_PROJECT_ID;
 const clientEmail = process.env.FIREBASE_CLIENT_EMAIL;
 const privateKey = process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, "\n");
+const serviceAccountProject = clientEmail?.match(/@([^.]+)\.iam\.gserviceaccount\.com$/)?.[1];
+const projectMatchesServiceAccount = serviceAccountProject === projectId;
 
-if (!admin.apps.length && projectId && clientEmail && privateKey) {
+if (projectId && clientEmail && !projectMatchesServiceAccount) {
+  console.error("Firebase Admin service account does not match FIREBASE_PROJECT_ID");
+}
+
+if (!admin.apps.length && projectId && clientEmail && privateKey && projectMatchesServiceAccount) {
   admin.initializeApp({
     credential: admin.credential.cert({
       projectId,
@@ -16,6 +22,8 @@ if (!admin.apps.length && projectId && clientEmail && privateKey) {
     }),
   });
 }
+
+export const isFirebaseAdminConfigured = () => admin.apps.length > 0;
 
 export const verifyFirebaseIdToken = async (idToken) => {
   if (!admin.apps.length) {

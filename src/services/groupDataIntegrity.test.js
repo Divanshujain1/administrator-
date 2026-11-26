@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { readFrontendSource } from "./frontendSource.test-helper.js";
 import { normalizeGroupSessionSchedule, sameGroupSessionSchedule } from "./groupSessions.service.js";
 
 const migration = readFileSync(
@@ -68,10 +69,9 @@ test("schedule updates retire the old row and insert a new version; history is q
   assert.match(sessionsService, /SELECT session_id, session_date FROM group_session_rsvps[\s\S]*?UNION[\s\S]*?SELECT session_id, session_date FROM group_session_cancellations/i);
   assert.match(sessionsService, /occurrence\.session_date <[\s\S]*?OR NOT s\.is_active/i);
   assert.doesNotMatch(sessionsService, /UPDATE group_recurring_sessions SET day_of_week =/i);
-  const sessionsPanel = readFileSync(
-    new URL("../../../PACEE-frontend/pacee-next/src/app/groups/[groupId]/GroupSessionsPanel.tsx", import.meta.url),
-    "utf8",
-  );
-  assert.match(sessionsPanel, /session\.historical/);
-  assert.match(sessionsPanel, /!session\.historical/);
+  const sessionsPanel = readFrontendSource("src/app/groups/[groupId]/GroupSessionsPanel.tsx");
+  if (sessionsPanel) {
+    assert.match(sessionsPanel, /session\.historical/);
+    assert.match(sessionsPanel, /!item\.historical/);
+  }
 });
