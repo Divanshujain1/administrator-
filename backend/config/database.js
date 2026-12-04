@@ -5,7 +5,11 @@ require('dotenv').config();
 
 let sequelize;
 
-if (process.env.DATABASE_URL) {
+// Honor an explicit SQLite selection (used by the Render blueprint) even if
+// the service still has a stale DATABASE_URL from an older Postgres database.
+const useExplicitSqlite = process.env.DB_DIALECT === 'sqlite';
+
+if (process.env.DATABASE_URL && !useExplicitSqlite) {
   // Cloud PostgreSQL (Render PostgreSQL, Neon.tech, Supabase, Railway)
   const isPostgres = process.env.DATABASE_URL.startsWith('postgres');
   const isInternalRender = process.env.DATABASE_URL.includes('dpg-') && !process.env.DATABASE_URL.includes('.render.com');
