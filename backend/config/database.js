@@ -1,4 +1,5 @@
 const path = require('path');
+const fs = require('fs');
 const { Sequelize } = require('sequelize');
 require('dotenv').config();
 
@@ -57,6 +58,10 @@ if (process.env.DATABASE_URL) {
     const storagePath = process.env.DB_STORAGE 
       ? path.resolve(__dirname, '..', process.env.DB_STORAGE)
       : path.resolve(__dirname, '..', 'data', 'roxillar.sqlite');
+
+    // Render and other clean deployments do not preserve empty directories
+    // from Git, so ensure SQLite's parent directory exists before connecting.
+    fs.mkdirSync(path.dirname(storagePath), { recursive: true });
 
     sequelize = new Sequelize({
       dialect: 'sqlite',
