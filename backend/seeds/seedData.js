@@ -384,14 +384,20 @@ const seedDatabase = async () => {
       { userId: user16.id, storeId: store12.id, rating: 4 }
     ]);
 
-    process.exit(0);
+    return true;
   } catch (err) {
-    process.exit(1);
+    throw err;
   }
 };
 
 if (require.main === module) {
-  seedDatabase();
+  seedDatabase()
+    .then(() => console.log('Database seeded successfully.'))
+    .catch((err) => {
+      console.error('Database seeding failed:', err.message);
+      process.exitCode = 1;
+    })
+    .finally(() => sequelize.close());
 }
 
 module.exports = seedDatabase;
