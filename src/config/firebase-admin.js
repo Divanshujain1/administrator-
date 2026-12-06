@@ -25,6 +25,38 @@ if (!admin.apps.length && projectId && clientEmail && privateKey && projectMatch
 
 export const isFirebaseAdminConfigured = () => admin.apps.length > 0;
 
+// Firebase Admin verifies ID tokens against Google's public signing keys.
+// When fetching those keys fails, the token is unknown rather than invalid;
+// let callers return 503 so clients do not discard a valid Firebase session.
+export const isFirebaseVerificationUnavailable = (error) => {
+  const transientCodes = new Set([
+    "EACCES",
+    "ECONNREFUSED",
+    "ECONNRESET",
+    "EHOSTUNREACH",
+    "ENETUNREACH",
+    "ENOTFOUND",
+    "EAI_AGAIN",
+    "ETIMEDOUT",
+    "UNAVAILABLE",
+  ]);
+  const pending = [error];
+  const seen = new Set();
+
+  while (pending.length) {
+    const current = pending.pop();
+    if (!current || typeof current !== "object" || seen.has(current)) continue;
+    seen.add(current);
+    if (transientCodes.has(current.code)) return true;
+    if (/error while making request|network request failed|fetch failed/i.test(current.message || "")) {
+      return true;
+    }
+    if (current.cause) pending.push(current.cause);
+  }
+
+  return false;
+};
+
 export const verifyFirebaseIdToken = async (idToken) => {
   if (!admin.apps.length) {
     throw new Error("Firebase Admin is not configured");

@@ -4,6 +4,29 @@ import { STALE_PENDING_GRACE_MINUTES } from "./bookings.service.js";
 // Business timezone for "today"/"now" comparisons (venue open hours, bookings).
 const BUSINESS_TZ = "Asia/Kolkata";
 
+/** Informational venue directory, separate from PACEE's bookable inventory. */
+export const listPublicVenueDirectory = async (city) => {
+  const normalizedCity = typeof city === "string" ? city.trim() : "";
+  const rows = await sql`
+    SELECT slug, name, city, address, sports, source_url, verified_on::text AS verified_on,
+           latitude, longitude
+    FROM public_venue_directory
+    WHERE ${normalizedCity === ""} OR lower(city) = lower(${normalizedCity})
+    ORDER BY name ASC
+  `;
+  return rows.map((row) => ({
+    slug: row.slug,
+    name: row.name,
+    city: row.city,
+    address: row.address,
+    sports: row.sports,
+    sourceUrl: row.source_url,
+    verifiedOn: row.verified_on,
+    lat: row.latitude == null ? null : Number(row.latitude),
+    lng: row.longitude == null ? null : Number(row.longitude),
+  }));
+};
+
 /**
  * @param {object} filters
  * @param {string} [filters.city]
@@ -151,6 +174,7 @@ export const listVenues = async (filters = {}) => {
       LEFT JOIN venue_amenities va ON va.venue_id = v.id
       LEFT JOIN amenities am ON am.id = va.amenity_id
       WHERE v.deleted_at IS NULL
+        AND COALESCE(v.description, '') NOT LIKE '[PACEE DEMO%'
         ${trimmedCity ? sql`AND LOWER(v.city) = LOWER(${trimmedCity})` : sql``}
         ${
           trimmedSport
@@ -268,7 +292,9 @@ export const listAmenities = async () => {
  */
 export const listVenueCities = async () => {
   const rows = await sql`
-    SELECT DISTINCT city FROM venues WHERE deleted_at IS NULL ORDER BY city ASC
+    SELECT DISTINCT city FROM venues
+    WHERE deleted_at IS NULL AND COALESCE(description, '') NOT LIKE '[PACEE DEMO%'
+    ORDER BY city ASC
   `;
   return rows.map((r) => r.city);
 };
@@ -376,6 +402,7 @@ export const getVenueById = async (id) => {
         ) AS price
       FROM venues v
       WHERE v.id = ${id} AND v.deleted_at IS NULL
+        AND COALESCE(v.description, '') NOT LIKE '[PACEE DEMO%'
     `,
     sql`
       SELECT s.id, s.name

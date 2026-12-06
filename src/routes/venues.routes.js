@@ -7,6 +7,7 @@ import {
   getVenueSlots,
   getAmenities,
   getCities,
+  getPublicVenueDirectory,
   postVenue,
   putVenue,
   deleteVenue,
@@ -18,6 +19,8 @@ const upload = multer({
 });
 
 const router = express.Router();
+
+router.get("/public-directory", getPublicVenueDirectory);
 
 /**
  * @swagger

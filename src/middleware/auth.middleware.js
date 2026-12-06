@@ -1,4 +1,4 @@
-import { verifyFirebaseIdToken } from "../config/firebase-admin.js";
+import { isFirebaseVerificationUnavailable, verifyFirebaseIdToken } from "../config/firebase-admin.js";
 import { getUserIdByFirebaseUid } from "../services/auth.service.js";
 import { sql } from "../config/db.js";
 
@@ -27,6 +27,10 @@ export const createRequireAuth = ({
   } catch (err) {
     if (err?.message === "Firebase Admin is not configured") {
       logger("Firebase Admin is not configured");
+      return res.status(503).json({ error: "Authentication service unavailable" });
+    }
+    if (isFirebaseVerificationUnavailable(err)) {
+      logger("Firebase token verification service is unavailable");
       return res.status(503).json({ error: "Authentication service unavailable" });
     }
     return res.status(401).json({ error: "Invalid or expired token" });

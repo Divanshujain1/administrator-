@@ -4,6 +4,7 @@ import {
   listVenues,
   listAmenities,
   listVenueCities,
+  listPublicVenueDirectory,
   createVenue,
   updateVenue,
   softDeleteVenue,
@@ -14,6 +15,15 @@ import { sendUnexpectedError } from "../utils/errorResponse.js";
 import { validateImageUploads } from "../utils/imageValidation.js";
 
 const VENUE_TYPES = ["indoor", "outdoor", "both"];
+
+export const getPublicVenueDirectory = async (req, res) => {
+  try {
+    const places = await listPublicVenueDirectory(req.query.city);
+    return res.json({ places });
+  } catch (err) {
+    return sendUnexpectedError(res, "Get public venue directory error", err, "Failed to fetch places");
+  }
+};
 
 /**
  * GET /api/v1/venues?city=&sport=&priceRange=&minRating=&lat=&lng=&radius=&amenities=&venueType=&availableDate=&availableFrom=&availableTo=&search=

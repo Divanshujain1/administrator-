@@ -107,6 +107,17 @@ export const matchWriteLimiter = rateLimit({
   },
 });
 
+/** Bound event creation, edits, and registrations without affecting public reads. */
+export const eventWriteLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (req, res) => {
+    res.status(429).json({ error: "Too many event requests. Please try again later." });
+  },
+});
+
 /**
  * Booking creation is auth-gated and already backed by a DB-level unique
  * constraint against double-booking a slot (see bookings.service.js /

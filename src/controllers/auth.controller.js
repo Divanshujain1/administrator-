@@ -1,4 +1,9 @@
-import { verifyFirebaseIdToken, createCustomToken, isFirebaseAdminConfigured } from "../config/firebase-admin.js";
+import {
+  verifyFirebaseIdToken,
+  createCustomToken,
+  isFirebaseAdminConfigured,
+  isFirebaseVerificationUnavailable,
+} from "../config/firebase-admin.js";
 import { verifyEmailPassword } from "../utils/firebaseAuthRest.js";
 import {
   upsertUser,
@@ -58,6 +63,9 @@ export const syncUser = async (req, res) => {
     decoded = await verifyFirebaseIdToken(token);
   } catch (err) {
     console.error("Sync user — token verification failed:", err.message);
+    if (isFirebaseVerificationUnavailable(err)) {
+      return res.status(503).json({ error: "Authentication service unavailable" });
+    }
     return res.status(401).json({ error: "Invalid or expired token" });
   }
 

@@ -195,7 +195,7 @@ export const getUpcomingMatchesForMerger = async (req, res) => {
 //  * Get matches for the user's home feed (swipe discovery).
 //  */
 export const getMatchesFeed = async (req, res) => {
-  const { sport, skill_level, match_type, visibility, page = 1, limit = 10, sort = "soonest", lat, lng } = req.query;
+  const { sport, skill_level, match_type, visibility, city, page = 1, limit = 10, sort = "soonest", lat, lng } = req.query;
 
   try {
     const result = await getMatchesFeedService(req.userId, {
@@ -203,6 +203,7 @@ export const getMatchesFeed = async (req, res) => {
       skillLevel: skill_level || null,
       matchType: match_type || null,
       visibility: visibility || null,
+      city: city || null,
       sort,
       latitude: lat == null ? null : Number(lat),
       longitude: lng == null ? null : Number(lng),
@@ -213,6 +214,7 @@ export const getMatchesFeed = async (req, res) => {
     return res.json(result);
   } catch (err) {
     if (err.message === "INVALID_MATCH_SORT") return res.status(400).json({ error: "sort must be soonest, nearest, or reliable_organizer" });
+    if (err.message === "INVALID_MATCH_CITY") return res.status(400).json({ error: "city must be 100 characters or fewer" });
     if (err.message === "MATCH_SORT_COORDINATES_REQUIRED") return res.status(400).json({ error: "Valid lat and lng are required for nearest sorting" });
     return sendUnexpectedError(res, "Get matches feed error", err, "Failed to fetch matches feed");
   }

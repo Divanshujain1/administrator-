@@ -294,8 +294,12 @@ export const listEvents = async (filters = {}, viewer = null) => {
   const callerLng = hasCoords ? lng : null;
   const dist = distanceExpr(callerLat, callerLng);
 
+  // Authenticated event creation always records an organizer. The old migration's
+  // anonymous showcase rows are not real scheduled events and must stay private.
   const filterSql = sql`
     e.status <> 'cancelled'
+    AND e.organizer_id IS NOT NULL
+    AND COALESCE(e.description, '') NOT LIKE '[PACEE DEMO%'
     AND ${vis}
     AND (${type}::text IS NULL OR e.type = ${type})
     AND (${city}::text IS NULL OR lower(e.city) = lower(${city}))
@@ -627,6 +631,8 @@ export const getEventById = async (eventId, viewer, { lat, lng } = {}) => {
     FROM events e
     JOIN sports s ON s.id = e.sport_id
     WHERE e.id = ${eventId}::uuid
+      AND e.organizer_id IS NOT NULL
+      AND COALESCE(e.description, '') NOT LIKE '[PACEE DEMO%'
     LIMIT 1
   `;
 
@@ -1141,7 +1147,7 @@ export const registerForEvent = async (userId, eventId, role = "player", details
     WHERE e.id = ${eventId}::uuid
     LIMIT 1
   `;
-  if (!raw || !canViewEvent(raw, viewer)) {
+  if (!raw || !raw.organizer_id || String(raw.description || "").startsWith("[PACEE DEMO") || !canViewEvent(raw, viewer)) {
     const err = new Error("EVENT_NOT_FOUND");
     err.code = "EVENT_NOT_FOUND";
     throw err;
