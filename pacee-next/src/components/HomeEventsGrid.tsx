@@ -1,4 +1,4 @@
-// "use client";
+"use client";
 
 // import Link from "next/link";
 // import { useEffect, useState } from "react";
@@ -194,13 +194,14 @@
 
 "use client";
 
-import DemoBadge from "@/components/DemoBadge";
 import Link from "next/link";
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import Reveal from "@/components/Reveal";
 import { useLandingAutoScroll } from "@/components/useLandingAutoScroll";
 import { fetchHomeEvents } from "@/lib/homeListings";
+import { useLocationPreference } from "@/components/LocationProvider";
+import DemoBadge from "@/components/DemoBadge";
 import {
   eventTypeLabel,
   formatEventDate,
@@ -265,6 +266,7 @@ function shortType(type: string): string {
 }
 
 export default function HomeEventsGrid() {
+  const { city } = useLocationPreference();
   const [events, setEvents] = useState<PaceeEvent[]>([]);
   const [ready, setReady] = useState(false);
   const carouselRef = useRef<HTMLDivElement>(null);
@@ -274,7 +276,7 @@ export default function HomeEventsGrid() {
 
     void (async () => {
       try {
-        const list = await fetchHomeEvents("Pune", 8);
+        const list = await fetchHomeEvents(city, 8);
 
         if (cancelled) return;
         setEvents(list);
@@ -288,7 +290,7 @@ export default function HomeEventsGrid() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [city]);
 
   const featured = pickFeatured(events);
   useLandingAutoScroll(
@@ -315,7 +317,7 @@ export default function HomeEventsGrid() {
     return (
       <div className="event-grid home-events">
         <div className="event-large home-events-empty">
-          <p>No open events in Pune yet.</p>
+          <p>No open events {city ? `in ${city}` : "across cities"} yet.</p>
           <Link className="btn btn-primary" href="/events">
             Browse events
           </Link>
@@ -370,6 +372,7 @@ export default function HomeEventsGrid() {
             sizes="(max-width: 980px) 100vw, 65vw"
           />
         ) : null}
+        {featured.title.startsWith("PACEE Demo ") ? <DemoBadge /> : null}
         <div className="home-event-feature-top">
           <span className="home-event-chip">{featured.sport}</span>
           <span className="home-event-chip muted">
@@ -415,6 +418,7 @@ export default function HomeEventsGrid() {
                 sizes="(max-width: 680px) 100vw, (max-width: 980px) 50vw, 35vw"
               />
             ) : null}
+            {side[0].title.startsWith("PACEE Demo ") ? <DemoBadge /> : null}
             <span className="home-event-chip light">
               {shortType(side[0].type)}
             </span>
@@ -461,6 +465,7 @@ export default function HomeEventsGrid() {
                 sizes="(max-width: 680px) 100vw, (max-width: 980px) 50vw, 35vw"
               />
             ) : null}
+            {side[1].title.startsWith("PACEE Demo ") ? <DemoBadge /> : null}
             <span className="home-event-chip light">
               {shortType(side[1].type)}
             </span>

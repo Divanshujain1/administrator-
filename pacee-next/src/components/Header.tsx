@@ -71,12 +71,19 @@ export default function Header() {
               </Link>
             </>
           )}
-          <button aria-label="Open menu" className="mobile-toggle" onClick={() => setOpen((value) => !value)}>
+          <button
+            type="button"
+            aria-label={open ? "Close menu" : "Open menu"}
+            aria-expanded={open}
+            aria-controls="mobile-site-menu"
+            className="mobile-toggle"
+            onClick={() => setOpen((value) => !value)}
+          >
             ☰
           </button>
         </div>
       </div>
-      <div className="mobile-menu" style={{ display: open ? "block" : "none" }}>
+      <nav id="mobile-site-menu" className="mobile-menu" aria-label="Mobile navigation" style={{ display: open ? "block" : "none" }}>
         <div className="container" style={{ padding: "14px 0 20px", display: "grid", gap: 12, fontWeight: 800 }}>
           {mobileNavLinks.map((link) => (
             <Link key={link.href} href={link.href} onClick={() => setOpen(false)}>
@@ -110,7 +117,7 @@ export default function Header() {
             </>
           )}
         </div>
-      </div>
+      </nav>
     </header>
   );
 }

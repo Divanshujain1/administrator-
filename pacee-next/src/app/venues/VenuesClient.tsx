@@ -4,6 +4,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import LocationControl from "@/components/LocationControl";
+import PublicVenueDirectory from "@/components/PublicVenueDirectory";
 import FilterDropdown from "@/components/FilterDropdown";
 import { useLocationPreference } from "@/components/LocationProvider";
 import Reveal from "@/components/Reveal";
@@ -290,11 +291,11 @@ export default function VenuesClient() {
             </div>
           ) : venues.length === 0 ? (
             <div className="empty-state events-empty">
-              <h3>No venues found</h3>
+              <h3>No PACEE bookable venues found</h3>
               <p>
                 Nothing matched {coords ? "your GPS search" : `“${city}”`}
                 {sport ? ` for ${sport}` : ""}. Try another city, clear GPS,
-                widen radius, or change your search and filters.
+                widen radius, or change your search and filters. Public places to explore are listed below.
               </p>
               <button
                 type="button"
@@ -335,7 +336,7 @@ export default function VenuesClient() {
                           {venueSportLabel(venue).toUpperCase()}
                         </span>
 
-                        <span
+                        {venue.name.startsWith("PACEE Demo ") ? <span
                           style={{
                             position: "absolute",
                             top: 12,
@@ -353,7 +354,7 @@ export default function VenuesClient() {
                           }}
                         >
                           DEMO
-                        </span>
+                        </span> : null}
 
                         {distanceLabel ? (
                           <span className="events-status-chip">
@@ -396,6 +397,7 @@ export default function VenuesClient() {
           )}
         </div>
       </section>
+      <section className="section"><div className="container"><PublicVenueDirectory /></div></section>
     </main>
   );
 }

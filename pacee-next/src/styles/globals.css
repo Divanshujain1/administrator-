@@ -3286,3 +3286,31 @@ html.pacee-welcome .event-mini:nth-of-type(2){animation-delay:1.5s}
 .notification-category-trigger:focus-visible,.notification-category-option:focus-visible{outline:2px solid var(--orange,#fa4402);outline-offset:2px}
 @media(max-width:640px){.notification-category-select{align-items:center}.notification-category-control{flex:1;min-width:0}.notification-category-menu{max-height:55vh}}
 
+.public-places { margin-top: 28px; }
+.public-places > h3 { font-size: clamp(22px, 2.3vw, 30px); margin: 0 0 8px; }
+.public-places > p { color: var(--muted); margin: 0 0 18px; }
+.public-places-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+.public-place-card { display: flex; flex-direction: column; gap: 8px; min-height: 205px; padding: 22px; border: 1px solid rgba(17,17,15,.12); border-radius: 18px; color: inherit; background: #fff; text-decoration: none; box-shadow: 0 8px 26px rgba(0,0,0,.05); transition: transform .2s ease, box-shadow .2s ease; }
+.public-place-card:hover, .public-place-card:focus-visible { transform: translateY(-3px); box-shadow: 0 14px 30px rgba(0,0,0,.1); }
+.public-place-card strong { font-size: 19px; line-height: 1.2; }
+.public-place-card > span:not(.public-place-label):not(.public-place-link) { font-size: 13px; color: var(--muted); }
+.public-place-label { align-self: flex-start; padding: 5px 9px; border-radius: 999px; background: #edf3ef; color: #21533c; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .07em; }
+.public-place-link { margin-top: auto; color: #e84716; font-size: 13px; font-weight: 800; }
+
+/* Small-phone guardrails shared by every route. */
+@media (max-width: 680px) {
+  html { -webkit-text-size-adjust: 100%; }
+  body { min-width: 320px; overflow-x: clip; }
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea { font-size: 16px; }
+  .mobile-menu a,
+  .mobile-menu button { min-height: 44px; }
+}
+
+@media (max-width: 380px) {
+  .nav { gap: 5px; }
+  .nav-actions { gap: 4px; }
+  .account-chip { max-width: 48px; padding-right: 6px; }
+  .account-chip > span:last-child { display: none; }
+}

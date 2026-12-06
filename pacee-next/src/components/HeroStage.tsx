@@ -4,6 +4,8 @@ import Link from "next/link";
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import { fetchHomeEvents } from "@/lib/homeListings";
+import { useLocationPreference } from "@/components/LocationProvider";
+import DemoBadge from "@/components/DemoBadge";
 import {
   formatEventTime,
   spotsLeft,
@@ -57,18 +59,17 @@ function others(events: PaceeEvent[], featuredId: string): PaceeEvent[] {
 }
 
 export default function HeroStage() {
+  const { city } = useLocationPreference();
   const [events, setEvents] = useState<PaceeEvent[]>([]);
-  const [cityLabel, setCityLabel] = useState("Pune");
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     void (async () => {
       try {
-        const list = await fetchHomeEvents("Pune", 8);
+        const list = await fetchHomeEvents(city, 8);
         if (cancelled) return;
         setEvents(list.slice(0, 6));
-        if (list[0]?.city) setCityLabel(list[0].city);
       } catch {
         if (!cancelled) setEvents([]);
       } finally {
@@ -78,7 +79,9 @@ export default function HeroStage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [city]);
+
+  const cityLabel = city || "all cities";
 
   const featured = pickFeatured(events);
   const sideCards = featured ? others(events, featured.id) : [];
@@ -99,7 +102,7 @@ export default function HeroStage() {
       <div className="stage-top">
         <div className="stage-label">
           <span className="pulse" />
-          Live in {cityLabel}
+          {city ? `Explore ${cityLabel}` : "Explore all cities"}
         </div>
         {ready && openCount > 0 ? (
           <div className="stage-stat">
@@ -126,6 +129,7 @@ export default function HeroStage() {
           className="match-card a"
           aria-label={`View ${sideCards[0].title}`}
         >
+          {sideCards[0].title.startsWith("PACEE Demo ") ? <DemoBadge /> : null}
           <div className="card-top">
             <span className="sport-chip">{sideCards[0].sport.toUpperCase()}</span>
             {sideCards[0].distanceKm != null ? (
@@ -160,6 +164,7 @@ export default function HeroStage() {
           className="match-card b"
           aria-label={`View ${sideCards[1].title}`}
         >
+          {sideCards[1].title.startsWith("PACEE Demo ") ? <DemoBadge /> : null}
           <div className="card-top">
             <span className="sport-chip">{sideCards[1].sport.toUpperCase()}</span>
             <span className="small">{sideCards[1].city}</span>
@@ -186,6 +191,7 @@ export default function HeroStage() {
           className="match-card c"
           href={`/events/${featured.id}`}
         >
+          {featured.title.startsWith("PACEE Demo ") ? <DemoBadge /> : null}
           <div className="card-top">
             <span className="sport-chip">{featured.sport.toUpperCase()}</span>
             <span className="small">{featured.city}</span>

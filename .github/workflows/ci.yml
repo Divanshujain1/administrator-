@@ -2,9 +2,9 @@ name: pacee-next CI
 
 on:
   push:
-    branches: [main, dev, dev-anishka]
+    branches: [main, dev, dev-anishka, dev-coder]
   pull_request:
-    branches: [main, dev, dev-anishka]
+    branches: [main, dev, dev-anishka, dev-coder]
 
 defaults:
   run:
@@ -26,6 +26,8 @@ jobs:
       - name: Lint
         continue-on-error: true
         run: npm run lint
+      - name: Test
+        run: npm test
       - name: Build
         env:
           # Dummy public URL so production build does not bake localhost.

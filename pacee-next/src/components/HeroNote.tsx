@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import type { PaceeEvent } from "@/lib/events";
+import { useLocationPreference } from "@/components/LocationProvider";
 
 type EventsResponse = {
   events?: PaceeEvent[];
@@ -15,17 +16,15 @@ function initialFrom(name: string): string {
 }
 
 export default function HeroNote() {
+  const { city } = useLocationPreference();
   const [initials, setInitials] = useState<string[]>([]);
 
   useEffect(() => {
     let cancelled = false;
     void (async () => {
       try {
-        const params = new URLSearchParams({
-          sort: "soonest",
-          limit: "12",
-          city: "Pune",
-        });
+        const params = new URLSearchParams({ sort: "soonest", limit: "12" });
+        if (city) params.set("city", city);
         const data = await api<EventsResponse>(`/api/v1/events?${params.toString()}`);
         if (cancelled) return;
         const list = (Array.isArray(data.events) ? data.events : []).filter(
@@ -49,7 +48,7 @@ export default function HeroNote() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [city]);
 
   const dots = [...(initials.length > 0 ? initials : ["", "", ""])];
   while (dots.length < 3) dots.push("");

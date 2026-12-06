@@ -1433,27 +1433,6 @@ async function handleJoin(matchId: string) {
   className="visual"
   style={{ position: "relative", overflow: "hidden" }}
 >
-  {visual.image ? (
-    <span
-    style={{
-      position: "absolute",
-      top: 12,
-      right: 12,
-      zIndex: 2,
-      padding: "7px 11px",
-      borderRadius: 999,
-      background: "#fff0cc",
-      border: "1px solid #e8bd68",
-      color: "#805000",
-      fontSize: 10,
-      fontWeight: 900,
-      letterSpacing: "0.08em",
-      boxShadow: "0 3px 10px rgba(0, 0, 0, 0.18)",
-    }}
-  >
-    DEMO
-    </span>
-  ) : null}
                               {visual.image && (
                                 <img
                                   src={visual.image}
@@ -1757,25 +1736,6 @@ async function handleJoin(matchId: string) {
                               }}
                             />
                           )}
-{visual.image ? <span
-  style={{
-    position: "absolute",
-    top: 12,
-    right: 12,
-    zIndex: 2,
-    padding: "7px 11px",
-    borderRadius: 999,
-    background: "#fff0cc",
-    border: "1px solid #e8bd68",
-    color: "#805000",
-    fontSize: 10,
-    fontWeight: 900,
-    letterSpacing: "0.08em",
-    boxShadow: "0 3px 10px rgba(0, 0, 0, 0.18)",
-  }}
->
-  DEMO
-</span> : null}
                           <span className="visual-tag">{visual.tag}</span>
                         </div>
                       </Link>

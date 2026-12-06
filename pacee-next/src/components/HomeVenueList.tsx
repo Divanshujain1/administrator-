@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import Reveal from "@/components/Reveal";
 import { fetchHomeVenues } from "@/lib/homeListings";
+import { useLocationPreference } from "@/components/LocationProvider";
 import { venueSportLabel, type Venue } from "@/lib/venues";
 
 const THUMB_FALLBACKS = [
@@ -13,6 +14,7 @@ const THUMB_FALLBACKS = [
 ];
 
 export default function HomeVenueList() {
+  const { city } = useLocationPreference();
   const [venues, setVenues] = useState<Venue[]>([]);
   const [ready, setReady] = useState(false);
 
@@ -20,7 +22,7 @@ export default function HomeVenueList() {
     let cancelled = false;
     void (async () => {
       try {
-        const list = await fetchHomeVenues("Pune");
+        const list = await fetchHomeVenues(city);
         if (!cancelled) setVenues(list.slice(0, 3));
       } catch {
         if (!cancelled) setVenues([]);
@@ -31,7 +33,7 @@ export default function HomeVenueList() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [city]);
 
   if (!ready) {
     return (
@@ -39,7 +41,7 @@ export default function HomeVenueList() {
         <div className="venue-row venue-row-empty">
           <div>
             <h3>Loading venues…</h3>
-            <p>Pulling places around Pune</p>
+            <p>{city ? `Pulling places around ${city}` : "Pulling places across cities"}</p>
           </div>
         </div>
       </Reveal>
@@ -51,8 +53,8 @@ export default function HomeVenueList() {
       <Reveal className="venue-list">
         <div className="venue-row venue-row-empty">
           <div>
-            <h3>No venues listed yet</h3>
-            <p>Browse the full venues page when they’re added.</p>
+            <h3>PACEE bookings are coming</h3>
+            <p>Explore public places below while venues join PACEE.</p>
           </div>
           <Link className="btn btn-primary" href="/venues">
             Browse venues
@@ -85,7 +87,7 @@ export default function HomeVenueList() {
           <Link
             key={String(venue.id)}
             className="venue-row"
-            href="/venues"
+            href={`/venues/${encodeURIComponent(String(venue.id))}`}
             aria-label={`View ${venue.name}`}
           >
             <div

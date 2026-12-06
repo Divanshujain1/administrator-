@@ -7,6 +7,7 @@ import HeroNote from "@/components/HeroNote";
 import HeroStage from "@/components/HeroStage";
 import HomeEventsGrid from "@/components/HomeEventsGrid";
 import HomeVenueList from "@/components/HomeVenueList";
+import PublicVenueDirectory from "@/components/PublicVenueDirectory";
 import Reveal from "@/components/Reveal";
 import RevealLink from "@/components/RevealLink";
 import Ticker from "@/components/Ticker";
@@ -154,7 +155,7 @@ export default function HomePage() {
               Your PACEE profile shows what you play, when you play, who you&apos;ve played with, and whether people can count on you.
             </Reveal>
             <Reveal className="hero-actions">
-              <Link className="btn btn-primary" href="/play">
+              <Link className="btn btn-primary" href="/discover">
                 Explore players
               </Link>
               <Link className="btn btn-white" href="/communities">
@@ -164,55 +165,29 @@ export default function HomePage() {
           </div>
           <Reveal className="profile-card">
             <div className="profile-top">
-              <div className="profile-pic">
-                <span className="verify">✓</span>
-              </div>
               <div>
-                <div className="profile-name">Aarav Mehta</div>
-                <div className="profile-meta">Football · Badminton · Pune</div>
-              </div>
-            </div>
-            <div className="profile-stats">
-              <div className="stat">
-                <strong>28</strong>
-                <span>Games</span>
-              </div>
-              <div className="stat">
-                <strong>94%</strong>
-                <span>Reliability</span>
-              </div>
-              <div className="stat">
-                <strong>4.8</strong>
-                <span>Rating</span>
-              </div>
-              <div className="stat">
-                <strong>3</strong>
-                <span>Squads</span>
+                <div className="profile-name">Your sports profile</div>
+                <div className="profile-meta">Show the sports you play and when you are free.</div>
               </div>
             </div>
             <div className="profile-panel">
-              <strong>Usually plays</strong>
-              <div className="small">Tue / Thu evenings · Weekend mornings</div>
+              <strong>Find people who fit your game</strong>
+              <div className="small">Explore real player profiles and send a Play Call.</div>
             </div>
             <div className="profile-panel">
-              <div className="profile-trust-row">
-                <strong>Reliability</strong>
-                <strong>94%</strong>
-              </div>
-              <div className="small">On time for 16 of last 18 games</div>
+              <strong>Build trust through play</strong>
+              <div className="small">Your activity and connections appear as you use PACEE.</div>
               <div className="profile-trust-chips">
-                <span className="profile-trust-chip">Low cancellations</span>
-                <span className="profile-trust-chip">Verified</span>
-                <span className="profile-trust-chip">3 squads</span>
+                <span className="profile-trust-chip">Sports</span>
+                <span className="profile-trust-chip">Availability</span>
+                <span className="profile-trust-chip">Connections</span>
               </div>
             </div>
           </Reveal>
         </div>
       </section>
 
-      <section className="section">
-        <CityPulse />
-      </section>
+      <CityPulse />
 
       <section className="section">
         <div className="container trust-grid">
@@ -231,7 +206,7 @@ export default function HomePage() {
                 <p>Identity and account verification where needed.</p>
               </Reveal>
               <Reveal as="article" className="trust-card">
-                <div className="icon-circle">94</div>
+                <div className="icon-circle" aria-hidden="true">✓</div>
                 <h3>Reliability score</h3>
                 <p>Attendance, late cancellations and no-show history.</p>
               </Reveal>
@@ -259,8 +234,9 @@ export default function HomePage() {
             </div>
           </div>
           <Reveal as="aside" className="trust-quote">
-            <blockquote>“I moved to Pune and had a football group before I had a favourite café.”</blockquote>
-            <footer>Rahul · 7 games · 12 new teammates · 1 squad</footer>
+            <h3>Meet before you play.</h3>
+            <p>Open a player profile to see their sports and send a Play Call.</p>
+            <Link href="/discover">Explore players</Link>
           </Reveal>
         </div>
       </section>
@@ -299,6 +275,7 @@ export default function HomePage() {
       </Reveal>
 
       <HomeVenueList />
+      <PublicVenueDirectory />
     </div>
 
     <Reveal className="venue-feature">
@@ -317,33 +294,6 @@ export default function HomePage() {
         For Business →
       </Link>
 
-      {/* Dashboard content retained; green overlay removed */}
-      <div className="venue-teaser-content">
-        <div className="screen-top">
-          <span>VENUEOS · ARENA 45</span>
-          <span className="venue-live">
-  <span className="venue-live-dot" />
-  LIVE NOW
-</span>
-        </div>
-
-        <div className="screen-kpis">
-          <div className="screen-kpi">
-            <b>78%</b>
-            <span>OCCUPANCY</span>
-          </div>
-
-          <div className="screen-kpi">
-            <b>₹84K</b>
-            <span>WEEK REVENUE</span>
-          </div>
-
-          <div className="screen-kpi">
-            <b>31</b>
-            <span>PACEE MATCHES</span>
-          </div>
-        </div>
-      </div>
     </Reveal>
   </div>
 </section>
@@ -353,7 +303,7 @@ export default function HomePage() {
         <div className="container wrap">
           <div>
             <div className="eyebrow" style={{ ["--orange" as string]: "#fff" }}>
-              Your next game is already happening
+              Find your next game
             </div>
             <h2>Go play.</h2>
           </div>
@@ -361,9 +311,7 @@ export default function HomePage() {
             <FindGameLink className="btn btn-white">
               Find a game →
             </FindGameLink>
-            <a className="btn btn-dark" href="#">
-              Get the PACEE app ↗
-            </a>
+            <Link className="btn btn-dark" href="/events">Browse events ↗</Link>
           </div>
         </div>
       </section>

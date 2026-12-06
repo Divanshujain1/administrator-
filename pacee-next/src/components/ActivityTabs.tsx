@@ -16,11 +16,13 @@ import {
 import { venueSportLabel, type Venue } from "@/lib/venues";
 import { useLandingAutoScroll } from "@/components/useLandingAutoScroll";
 import DemoBadge from "@/components/DemoBadge";
+import { useLocationPreference } from "@/components/LocationProvider";
 
 type TabId = "games" | "communities" | "events" | "venues";
 
 type ActivityItem = {
   id: string;
+  isDemo?: boolean;
   tone: "" | "orange" | "green" | "light";
   tag: string;
   title: string;
@@ -139,6 +141,7 @@ function mapEvent(event: PaceeEvent, index: number): ActivityItem {
 
   return {
     id: event.id,
+    isDemo: event.title.startsWith("PACEE Demo "),
     tone: TONES[index % TONES.length],
     tag: dayTag(event.date),
     title: `${event.title} · ${event.venue}`,
@@ -205,6 +208,7 @@ function mapVenue(venue: Venue, index: number): ActivityItem {
 
   return {
     id: String(venue.id),
+    isDemo: venue.name.startsWith("PACEE Demo "),
     tone: imageUrl ? "" : TONES[index % TONES.length],
     tag: primarySport.toUpperCase(),
     title: `${venue.name}${venue.city ? ` · ${venue.city}` : ""}`,
@@ -220,7 +224,7 @@ function mapVenue(venue: Venue, index: number): ActivityItem {
       .join(" · "),
     foot: price,
     action: "View venue",
-    href: "/venues",
+    href: `/venues/${encodeURIComponent(String(venue.id))}`,
     imageUrl,
   };
 }
@@ -285,7 +289,7 @@ function Card({ item }: { item: ActivityItem }) {
 
         {hasImage ? null : <div className="field-lines" />}
 
-        <DemoBadge />
+        {item.isDemo ? <DemoBadge /> : null}
 
         <span className="visual-tag">{item.tag}</span>
       </div>
@@ -327,6 +331,7 @@ export default function ActivityTabs({
 }: {
   children: ReactNode;
 }) {
+  const { city } = useLocationPreference();
   const [tab, setTab] = useState<TabId>("events");
   const [ready, setReady] = useState(false);
 
@@ -342,12 +347,12 @@ export default function ActivityTabs({
 
     void (async () => {
       // Fetch Events
-      const eventsPromise = fetchHomeEvents("Pune", 8)
+      const eventsPromise = fetchHomeEvents(city, 8)
         .then((list) => list.slice(0, 4).map(mapEvent))
         .catch(() => [] as ActivityItem[]);
 
       // Fetch Venues
-      const venuesPromise = fetchHomeVenues("Pune")
+      const venuesPromise = fetchHomeVenues(city)
         .then((list) =>
           list.slice(0, 4).map((venue, index) =>
             mapVenue(venue, index),
@@ -363,9 +368,11 @@ export default function ActivityTabs({
         if (!token) return [] as ActivityItem[];
 
         try {
+          const matchParams = new URLSearchParams({ page: "1", limit: "4" });
+          if (city) matchParams.set("city", city);
           const data = await api<{
             matches?: MatchFeedItem[];
-          }>("/api/v1/matches/feed?page=1&limit=4", {
+          }>(`/api/v1/matches/feed?${matchParams.toString()}`, {
             token,
           });
 
@@ -436,7 +443,7 @@ export default function ActivityTabs({
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [city]);
 
   const itemsByTab: Record<TabId, ActivityItem[]> = {
     games,
@@ -460,12 +467,12 @@ export default function ActivityTabs({
       cta: "Explore communities",
     },
     events: {
-      message: "No open events in Pune yet.",
+      message: `No open events ${city ? `in ${city}` : "across cities"} yet.`,
       href: "/events",
       cta: "Browse events",
     },
     venues: {
-      message: "No venues listed for Pune yet.",
+      message: `No venues listed ${city ? `for ${city}` : "across cities"} yet.`,
       href: "/venues",
       cta: "Browse venues",
     },

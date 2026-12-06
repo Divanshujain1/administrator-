@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
+import { useLocationPreference } from "@/components/LocationProvider";
 import {
   formatEventDate,
   formatEventTime,
@@ -45,6 +46,7 @@ function TickerItems({
 }
 
 export default function Ticker() {
+  const { city } = useLocationPreference();
   const [events, setEvents] = useState<PaceeEvent[]>([]);
   const [ready, setReady] = useState(false);
 
@@ -52,11 +54,8 @@ export default function Ticker() {
     let cancelled = false;
     void (async () => {
       try {
-        const params = new URLSearchParams({
-          sort: "soonest",
-          limit: "8",
-          city: "Pune",
-        });
+        const params = new URLSearchParams({ sort: "soonest", limit: "8" });
+        if (city) params.set("city", city);
         const data = await api<EventsResponse>(`/api/v1/events?${params.toString()}`);
         if (cancelled) return;
         const list = (Array.isArray(data.events) ? data.events : []).filter(
@@ -72,7 +71,7 @@ export default function Ticker() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [city]);
 
   if (!ready) return null;
   if (!events.length) return null;
