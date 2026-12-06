@@ -75,12 +75,21 @@ try {
   }
   for (const [id, creatorId, sport, title, start, end, capacity, lng, lat] of matches) {
     const sportId = sportIds.get(sport.toLowerCase());
+    const venue = venues.find((candidate) => candidate.sport.toLowerCase() === sport.toLowerCase());
+    if (!venue) throw new Error(`Missing demo venue for sport: ${sport}`);
+    const venueRows = await client.query(
+      "SELECT id FROM venues WHERE name = $1 AND deleted_at IS NULL ORDER BY id LIMIT 1",
+      [venue.name],
+    );
+    const venueId = venueRows.rows[0]?.id;
+    if (!venueId) throw new Error(`Missing active demo venue: ${venue.name}`);
     await client.query(
-      `INSERT INTO matches (id, creator_id, sport_id, title, match_type, match_date, start_time, end_time,
+      `INSERT INTO matches (id, creator_id, sport_id, venue_id, city, title, match_type, match_date, start_time, end_time,
         max_players, current_players, skill_level, visibility, location_text, latitude, longitude, status)
-       VALUES ($1, $2, $3, $4, 'casual', CURRENT_DATE + 7, $5, $6, $7, 1, 'intermediate', 'public', $8, $9, $10, 'open')
-       ON CONFLICT (id) DO NOTHING`,
-      [id, creatorId, sportId, title, start, end, capacity, `${marker}: illustrative Pune location; no real event is scheduled.`, lat, lng],
+       VALUES ($1, $2, $3, $4, 'Pune', $5, 'casual', CURRENT_DATE + 7, $6, $7, $8, 1, 'intermediate', 'public', $9, $10, $11, 'open')
+       ON CONFLICT (id) DO UPDATE SET venue_id = EXCLUDED.venue_id, city = EXCLUDED.city,
+         match_date = EXCLUDED.match_date, updated_at = now()`,
+      [id, creatorId, sportId, venueId, title, start, end, capacity, `${marker}: illustrative Pune location; no real event is scheduled.`, lat, lng],
     );
   }
   for (const [id, organizerId, title, type, sport, venue, days, start, end, capacity] of events) {

@@ -811,8 +811,11 @@ export const dismissMatch = async (req, res) => {
   const { matchId } = req.params;
 
   try {
-    await dismissMatchService(req.userId, matchId);
-    return res.json({ message: "Match dismissed" });
+    const result = await dismissMatchService(req.userId, matchId);
+    if (!result.dismissed || !result.record) {
+      return res.status(500).json({ error: "Pass was not saved" });
+    }
+    return res.json({ dismissed: true, record: result.record });
   } catch (err) {
     console.error("Dismiss match error:", err);
     if (err.message === "MATCH_NOT_FOUND") {

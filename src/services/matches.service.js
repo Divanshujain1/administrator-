@@ -725,6 +725,7 @@ export const getMatchesFeed = async (
   const countRows = await sql`
     SELECT COUNT(*)::int AS total
     FROM matches m
+    LEFT JOIN venues v ON v.id = m.venue_id
     WHERE ${conditions}
   `;
 
@@ -2061,13 +2062,24 @@ export const dismissMatch = async (userId, matchId) => {
   const matchRows = await sql`SELECT id FROM matches WHERE id = ${matchId} LIMIT 1`;
   if (matchRows.length === 0) throw new Error("MATCH_NOT_FOUND");
 
-  await sql`
+  const rows = await sql`
     INSERT INTO match_dismissed (user_id, match_id)
     VALUES (${userId}, ${matchId})
     ON CONFLICT (user_id, match_id) DO NOTHING
+    RETURNING user_id, match_id, created_at
   `;
 
-  return { dismissed: true };
+  // A conflict means this exact pass was already saved; return the persisted
+  // row so the caller can confirm the action is durable in PostgreSQL.
+  const [record] = rows.length
+    ? rows
+    : await sql`
+        SELECT user_id, match_id, created_at
+        FROM match_dismissed
+        WHERE user_id = ${userId} AND match_id = ${matchId}
+        LIMIT 1
+      `;
+  return { dismissed: Boolean(record), record };
 };
 
 /**
