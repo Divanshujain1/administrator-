@@ -7,16 +7,27 @@ import { LocationProvider } from "@/components/LocationProvider";
 import Footer from "@/components/Footer";
 import Header from "@/components/Header";
 
+function PageContent({ children }: { children: ReactNode }) {
+  return (
+    <>
+      <a className="skip-link" href="#main-content">Skip to main content</a>
+      <div id="main-content" tabIndex={-1}>
+        {children}
+      </div>
+    </>
+  );
+}
+
 export default function SiteChrome({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   if (pathname === "/signin") {
-    return <AuthProvider>{children}</AuthProvider>;
+    return <AuthProvider><PageContent>{children}</PageContent></AuthProvider>;
   }
 
   if (pathname === "/onboarding") {
     return (
       <AuthProvider>
-        <LocationProvider>{children}</LocationProvider>
+        <LocationProvider><PageContent>{children}</PageContent></LocationProvider>
       </AuthProvider>
     );
   }
@@ -32,8 +43,9 @@ export default function SiteChrome({ children }: { children: ReactNode }) {
       <AuthProvider>
         <LocationProvider>
           <div className="product-page">
+            <a className="skip-link" href="#main-content">Skip to main content</a>
             <Header />
-            {children}
+            <div id="main-content" tabIndex={-1}>{children}</div>
             <Footer />
           </div>
         </LocationProvider>
@@ -47,8 +59,9 @@ export default function SiteChrome({ children }: { children: ReactNode }) {
   return (
     <AuthProvider>
       <LocationProvider>
+        <a className="skip-link" href="#main-content">Skip to main content</a>
         <Header />
-        {children}
+        <div id="main-content" tabIndex={-1}>{children}</div>
         <Footer />
       </LocationProvider>
     </AuthProvider>

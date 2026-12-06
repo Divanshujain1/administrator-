@@ -9,6 +9,7 @@ import FilterDropdown from "@/components/FilterDropdown";
 import { useLocationPreference } from "@/components/LocationProvider";
 import Reveal from "@/components/Reveal";
 import { formatDistanceKm } from "@/lib/location";
+import { userFacingError } from "@/lib/userFacingError";
 import {
   fetchVenues,
   venueSportLabel,
@@ -103,9 +104,7 @@ export default function VenuesClient() {
       if (currentRequestId !== requestId.current) return;
       setVenues([]);
       setVerifiedLive(false);
-      setError(
-        err instanceof Error ? err.message : "Failed to load venues."
-      );
+      setError(userFacingError(err, "venues"));
     } finally {
       if (currentRequestId === requestId.current) setLoading(false);
     }
@@ -133,41 +132,12 @@ export default function VenuesClient() {
             }}
           >
             <div className="eyebrow">Venues on PACEE</div>
-            <span
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 8,
-                padding: "9px 16px",
-                borderRadius: 999,
-                background: "#fff0cc",
-                border: "1px solid #e8bd68",
-                color: "#805000",
-                fontSize: 12,
-                fontWeight: 900,
-                letterSpacing: "0.09em",
-                textTransform: "uppercase",
-                boxShadow: "0 4px 14px rgba(138, 87, 0, 0.16)",
-              }}
-            >
-              <span
-                aria-hidden="true"
-                style={{
-                  width: 9,
-                  height: 9,
-                  borderRadius: "50%",
-                  background: "#d89520",
-                  boxShadow: "0 0 0 3px rgba(216, 149, 32, 0.18)",
-                }}
-              />
-              Coming Soon
-            </span>
+            <span className="page-status-pill">Venue directory</span>
           </div>
           <h1>Find a place to play.</h1>
 
           <p className="subhead">
-            Live venue list from PACEE — filter by city, sport, or your GPS
-            when you allow it.
+            Explore PACEE venue listings by city, sport, or nearby location. Open a listing to check its details and available booking options.
           </p>
 
           <div className={styles.pageTools}>

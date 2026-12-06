@@ -367,6 +367,11 @@ export default function PlayClient({ initialPlayCallId }: { initialPlayCallId?: 
   const [error, setError] = useState("");
 
   const [joiningId, setJoiningId] = useState<string | null>(null);
+  const [dismissingId, setDismissingId] = useState<string | null>(null);
+  const [swipeOffset, setSwipeOffset] = useState(0);
+  const [swipeNotice, setSwipeNotice] = useState("");
+  const [swipeStart, setSwipeStart] = useState<{ x: number; y: number } | null>(null);
+  const [swipeHandled, setSwipeHandled] = useState(false);
   const [joinedIds, setJoinedIds] = useState<string[]>([]);
 
   const [requestedMatches, setRequestedMatches] = useState<Match[]>([]);
@@ -1010,6 +1015,7 @@ async function handleJoin(matchId: string) {
   try {
     setJoiningId(matchId);
     setError("");
+    setSwipeNotice("");
 
     const token = await getAuthToken();
 
@@ -1018,11 +1024,18 @@ async function handleJoin(matchId: string) {
       return;
     }
 
-    const joinMatch = () =>
-      api(`/api/v1/matches/${matchId}/join`, {
+    const joinMatch = async () => {
+      const response = await api<{
+        joinRequest?: { id?: string; matchId?: string };
+      }>(`/api/v1/matches/${encodeURIComponent(matchId)}/join`, {
         method: "POST",
         token,
       });
+      if (!response.joinRequest?.id || response.joinRequest.matchId !== matchId) {
+        throw new Error("PACEE could not confirm that your join request was saved. Check your activity and try again.");
+      }
+      return response;
+    };
 
     const joined = await requestPlayJoinWithPayments({
       matchId,
@@ -1034,6 +1047,7 @@ async function handleJoin(matchId: string) {
     setJoinedIds((current) =>
       current.includes(matchId) ? current : [...current, matchId]
     );
+    setSwipeNotice("Join request saved to your PACEE activity.");
 
     await loadMyJoinRequests();
   } catch (err) {
@@ -1044,6 +1058,41 @@ async function handleJoin(matchId: string) {
     );
   } finally {
     setJoiningId(null);
+    setSwipeOffset(0);
+  }
+}
+
+async function handleDismiss(matchId: string) {
+  try {
+    setDismissingId(matchId);
+    setError("");
+    setSwipeNotice("");
+
+    const token = await getAuthToken();
+    if (!token) {
+      router.push("/signin");
+      return;
+    }
+
+    const result = await api<{
+      dismissed?: boolean;
+      record?: { user_id: string; match_id: string; created_at: string };
+    }>(`/api/v1/matches/${encodeURIComponent(matchId)}/dismiss`, {
+      method: "POST",
+      token,
+    });
+
+    if (!result.dismissed || !result.record?.match_id) {
+      throw new Error("PACEE could not confirm that your pass was saved. Try again.");
+    }
+
+    setMatches((current) => current.filter((match) => match.id !== matchId));
+    setSwipeNotice("Pass saved to your PACEE activity.");
+  } catch (err) {
+    setError(err instanceof Error ? err.message : "Unable to save your pass.");
+  } finally {
+    setDismissingId(null);
+    setSwipeOffset(0);
   }
 }
 
@@ -1118,6 +1167,24 @@ async function handleJoin(matchId: string) {
 
     return true;
   });
+
+  const swipeMatches = visibleMatches.filter(
+    (match) => !joinedIds.includes(match.id),
+  );
+  const currentSwipeMatch = swipeMatches[0] ?? null;
+  const nextSwipeMatch = swipeMatches[1] ?? null;
+  const swipeBusy = joiningId !== null || dismissingId !== null;
+
+  useEffect(() => {
+    if (loading || loadingMore || error || !hasMore || swipeMatches.length > 2) {
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      void loadMatches(page + 1, true);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [error, hasMore, loadMatches, loading, loadingMore, page, swipeMatches.length]);
 
   const visibleCreatedMatches = activeSport
     ? createdMatches.filter(
@@ -1216,7 +1283,7 @@ async function handleJoin(matchId: string) {
         boxShadow: "0 0 0 3px rgba(216, 149, 32, 0.18)",
       }}
     />
-    Coming Soon
+    Swipe to discover
   </span>
 </div>
 
@@ -1625,7 +1692,7 @@ async function handleJoin(matchId: string) {
                 </article>
               ))}
             </div>
-          ) : error && matches.length === 0 && visibleMatches.length === 0 ? (
+          ) : error && matches.length === 0 && swipeMatches.length === 0 ? (
             <div className="empty-state">
               <h3>Unable to load games</h3>
               <p>{error}</p>
@@ -1645,16 +1712,16 @@ async function handleJoin(matchId: string) {
                 Try again
               </button>
             </div>
-          ) : visibleMatches.length === 0 ? (
+          ) : swipeMatches.length === 0 ? (
             <div className="empty-state">
-              <h3>No games found</h3>
+              <h3>No more games right now</h3>
 
               <p>
                 {loadingJoinRequests
                   ? "Checking your previous join requests..."
-                  : `There are no upcoming ${
+                  : `There are no more upcoming ${
                       activeSport ? `${activeSport} ` : ""
-                    }games matching your filters right now.`}
+                    }games matching your filters. Try changing a filter or load more games.`}
               </p>
 
               {hasMore && (
@@ -1688,7 +1755,108 @@ async function handleJoin(matchId: string) {
                 </div>
               )}
 
-              <div className="listing-grid">
+              {currentSwipeMatch ? (() => {
+                const match = currentSwipeMatch;
+                const visual = getVisualStyle(match.sport);
+                const full = match.currentPlayers >= match.maxPlayers;
+
+                return (
+                  <section className={playStyles.swipeSection} aria-label="Discover games">
+                    <p className={playStyles.swipeInstructions}>
+                      Swipe right to request a place, left to pass. Your choice is saved to your account.
+                    </p>
+                    <div className={playStyles.swipeDeck}>
+                      {nextSwipeMatch ? <div className={playStyles.swipeCardBack} aria-hidden="true" /> : null}
+                      <article
+                        className={playStyles.swipeCard}
+                        aria-roledescription="swipeable game card"
+                        aria-label={`${match.title}, ${match.sport}, ${formatDate(match.matchDate)}`}
+                        onPointerDown={(event) => {
+                          if (swipeBusy || event.button !== 0) return;
+                          setSwipeStart({ x: event.clientX, y: event.clientY });
+                        }}
+                        onPointerMove={(event) => {
+                          const start = swipeStart;
+                          if (!start || swipeBusy) return;
+                          if (event.pointerType === "mouse" && event.buttons !== 1) return;
+                          const dx = event.clientX - start.x;
+                          const dy = event.clientY - start.y;
+                          if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) * 1.1) setSwipeOffset(dx);
+                        }}
+                        onPointerUp={(event) => {
+                          const start = swipeStart;
+                          setSwipeStart(null);
+                          if (!start || swipeBusy) return;
+                          const dx = event.clientX - start.x;
+                          const dy = event.clientY - start.y;
+                          if (Math.abs(dx) < 96 || Math.abs(dx) < Math.abs(dy) * 1.25) {
+                            setSwipeOffset(0);
+                            return;
+                          }
+                          setSwipeHandled(true);
+                          window.setTimeout(() => { setSwipeHandled(false); }, 0);
+                          if (dx < 0) {
+                            void handleDismiss(match.id);
+                          } else if (full) {
+                            setError("This game is full, so you cannot request a place.");
+                            setSwipeOffset(0);
+                          } else {
+                            void handleJoin(match.id);
+                          }
+                        }}
+                        onPointerCancel={() => {
+                          setSwipeStart(null);
+                          setSwipeOffset(0);
+                        }}
+                        onClickCapture={(event) => {
+                          if (!swipeHandled) return;
+                          event.preventDefault();
+                          event.stopPropagation();
+                        }}
+                        style={{
+                          transform: `translate3d(${swipeOffset}px, 0, 0) rotate(${swipeOffset / 24}deg)`,
+                          transition: swipeStart ? "none" : undefined,
+                        }}
+                      >
+                        <div className={`${playStyles.swipeStamp} ${swipeOffset < -20 ? playStyles.passStamp : ""}`} aria-hidden="true">
+                          {swipeOffset < -20 ? "PASS" : swipeOffset > 20 ? "JOIN" : ""}
+                        </div>
+                        <Link className={playStyles.swipeVisual} href={`/play/${match.id}`} aria-label={`View details for ${match.title}`}>
+                          {visual.image ? <img src={visual.image} alt={`${match.sport} match`} loading="lazy" onError={(event) => { event.currentTarget.style.display = "none"; }} /> : null}
+                          <span className="visual-tag">{visual.tag}</span>
+                          <span className={playStyles.swipeSport}>{match.sport}</span>
+                        </Link>
+                        <div className={playStyles.swipeBody}>
+                          <div className={playStyles.swipeTitleRow}>
+                            <div>
+                              <p className={playStyles.swipeEyebrow}>{match.matchType.replace(/_/g, " ")} · {formatSkillLevel(match.skillLevel)}</p>
+                              <h3>{match.title}</h3>
+                            </div>
+                            <span className={playStyles.swipeSpots}>{getSpotsText(match)}</span>
+                          </div>
+                          <p className={playStyles.swipeMeta}>{formatDate(match.matchDate)} · {formatTimeRange(match.startTime, match.endTime)}</p>
+                          <p className={playStyles.swipeLocation}>{match.locationText || "Location to be shared"}{sortMode === "nearest" && formatDistanceKm(match.distanceKm) ? ` · ${formatDistanceKm(match.distanceKm)} away` : ""}</p>
+                          <p className={playStyles.swipeHost}>Hosted by {match.creator.displayName || "PACEE player"}</p>
+                          <Link className={playStyles.detailsLink} href={`/play/${match.id}`}>View game details</Link>
+                        </div>
+                      </article>
+                    </div>
+                    <div className={playStyles.swipeActions} aria-label="Choose what to do with this game">
+                      <button type="button" className={playStyles.passButton} onClick={() => void handleDismiss(match.id)} disabled={swipeBusy} aria-label="Pass on this game">
+                        Pass
+                      </button>
+                      <button type="button" className={playStyles.joinButton} onClick={() => void handleJoin(match.id)} disabled={swipeBusy || full}>
+                        {joiningId === match.id ? <Loader variant="button" label="Saving..." /> : full ? "Match full" : "Request to join"}
+                      </button>
+                    </div>
+                    <p className={playStyles.swipeHint} aria-live="polite">
+                      {swipeNotice || (nextSwipeMatch ? `${swipeMatches.length} games in your deck` : "Last game in your deck")}
+                    </p>
+                  </section>
+                );
+              })() : null}
+
+              <div className={playStyles.legacyMatchGrid}>
                 {visibleMatches.map((match) => {
                   const visual = getVisualStyle(match.sport);
                   const joined = joinedIds.includes(match.id);

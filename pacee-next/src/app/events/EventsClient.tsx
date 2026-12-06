@@ -14,6 +14,7 @@ import { useAuth } from "@/components/AuthProvider";
 import FilterDropdown from "@/components/FilterDropdown";
 import Loader from "@/components/ui/Loader";
 import { api } from "@/lib/api";
+import { userFacingError } from "@/lib/userFacingError";
 import { getAuthToken } from "@/lib/auth";
 import {
   EVENT_TYPE_LABELS,
@@ -197,10 +198,7 @@ export default function EventsClient() {
         setHasMore(fetched.length > 0 && Boolean(data.pagination?.hasMore));
         setPage(data.pagination?.page ?? requestedPage);
       } catch (err) {
-        const message =
-          err instanceof Error
-            ? err.message
-            : "Failed to load events. Please try again.";
+        const message = userFacingError(err, "events");
 
         if (append) {
           setLoadMoreError(message);
@@ -290,35 +288,7 @@ export default function EventsClient() {
                 }}
               >
                 <div className="eyebrow">PACEE Events</div>
-                <span
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: 8,
-                    padding: "9px 16px",
-                    borderRadius: 999,
-                    background: "#fff0cc",
-                    border: "1px solid #e8bd68",
-                    color: "#805000",
-                    fontSize: 12,
-                    fontWeight: 900,
-                    letterSpacing: "0.09em",
-                    textTransform: "uppercase",
-                    boxShadow: "0 4px 14px rgba(138, 87, 0, 0.16)",
-                  }}
-                >
-                  <span
-                    aria-hidden="true"
-                    style={{
-                      width: 9,
-                      height: 9,
-                      borderRadius: "50%",
-                      background: "#d89520",
-                      boxShadow: "0 0 0 3px rgba(216, 149, 32, 0.18)",
-                    }}
-                  />
-                  Coming Soon
-                </span>
+                <span className="page-status-pill">Upcoming listings</span>
               </div>
               <h1 style={{ marginTop: 0 }}>Something worth showing up for.</h1>
               <p className="subhead">
@@ -336,8 +306,8 @@ export default function EventsClient() {
                     Sign in to host
                   </Link>
                 )}
-                <Link className="btn events-outline-btn" href="/profile#hosted-events">
-                  My events
+                <Link className="btn events-outline-btn" href={user ? "/profile#hosted-events" : "/signin?tab=signin"}>
+                  {user ? "My events" : "Sign in to manage events"}
                 </Link>
                 <Link className="btn events-outline-btn" href="/venues">
                   Find a venue
@@ -410,7 +380,7 @@ export default function EventsClient() {
           ) : visibleEvents.length === 0 ? (
             <div className="events-empty">
               <h3>No events in this category yet</h3>
-              <p>Host one for your city, or try another type.</p>
+                <p>Try another event type, or host the first one for your city.</p>
               {user ? (
                 <Link className="btn btn-primary" href="/events/new">
                   Host an event

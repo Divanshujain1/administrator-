@@ -3297,6 +3297,53 @@ html.pacee-welcome .event-mini:nth-of-type(2){animation-delay:1.5s}
 .public-place-label { align-self: flex-start; padding: 5px 9px; border-radius: 999px; background: #edf3ef; color: #21533c; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .07em; }
 .public-place-link { margin-top: auto; color: #e84716; font-size: 13px; font-weight: 800; }
 
+.page-status-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 7px 12px;
+  border: 1px solid rgba(250, 68, 2, .2);
+  border-radius: 999px;
+  background: rgba(250, 68, 2, .07);
+  color: #a93208;
+  font-size: 11px;
+  font-weight: 850;
+  letter-spacing: .07em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+.events-empty,
+.empty-state.events-empty { overflow-wrap: anywhere; }
+.events-empty p,
+.empty-state.events-empty p { max-width: 58ch; line-height: 1.6; }
+.events-empty .btn,
+.empty-state.events-empty .btn { min-height: 44px; }
+.mobile-toggle { min-width: 44px; min-height: 44px; }
+.mobile-toggle svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.skip-link {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 2000;
+  transform: translateY(calc(-100% - 12px));
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: var(--ink, #171715);
+  color: #fff;
+  font-weight: 800;
+  box-shadow: 0 8px 24px #0003;
+}
+.skip-link:focus { transform: translateY(0); }
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--orange, #fa4402);
+  outline-offset: 3px;
+}
+
+@media (max-width: 680px) {
+  .page-status-pill { min-height: 32px; padding: 6px 10px; font-size: 10px; }
+}
+
 /* Small-phone guardrails shared by every route. */
 @media (max-width: 680px) {
   html { -webkit-text-size-adjust: 100%; }

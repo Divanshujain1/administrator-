@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAuthOptional } from "@/components/AuthProvider";
 import { mobileNavLinks, navLinks } from "@/data/nav";
 import { logout } from "@/lib/auth";
@@ -15,11 +15,23 @@ export default function Header() {
   const auth = useAuthOptional();
   const [open, setOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const mobileToggleRef = useRef<HTMLButtonElement>(null);
   const signedIn = Boolean(auth?.user && auth?.token);
   const chipName = auth?.profile ? profileFirstName(auth.profile) : "";
   const chipInitials = auth?.profile ? profileInitials(auth.profile) : "";
   const chipPhoto = auth?.profile?.profilePhotoUrl || auth?.profile?.photoURL || "";
   const isLandingPage = pathname === "/";
+
+  useEffect(() => {
+    if (!open) return;
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      setOpen(false);
+      mobileToggleRef.current?.focus();
+    }
+    document.addEventListener("keydown", closeOnEscape);
+    return () => document.removeEventListener("keydown", closeOnEscape);
+  }, [open]);
 
   async function onLogout() {
     setSigningOut(true);
@@ -39,15 +51,19 @@ export default function Header() {
           <span>PACEE</span>
         </Link>
         <nav className="nav-links">
-          {navLinks.map((link) => (
-            <Link
-              key={link.href}
-              href={link.href}
-              className={pathname === link.href || pathname.startsWith(`${link.href}/`) ? "is-active" : undefined}
-            >
-              {link.label}
-            </Link>
-          ))}
+          {navLinks.map((link) => {
+            const active = pathname === link.href || pathname.startsWith(`${link.href}/`);
+            return (
+              <Link
+                key={link.href}
+                href={link.href}
+                className={active ? "is-active" : undefined}
+                aria-current={active ? "page" : undefined}
+              >
+                {link.label}
+              </Link>
+            );
+          })}
         </nav>
         <div className="nav-actions">
           {signedIn ? (
@@ -72,6 +88,7 @@ export default function Header() {
             </>
           )}
           <button
+            ref={mobileToggleRef}
             type="button"
             aria-label={open ? "Close menu" : "Open menu"}
             aria-expanded={open}
@@ -79,7 +96,13 @@ export default function Header() {
             className="mobile-toggle"
             onClick={() => setOpen((value) => !value)}
           >
-            ☰
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              {open ? (
+                <path d="m6 6 12 12M18 6 6 18" />
+              ) : (
+                <path d="M4 7h16M4 12h16M4 17h16" />
+              )}
+            </svg>
           </button>
         </div>
       </div>
