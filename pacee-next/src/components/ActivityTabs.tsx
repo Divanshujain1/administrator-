@@ -17,6 +17,7 @@ import { venueSportLabel, type Venue } from "@/lib/venues";
 import { useLandingAutoScroll } from "@/components/useLandingAutoScroll";
 import DemoBadge from "@/components/DemoBadge";
 import { useLocationPreference } from "@/components/LocationProvider";
+import styles from "./ActivityTabs.module.css";
 
 type TabId = "games" | "communities" | "events" | "venues";
 
@@ -317,7 +318,16 @@ function EmptyTab({
 }) {
   return (
     <div className="activity-empty">
-      <p>{message}</p>
+      <div className="activity-empty-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none">
+          <circle cx="10.8" cy="10.8" r="6.8" />
+          <path d="m16 16 4.2 4.2M10.8 7.8v6M7.8 10.8h6" />
+        </svg>
+      </div>
+      <div className="activity-empty-copy">
+        <strong>A little quiet here.</strong>
+        <p>{message}</p>
+      </div>
 
       <Link className="btn btn-primary" href={href}>
         {cta}
@@ -492,7 +502,7 @@ export default function ActivityTabs({
       <div className="live-head">
         {children}
 
-        <div className="tabs reveal visible">
+        <div className="tabs reveal visible" role="group" aria-label="Browse nearby activity">
           {tabs.map((item) => (
             <button
               key={item.id}
@@ -501,6 +511,7 @@ export default function ActivityTabs({
                 tab === item.id ? " active" : ""
               }`}
               data-tab={item.id}
+              aria-pressed={tab === item.id}
               onClick={() => setTab(item.id)}
             >
               {item.label}
@@ -516,13 +527,22 @@ export default function ActivityTabs({
         role="region"
         aria-label="Happening around you"
         aria-roledescription="carousel"
+        aria-busy={!ready}
         tabIndex={0}
         data-landing-carousel
       >
         {!ready ? (
-          <div className="activity-empty">
-            <p>Loading what’s happening…</p>
-          </div>
+          Array.from({ length: 4 }, (_, index) => (
+            <div className={styles.skeletonCard} key={`activity-skeleton-${index}`} aria-hidden="true">
+              <div className={styles.skeletonMedia} />
+              <div className={`${styles.skeletonLine} ${styles.skeletonTitle}`} />
+              <div className={`${styles.skeletonLine} ${styles.skeletonMeta}`} />
+              <div className={styles.skeletonFooter}>
+                <div className={`${styles.skeletonLine} ${styles.skeletonShort}`} />
+                <div className={`${styles.skeletonLine} ${styles.skeletonAction}`} />
+              </div>
+            </div>
+          ))
         ) : null}
 
         {ready && items.length === 0 ? (
