@@ -13,11 +13,14 @@ docker run --name pacee-local-pg -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=pa
 $env:DATABASE_URL = 'postgres://postgres:postgres@localhost:5456/pacee_dev'
 node scripts/run-migrations.js
 $env:ALLOW_LOCAL_DEMO_SEED = '1'
-$env:ALLOW_LOCAL_DEMO_SEED = '1'
 npm.cmd run seed:local-demo
 ```
 
-The seed creates three fictional users, three illustrative venues, three future public events, and three future public matches. It uses stable IDs, is safe to re-run, and wraps inserts in a transaction. It does not create Firebase accounts or real login credentials. Treat demo names/locations as fictional and do not travel to them.
+The seed creates eight fictional player profiles, six illustrative bookable test venues with 06:00-17:00 and 17:00-22:00 hourly prices, three future sample events, and three future sample matches. Open hours and prices create available slots through the normal venue API. It uses stable IDs, is safe to re-run, and wraps writes in a transaction. It does not create Firebase accounts or login credentials. The player profiles are sample data and the venue names, locations, hours, and prices are fictional; do not travel to them.
+
+Real Pune facilities are listed separately in `public_venue_directory` with source links and a checked date. They are informational only and are never given PACEE prices or booking slots. Apply migrations on a fresh local database with `node scripts/run-migrations.js`. On the approved fresh-test Neon database, use `ALLOW_PUBLIC_DIRECTORY_WRITE=1 node scripts/apply-public-directory.js` to apply only the public directory migrations.
+
+To exercise checkout, sign into the running app with a real test account, select a slot on a `PACEE Demo ...` venue, and continue to checkout. Set `RAZORPAY_MODE=test`, `RAZORPAY_KEY_ID` to a Razorpay Test Mode key (`rzp_test_...`), and `RAZORPAY_KEY_SECRET` to its matching test secret in the backend environment. Test payments become paid only after the existing server-side Razorpay verification succeeds. The seed does not fabricate bookings or paid payment records.
 
 Point the backend at this local database by setting `DATABASE_URL` in its local environment and restart it. Keep the same local URL for migration and seed commands. Do not run the existing `seed-explore-content.js` for this purpose; that older script is restricted to a hosted test database and seeds events, not sample accounts/matches.
 

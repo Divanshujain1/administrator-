@@ -122,21 +122,24 @@ export const getDiscoverPlayers = async (userId, limit = 30, searchQuery = null,
     LIMIT ${limit}
   `;
 
-  return rows.map((r) => ({
-    id: r.id,
-    displayName: [r.first_name, r.last_name].filter(Boolean).join(" "),
-    firstName: r.first_name,
-    age: r.age,
-    city: r.city,
-    distance: r.distance_km != null ? Math.round(r.distance_km * 10) / 10 : null,
-    sharedSports: Number(r.shared_sports) || 0,
-    sports: r.sports,
-    bio: r.bio || "",
-    reliabilityScore: r.reliability_score ?? 0,
-    respectScore: r.respect_score ?? 0,
-    matchesPlayed: r.matches_played ?? 0,
-    skillLevel: r.skill_level || "",
-  }));
+  return rows.map((r) => {
+    const isDemo = String(r.bio ?? "").startsWith("PACEE_LOCAL_DEMO:");
+    return {
+      id: r.id,
+      displayName: [r.first_name, r.last_name].filter(Boolean).join(" "),
+      firstName: r.first_name,
+      age: r.age,
+      city: r.city,
+      distance: r.distance_km != null ? Math.round(r.distance_km * 10) / 10 : null,
+      sharedSports: Number(r.shared_sports) || 0,
+      sports: r.sports,
+      bio: isDemo ? `[DEMO PROFILE] ${r.bio.slice("PACEE_LOCAL_DEMO: ".length)}` : r.bio || "",
+      reliabilityScore: r.reliability_score ?? 0,
+      respectScore: r.respect_score ?? 0,
+      matchesPlayed: r.matches_played ?? 0,
+      skillLevel: r.skill_level || "",
+    };
+  });
 };
 
 export const recordSwipe = async (swiperId, swipeeId, direction) => {

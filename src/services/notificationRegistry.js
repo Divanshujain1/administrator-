@@ -26,6 +26,7 @@ export const notificationRegistry = Object.freeze({
   session_changed: entry("group", "normal", "Session updated.", "A group session changed.", "/groups/{groupId}"),
   session_cancelled: entry("group", "normal", "Session cancelled.", "A group session was cancelled.", "/groups/{groupId}"),
   join_request_withdrawn: entry("match", "normal", "Request withdrawn.", "A player withdrew their request.", "/play/{matchId}"),
+  connection_request: entry("social", "high", "Connection request.", "Someone wants to connect with you.", "/discover"),
   connection_accepted: entry("social", "normal", "Connection accepted.", "You are connected.", "/discover"),
   match_join_request: entry("match", "high", "Join request received.", "A player wants to join your match.", "/play/{matchId}"),
   match_request_accepted: entry("match", "high", "Join request accepted.", "Your request was accepted.", "/play/{matchId}"),

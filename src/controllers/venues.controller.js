@@ -13,6 +13,7 @@ import {
 import { uploadBufferToCloudinary, destroyCloudinaryUrls } from "../utils/cloudinary.js";
 import { sendUnexpectedError } from "../utils/errorResponse.js";
 import { validateImageUploads } from "../utils/imageValidation.js";
+import { isRealBookingDate } from "../utils/venueBookingValidation.js";
 
 const VENUE_TYPES = ["indoor", "outdoor", "both"];
 
@@ -184,7 +185,7 @@ export const getVenueSlots = async (req, res) => {
     if (!Number.isFinite(sportId) || sportId < 1) {
       return res.status(400).json({ error: "Invalid sport_id" });
     }
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    if (!isRealBookingDate(date)) {
       return res.status(400).json({ error: "date must be YYYY-MM-DD" });
     }
 
