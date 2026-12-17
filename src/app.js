@@ -26,6 +26,7 @@ import blocksRoutes from "./routes/blocks.routes.js";
 import reportsRoutes from "./routes/reports.routes.js";
 import eventsRoutes from "./routes/events.routes.js";
 const app = express();
+app.set("trust proxy", 1);
 
 app.use(requestId);
 

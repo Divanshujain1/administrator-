@@ -25,7 +25,7 @@ const router = express.Router();
  *       503:
  *         description: Firebase client config is not configured
  */
-router.get("/client-config", authLenientLimiter, getClientConfig);
+router.get("/client-config", getClientConfig);
 
 /**
  * @swagger
