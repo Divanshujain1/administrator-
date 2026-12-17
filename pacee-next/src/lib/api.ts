@@ -1,20 +1,17 @@
 /**
  * Shared HTTP client for pacee-next → PACEE-backend.
  * Local: falls back to localhost:5001 when NEXT_PUBLIC_API_BASE_URL is unset.
- * Production: refuses to call an accidental localhost base URL.
+ * Production: defaults to https://api.pacee.in when NEXT_PUBLIC_API_BASE_URL is unset.
  */
 
 const RAW_BASE = process.env.NEXT_PUBLIC_API_BASE_URL?.trim();
 const DEV_FALLBACK = "http://localhost:5001";
+const PROD_FALLBACK = "https://api.pacee.in";
 
 function resolveApiBase(): string {
   if (RAW_BASE) return RAW_BASE.replace(/\/$/, "");
   if (process.env.NODE_ENV === "production") {
-    // Fail closed: a prod build without the public env var must not bake in localhost.
-    console.error(
-      "[api] NEXT_PUBLIC_API_BASE_URL is missing in a production build. Set it before deploying.",
-    );
-    return "";
+    return PROD_FALLBACK;
   }
   return DEV_FALLBACK;
 }
