@@ -1228,7 +1228,9 @@ async function handleSaveAttendance() {
 
               <MatchMergeOffers matchId={match.id} />
 
-{isCreator && <MatchToMatchMerger matchId={match.id} />}
+                {isCreator && match.status === "open" && (
+                  <MatchToMatchMerger matchId={match.id} />
+                )}
 
               {isCreator && (
                 <>

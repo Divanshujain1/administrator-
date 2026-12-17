@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState, type ComponentPropsWithoutRef, type ElementType, type ReactNode } from "react";
+import type { ComponentPropsWithoutRef, ElementType, ReactNode } from "react";
+import { motion } from "framer-motion";
+import { PACEE_EASE } from "@/components/MotionPrimitives";
 
 type RevealProps<T extends ElementType = "div"> = {
   children: ReactNode;
@@ -14,24 +16,23 @@ export default function Reveal<T extends ElementType = "div">({
   as,
   ...rest
 }: RevealProps<T>) {
-  const Tag = (as || "div") as ElementType;
-  const ref = useRef<HTMLElement | null>(null);
-  const [visible, setVisible] = useState(false);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const io = new IntersectionObserver(
-      (entries) => entries.forEach((entry) => entry.isIntersecting && setVisible(true)),
-      { threshold: 0.08 },
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
+  const MotionTag =
+    as === "article"
+      ? motion.article
+      : as === "section"
+        ? motion.section
+        : motion.div;
 
   return (
-    <Tag ref={ref} className={`reveal ${visible ? "visible" : ""} ${className}`.trim()} {...rest}>
+    <MotionTag
+      className={className}
+      initial={{ opacity: 0, y: 16 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.08 }}
+      transition={{ duration: 0.38, ease: PACEE_EASE }}
+      {...(rest as Record<string, unknown>)}
+    >
       {children}
-    </Tag>
+    </MotionTag>
   );
 }

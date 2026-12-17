@@ -6,6 +6,8 @@ import { AuthProvider } from "@/components/AuthProvider";
 import { LocationProvider } from "@/components/LocationProvider";
 import Footer from "@/components/Footer";
 import Header from "@/components/Header";
+import MobileBottomNav from "@/components/MobileBottomNav";
+import { MotionPage, MotionProvider } from "@/components/MotionPrimitives";
 
 function PageContent({ children }: { children: ReactNode }) {
   return (
@@ -21,14 +23,28 @@ function PageContent({ children }: { children: ReactNode }) {
 export default function SiteChrome({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   if (pathname === "/signin") {
-    return <AuthProvider><PageContent>{children}</PageContent></AuthProvider>;
+    return (
+      <MotionProvider>
+        <AuthProvider>
+          <PageContent>
+            <MotionPage routeKey={pathname}>{children}</MotionPage>
+          </PageContent>
+        </AuthProvider>
+      </MotionProvider>
+    );
   }
 
   if (pathname === "/onboarding") {
     return (
-      <AuthProvider>
-        <LocationProvider><PageContent>{children}</PageContent></LocationProvider>
-      </AuthProvider>
+      <MotionProvider>
+        <AuthProvider>
+          <LocationProvider>
+            <PageContent>
+              <MotionPage routeKey={pathname}>{children}</MotionPage>
+            </PageContent>
+          </LocationProvider>
+        </AuthProvider>
+      </MotionProvider>
     );
   }
 
@@ -40,16 +56,21 @@ export default function SiteChrome({ children }: { children: ReactNode }) {
 
   if (isProduct) {
     return (
-      <AuthProvider>
-        <LocationProvider>
-          <div className="product-page">
-            <a className="skip-link" href="#main-content">Skip to main content</a>
-            <Header />
-            <div id="main-content" tabIndex={-1}>{children}</div>
-            <Footer />
-          </div>
-        </LocationProvider>
-      </AuthProvider>
+      <MotionProvider>
+        <AuthProvider>
+          <LocationProvider>
+            <div className="product-page">
+              <a className="skip-link" href="#main-content">Skip to main content</a>
+              <Header />
+              <div id="main-content" tabIndex={-1}>
+                <MotionPage routeKey={pathname}>{children}</MotionPage>
+              </div>
+              <Footer />
+              <MobileBottomNav />
+            </div>
+          </LocationProvider>
+        </AuthProvider>
+      </MotionProvider>
     );
   }
 
@@ -57,13 +78,18 @@ export default function SiteChrome({ children }: { children: ReactNode }) {
   // location prefs (LocationProvider). Cities fetch is public and cheap; profile
   // fetch only runs when a Firebase session exists.
   return (
-    <AuthProvider>
-      <LocationProvider>
-        <a className="skip-link" href="#main-content">Skip to main content</a>
-        <Header />
-        <div id="main-content" tabIndex={-1}>{children}</div>
-        <Footer />
-      </LocationProvider>
-    </AuthProvider>
+    <MotionProvider>
+      <AuthProvider>
+        <LocationProvider>
+          <a className="skip-link" href="#main-content">Skip to main content</a>
+          <Header />
+          <div id="main-content" tabIndex={-1}>
+            <MotionPage routeKey={pathname}>{children}</MotionPage>
+          </div>
+          <Footer />
+          <MobileBottomNav />
+        </LocationProvider>
+      </AuthProvider>
+    </MotionProvider>
   );
 }

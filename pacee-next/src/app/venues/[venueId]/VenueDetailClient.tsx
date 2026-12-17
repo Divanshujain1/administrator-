@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { motion } from "framer-motion";
 import FilterBar from "@/components/FilterBar";
 import {
   fetchVenue,
@@ -205,7 +206,9 @@ export default function VenueDetailClient({ venueId }: VenueDetailClientProps) {
             <h1>{venue.name}</h1>
             <p>{venue.address}{venue.city ? ` · ${venue.city}` : ""}</p>
             <div className={styles.rating}>
-              <strong>{venue.averageFeedback > 0 ? `${venue.averageFeedback}★` : "New"}</strong>
+              <strong className="score-mono">
+                {venue.averageFeedback > 0 ? `${venue.averageFeedback} / 5` : "New"}
+              </strong>
               <span>{venue.totalFeedback} {venue.totalFeedback === 1 ? "review" : "reviews"}</span>
             </div>
           </div>
@@ -294,17 +297,20 @@ export default function VenueDetailClient({ venueId }: VenueDetailClientProps) {
                 {slots.map((slot) => {
                   const isSelected = selectedSlot?.startTime === slot.startTime && selectedSlot?.endTime === slot.endTime;
                   return (
-                    <button
+                    <motion.button
                       key={`${slot.startTime}-${slot.endTime}`}
                       type="button"
                       className={`${styles.slot}${slot.available ? ` ${styles.slotAvailable}` : ` ${styles.slotUnavailable}`}${isSelected ? ` ${styles.slotSelected}` : ""}`}
                       disabled={!slot.available || slotsLoading}
                       aria-pressed={isSelected}
+                      whileHover={slot.available ? { y: -2 } : undefined}
+                      whileTap={slot.available ? { scale: 0.97 } : undefined}
+                      transition={{ duration: 0.14 }}
                       onClick={() => chooseSlot(slot)}
                     >
-                      <span>{formatTime(slot.startTime)}–{formatTime(slot.endTime)}</span>
-                      <strong>{slot.available ? formatPrice(slot.price) : "Booked"}</strong>
-                    </button>
+                      <span className="score-mono">{formatTime(slot.startTime)}–{formatTime(slot.endTime)}</span>
+                      <strong className="score-mono">{slot.available ? formatPrice(slot.price) : "Booked"}</strong>
+                    </motion.button>
                   );
                 })}
               </div>

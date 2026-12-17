@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { useAuthOptional } from "@/components/AuthProvider";
+import { PACEE_EASE, PACEE_SPRING } from "@/components/MotionPrimitives";
 import { mobileNavLinks, navLinks } from "@/data/nav";
 import { logout } from "@/lib/auth";
 import { profileFirstName, profileInitials } from "@/lib/profile";
@@ -61,6 +63,13 @@ export default function Header() {
                 aria-current={active ? "page" : undefined}
               >
                 {link.label}
+                {active ? (
+                  <motion.span
+                    layoutId="desktop-nav-bar"
+                    className="nav-active-bar"
+                    transition={PACEE_SPRING}
+                  />
+                ) : null}
               </Link>
             );
           })}
@@ -106,41 +115,54 @@ export default function Header() {
           </button>
         </div>
       </div>
-      <nav id="mobile-site-menu" className="mobile-menu" aria-label="Mobile navigation" style={{ display: open ? "block" : "none" }}>
-        <div className="container" style={{ padding: "14px 0 20px", display: "grid", gap: 12, fontWeight: 800 }}>
-          {mobileNavLinks.map((link) => (
-            <Link key={link.href} href={link.href} onClick={() => setOpen(false)}>
-              {link.label}
-            </Link>
-          ))}
-          {signedIn ? (
-            <>
-              <button
-  type="button"
-  className="btn btn-ghost account-logout"
-  onClick={() => {
-    setOpen(false);
-    void onLogout();
-  }}
-  disabled={signingOut}
->
-  Log out
-</button>
-              <Link href="/notifications" onClick={() => setOpen(false)}>Notifications</Link>
-              <Link href="/profile" onClick={() => setOpen(false)}>Profile</Link>
-            </>
-          ) : (
-            <>
-              <Link href="/signin" onClick={() => setOpen(false)}>
-                Sign in
-              </Link>
-              <Link href="/signin?tab=signup" onClick={() => setOpen(false)}>
-                Sign up
-              </Link>
-            </>
-          )}
-        </div>
-      </nav>
+      <AnimatePresence initial={false}>
+        {open ? (
+          <motion.nav
+            id="mobile-site-menu"
+            className="mobile-menu"
+            aria-label="Mobile navigation"
+            style={{ display: "block", overflow: "hidden" }}
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.22, ease: PACEE_EASE }}
+          >
+            <div className="container" style={{ padding: "14px 0 20px", display: "grid", gap: 12, fontWeight: 800 }}>
+              {mobileNavLinks.map((link) => (
+                <Link key={link.href} href={link.href} onClick={() => setOpen(false)}>
+                  {link.label}
+                </Link>
+              ))}
+              {signedIn ? (
+                <>
+                  <button
+                    type="button"
+                    className="btn btn-ghost account-logout"
+                    onClick={() => {
+                      setOpen(false);
+                      void onLogout();
+                    }}
+                    disabled={signingOut}
+                  >
+                    Log out
+                  </button>
+                  <Link href="/notifications" onClick={() => setOpen(false)}>Notifications</Link>
+                  <Link href="/profile" onClick={() => setOpen(false)}>Profile</Link>
+                </>
+              ) : (
+                <>
+                  <Link href="/signin" onClick={() => setOpen(false)}>
+                    Sign in
+                  </Link>
+                  <Link href="/signin?tab=signup" onClick={() => setOpen(false)}>
+                    Sign up
+                  </Link>
+                </>
+              )}
+            </div>
+          </motion.nav>
+        ) : null}
+      </AnimatePresence>
     </header>
   );
 }
