@@ -12,6 +12,7 @@ import {
   type VenueDetail,
   type VenueSlot,
 } from "@/lib/venues";
+import { getSportImage } from "@/lib/sportImages";
 import styles from "./VenueDetailClient.module.css";
 
 function todayInIndia() {
@@ -188,7 +189,9 @@ export default function VenueDetailClient({ venueId }: VenueDetailClientProps) {
   }
 
   const selectedSport = venue.sports.find((sport) => String(sport.id) === sportId);
-  const heroImage = venue.images?.[0];
+  const heroImage =
+    venue.images?.[0] ||
+    getSportImage(selectedSport?.name || venue.sports[0]?.name, venue.name);
 
   return (
     <main className={styles.page}>

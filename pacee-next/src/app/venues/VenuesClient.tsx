@@ -17,6 +17,7 @@ import {
   type VenuePriceRange,
   type VenueTypeFilter,
 } from "@/lib/venues";
+import { getSportImage } from "@/lib/sportImages";
 import styles from "./VenuesClient.module.css";
 
 const SPORT_FILTERS = [
@@ -277,10 +278,12 @@ export default function VenuesClient() {
             </div>
           ) : (
             <div className="listing-grid">
-              {venues.map((venue) => {
+              {venues.map((venue, index) => {
                 const distanceLabel = formatDistanceKm(venue.distance);
                 const priceLabel = formatPrice(venue.price);
-                const image = venue.images?.[0];
+                const image =
+                  venue.images?.[0] ||
+                  getSportImage(venueSportLabel(venue), venue.name, index);
 
                 return (
                   <Reveal
@@ -293,13 +296,9 @@ export default function VenuesClient() {
                         className="visual"
                         style={{
                           position: "relative",
-                          ...(image
-                            ? {
-                                backgroundImage: `url(${image})`,
-                                backgroundSize: "cover",
-                                backgroundPosition: "center",
-                              }
-                            : { background: "#171715" }),
+                          backgroundImage: `url(${image})`,
+                          backgroundSize: "cover",
+                          backgroundPosition: "center",
                         }}
                       >
                         <span className="visual-tag">

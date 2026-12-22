@@ -6,12 +6,7 @@ import Reveal from "@/components/Reveal";
 import { fetchHomeVenues } from "@/lib/homeListings";
 import { useLocationPreference } from "@/components/LocationProvider";
 import { venueSportLabel, type Venue } from "@/lib/venues";
-
-const THUMB_FALLBACKS = [
-  "linear-gradient(135deg,#111,#555)",
-  "linear-gradient(135deg,#FA4402,#ff9568)",
-  "linear-gradient(135deg,#173E32,#5f9d80)",
-];
+import { getSportImage } from "@/lib/sportImages";
 
 export default function HomeVenueList() {
   const { city } = useLocationPreference();
@@ -67,8 +62,9 @@ export default function HomeVenueList() {
   return (
     <Reveal className="venue-list">
       {venues.map((venue, index) => {
-        const image = venue.images?.[0];
         const sports = venueSportLabel(venue);
+        const image =
+          venue.images?.[0] || getSportImage(sports, venue.name, index);
         const price =
           venue.price != null && venue.price > 0
             ? `₹${venue.price.toLocaleString("en-IN")}/hr`
@@ -77,7 +73,7 @@ export default function HomeVenueList() {
           sports,
           venue.city,
           venue.rating != null && venue.rating > 0
-            ? `${venue.rating.toFixed(1)}★`
+            ? `${venue.rating.toFixed(1)} / 5`
             : null,
         ]
           .filter(Boolean)
@@ -91,16 +87,12 @@ export default function HomeVenueList() {
             aria-label={`View ${venue.name}`}
           >
             <div
-              className={`venue-thumb${image ? " has-photo" : ""}`}
-              style={
-                image
-                  ? {
-                      backgroundImage: `url(${image})`,
-                      backgroundSize: "cover",
-                      backgroundPosition: "center",
-                    }
-                  : { background: THUMB_FALLBACKS[index % THUMB_FALLBACKS.length] }
-              }
+              className="venue-thumb has-photo"
+              style={{
+                backgroundImage: `url(${image})`,
+                backgroundSize: "cover",
+                backgroundPosition: "center",
+              }}
             />
             <div>
               <h3>{venue.name}</h3>

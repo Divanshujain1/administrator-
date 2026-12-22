@@ -3,6 +3,8 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useEffect, useState } from "react";
+import { motion } from "framer-motion";
+import { PACEE_EASE, PACEE_SPRING } from "@/components/MotionPrimitives";
 import { fetchHomeEvents } from "@/lib/homeListings";
 import { useLocationPreference } from "@/components/LocationProvider";
 import DemoBadge from "@/components/DemoBadge";
@@ -112,9 +114,14 @@ export default function HeroStage() {
       </div>
 
       {ready && spotsTotal > 0 ? (
-        <div className="floating-badge two">
+        <motion.div
+          className="floating-badge two score-mono"
+          initial={{ opacity: 0, scale: 0.9, y: -8 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          transition={{ ...PACEE_SPRING, delay: 0.12 }}
+        >
           {spotsTotal} spot{spotsTotal === 1 ? "" : "s"} still open
-        </div>
+        </motion.div>
       ) : null}
 
       {!ready ? (
@@ -124,96 +131,123 @@ export default function HeroStage() {
       ) : null}
 
       {ready && sideCards[0] ? (
-        <Link
-          href={`/events/${sideCards[0].id}`}
+        <motion.div
           className="match-card a"
-          aria-label={`View ${sideCards[0].title}`}
+          initial={{ opacity: 0, y: 18, scale: 0.96 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 0.36, delay: 0.08, ease: PACEE_EASE }}
+          whileHover={{ y: -4, transition: { duration: 0.18 } }}
+          whileTap={{ scale: 0.98 }}
         >
-          {sideCards[0].title.startsWith("PACEE Demo ") ? <DemoBadge /> : null}
-          <div className="card-top">
-            <span className="sport-chip">{sideCards[0].sport.toUpperCase()}</span>
-            {sideCards[0].distanceKm != null ? (
-              <span className="small">{sideCards[0].distanceKm.toFixed(1)} km</span>
-            ) : (
-              <span className="small">{sideCards[0].city}</span>
-            )}
-          </div>
-          <h3 className="match-title">
-            {sideCards[0].title} · {sideCards[0].venue}
-          </h3>
-          <div className="match-meta">
-            {relativeWhen(sideCards[0].date, sideCards[0].startTime)}
-            {sideCards[0].skillLevel ? ` · ${sideCards[0].skillLevel}` : ""}
-          </div>
-          <div className="join-row">
-            <span className="small">
-              {sideCards[0].registeredCount}/{sideCards[0].capacity} registered
-            </span>
-            <span className="mini-btn">
-              {spotsLeft(sideCards[0]) > 0
-                ? `${spotsLeft(sideCards[0])} spots left`
-                : "Full"}
-            </span>
-          </div>
-        </Link>
+          <Link
+            href={`/events/${sideCards[0].id}`}
+            style={{ display: "block", color: "inherit", textDecoration: "none" }}
+            aria-label={`View ${sideCards[0].title}`}
+          >
+            {sideCards[0].title.startsWith("PACEE Demo ") ? <DemoBadge /> : null}
+            <div className="card-top">
+              <span className="sport-chip">{sideCards[0].sport.toUpperCase()}</span>
+              {sideCards[0].distanceKm != null ? (
+                <span className="small score-mono">{sideCards[0].distanceKm.toFixed(1)} km</span>
+              ) : (
+                <span className="small">{sideCards[0].city}</span>
+              )}
+            </div>
+            <h3 className="match-title">
+              {sideCards[0].title} · {sideCards[0].venue}
+            </h3>
+            <div className="match-meta">
+              {relativeWhen(sideCards[0].date, sideCards[0].startTime)}
+              {sideCards[0].skillLevel ? ` · ${sideCards[0].skillLevel}` : ""}
+            </div>
+            <div className="join-row">
+              <span className="small score-mono">
+                {sideCards[0].registeredCount}/{sideCards[0].capacity} registered
+              </span>
+              <span className="mini-btn">
+                {spotsLeft(sideCards[0]) > 0
+                  ? `${spotsLeft(sideCards[0])} spots left`
+                  : "Full"}
+              </span>
+            </div>
+          </Link>
+        </motion.div>
       ) : null}
 
       {ready && sideCards[1] ? (
-        <Link
-          href={`/events/${sideCards[1].id}`}
+        <motion.div
           className="match-card b"
-          aria-label={`View ${sideCards[1].title}`}
+          initial={{ opacity: 0, y: 18, scale: 0.96 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 0.36, delay: 0.16, ease: PACEE_EASE }}
+          whileHover={{ y: -4, transition: { duration: 0.18 } }}
+          whileTap={{ scale: 0.98 }}
         >
-          {sideCards[1].title.startsWith("PACEE Demo ") ? <DemoBadge /> : null}
-          <div className="card-top">
-            <span className="sport-chip">{sideCards[1].sport.toUpperCase()}</span>
-            <span className="small">{sideCards[1].city}</span>
-          </div>
-          <h3 className="match-title">
-            {sideCards[1].title} · {sideCards[1].venue}
-          </h3>
-          <div className="match-meta">
-            {relativeWhen(sideCards[1].date, sideCards[1].startTime)}
-            {sideCards[1].skillLevel ? ` · ${sideCards[1].skillLevel}` : ""}
-          </div>
-          <div className="join-row">
-            <span className="small">
-              {sideCards[1].registeredCount}/{sideCards[1].capacity} registered
-            </span>
-            <span className="mini-btn">View event</span>
-          </div>
-        </Link>
+          <Link
+            href={`/events/${sideCards[1].id}`}
+            style={{ display: "block", color: "inherit", textDecoration: "none" }}
+            aria-label={`View ${sideCards[1].title}`}
+          >
+            {sideCards[1].title.startsWith("PACEE Demo ") ? <DemoBadge /> : null}
+            <div className="card-top">
+              <span className="sport-chip">{sideCards[1].sport.toUpperCase()}</span>
+              <span className="small">{sideCards[1].city}</span>
+            </div>
+            <h3 className="match-title">
+              {sideCards[1].title} · {sideCards[1].venue}
+            </h3>
+            <div className="match-meta">
+              {relativeWhen(sideCards[1].date, sideCards[1].startTime)}
+              {sideCards[1].skillLevel ? ` · ${sideCards[1].skillLevel}` : ""}
+            </div>
+            <div className="join-row">
+              <span className="small score-mono">
+                {sideCards[1].registeredCount}/{sideCards[1].capacity} registered
+              </span>
+              <span className="mini-btn">View event</span>
+            </div>
+          </Link>
+        </motion.div>
       ) : null}
 
       {ready && featured ? (
-        <Link
-          aria-label={`View ${featured.title}`}
+        <motion.div
           className="match-card c"
-          href={`/events/${featured.id}`}
+          initial={{ opacity: 0, y: 18, scale: 0.96 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 0.38, delay: 0.24, ease: PACEE_EASE }}
+          whileHover={{ y: -4, transition: { duration: 0.18 } }}
+          whileTap={{ scale: 0.98 }}
         >
-          {featured.title.startsWith("PACEE Demo ") ? <DemoBadge /> : null}
-          <div className="card-top">
-            <span className="sport-chip">{featured.sport.toUpperCase()}</span>
-            <span className="small">{featured.city}</span>
-          </div>
-          <h3 className="match-title">
-            {featured.title} · {featured.venue}
-          </h3>
-          <div className="match-meta">
-            {relativeWhen(featured.date, featured.startTime, featured.endTime)}
-            {featured.skillLevel ? ` · ${featured.skillLevel}` : ""}
-          </div>
-          <div className="join-row">
-            <span className="small">
-              {featured.registeredCount}/{featured.capacity} registered
-            </span>
-            <span className="mini-btn">
-              {spotsLeft(featured) > 0
-                ? `${spotsLeft(featured)} spots left`
-                : "Full"}
-            </span>
-          </div>
-        </Link>
+          <Link
+            aria-label={`View ${featured.title}`}
+            style={{ display: "block", color: "inherit", textDecoration: "none" }}
+            href={`/events/${featured.id}`}
+          >
+            {featured.title.startsWith("PACEE Demo ") ? <DemoBadge /> : null}
+            <div className="card-top">
+              <span className="sport-chip">{featured.sport.toUpperCase()}</span>
+              <span className="small">{featured.city}</span>
+            </div>
+            <h3 className="match-title">
+              {featured.title} · {featured.venue}
+            </h3>
+            <div className="match-meta">
+              {relativeWhen(featured.date, featured.startTime, featured.endTime)}
+              {featured.skillLevel ? ` · ${featured.skillLevel}` : ""}
+            </div>
+            <div className="join-row">
+              <span className="small score-mono">
+                {featured.registeredCount}/{featured.capacity} registered
+              </span>
+              <span className="mini-btn">
+                {spotsLeft(featured) > 0
+                  ? `${spotsLeft(featured)} spots left`
+                  : "Full"}
+              </span>
+            </div>
+          </Link>
+        </motion.div>
       ) : null}
 
       {ready && !featured ? (

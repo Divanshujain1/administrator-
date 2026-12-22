@@ -10,6 +10,8 @@ import {
   type TouchEvent,
 } from "react";
 import Link from "next/link";
+import { motion } from "framer-motion";
+import { PACEE_EASE } from "@/components/MotionPrimitives";
 import { useAuth } from "@/components/AuthProvider";
 import FilterDropdown from "@/components/FilterDropdown";
 import Loader from "@/components/ui/Loader";
@@ -394,7 +396,7 @@ export default function EventsClient() {
           ) : (
             <>
               <div className="events-list">
-                {visibleEvents.map((event) => {
+                {visibleEvents.map((event, index) => {
                   const openSpots = spotsLeft(event);
                   const distanceLabel = formatDistanceKm(event.distanceKm);
 
@@ -414,11 +416,18 @@ export default function EventsClient() {
                       : "View & join";
 
                   return (
-                    <Link
+                    <motion.div
                       key={event.id}
-                      className="events-browse-card"
-                      href={`/events/${encodeURIComponent(event.id)}`}
+                      initial={{ opacity: 0, y: 14 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.28, delay: Math.min(index * 0.04, 0.24), ease: PACEE_EASE }}
+                      whileHover={{ y: -3, transition: { duration: 0.16 } }}
+                      whileTap={{ scale: 0.985 }}
                     >
+                      <Link
+                        className="events-browse-card"
+                        href={`/events/${encodeURIComponent(event.id)}`}
+                      >
                       <div className="events-browse-card-top">
                         <div className="events-browse-card-tags">
                           <span className="events-browse-sport">{event.sport}</span>
@@ -478,6 +487,7 @@ export default function EventsClient() {
                         {ctaLabel}
                       </span>
                     </Link>
+                    </motion.div>
                   );
                 })}
               </div>

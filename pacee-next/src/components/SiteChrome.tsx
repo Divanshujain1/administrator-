@@ -8,6 +8,8 @@ import Footer from "@/components/Footer";
 import Header from "@/components/Header";
 import MobileBottomNav from "@/components/MobileBottomNav";
 import { MotionPage, MotionProvider } from "@/components/MotionPrimitives";
+import ScrollToTopButton from "@/components/ScrollToTopButton";
+import SplashScreen from "@/components/SplashScreen";
 
 function PageContent({ children }: { children: ReactNode }) {
   return (
@@ -66,6 +68,7 @@ export default function SiteChrome({ children }: { children: ReactNode }) {
                 <MotionPage routeKey={pathname}>{children}</MotionPage>
               </div>
               <Footer />
+              <ScrollToTopButton />
               <MobileBottomNav />
             </div>
           </LocationProvider>
@@ -79,6 +82,7 @@ export default function SiteChrome({ children }: { children: ReactNode }) {
   // fetch only runs when a Firebase session exists.
   return (
     <MotionProvider>
+      <SplashScreen />
       <AuthProvider>
         <LocationProvider>
           <a className="skip-link" href="#main-content">Skip to main content</a>
@@ -87,6 +91,7 @@ export default function SiteChrome({ children }: { children: ReactNode }) {
             <MotionPage routeKey={pathname}>{children}</MotionPage>
           </div>
           <Footer />
+          <ScrollToTopButton />
           <MobileBottomNav />
         </LocationProvider>
       </AuthProvider>

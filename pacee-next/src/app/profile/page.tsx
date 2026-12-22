@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { AnimatePresence, motion } from "framer-motion";
+import { PACEE_EASE, PACEE_SPRING } from "@/components/MotionPrimitives";
 import {
   AccountSecurity,
   GalleryEditor,
@@ -480,9 +482,14 @@ void (async () => {
       <main className="product-hero">
         <div className="container product-grid">
           <div className="product-main">
-            <section className="profile-cover">
+            <motion.section
+              className="profile-cover"
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.34, ease: PACEE_EASE }}
+            >
               <div className="eyebrow" style={{ color: "#fff" }}>
-                My PACEE identity
+                Player profile
               </div>
               <div className="profile-identity">
                 <div className="profile-id-left">
@@ -494,7 +501,7 @@ void (async () => {
                     {profile && completion.percent < 100 ? (
                       <div className="profile-complete">
                         <div>
-                          <b>{completion.percent}%</b>
+                          <b className="score-mono">{completion.percent}%</b>
                           <em>complete</em>
                         </div>
                         <div className="profile-complete-track" aria-hidden="true">
@@ -507,73 +514,94 @@ void (async () => {
                   </div>
                 </div>
                 <div className="profile-hero-actions">
-                  <button type="button" className="btn btn-primary" onClick={() => setEditing(true)}>
+                  <motion.button
+                    type="button"
+                    className="btn btn-primary"
+                    whileHover={{ y: -2 }}
+                    whileTap={{ scale: 0.97 }}
+                    onClick={() => setEditing(true)}
+                  >
                     Edit profile
-                  </button>
+                  </motion.button>
                   <Link className="btn btn-white" href="/discover">
-                    Find people →
+                    Discover players →
                   </Link>
                 </div>
               </div>
-            </section>
+            </motion.section>
 
-            {editing && profile
+            {typeof document !== "undefined"
               ? createPortal(
-                  <div className="gallery-modal" onClick={() => setEditing(false)}>
-                    <div
-                      className="gallery-modal-card editor"
-                      role="dialog"
-                      aria-modal="true"
-                      aria-label="Edit profile"
-                      onClick={(event) => event.stopPropagation()}
-                    >
-                      <div className="gallery-modal-head">
-                        <h3>Edit profile</h3>
-                        <button type="button" className="gallery-x" aria-label="Close" onClick={() => setEditing(false)}>
-                          <svg viewBox="0 0 12 12" aria-hidden="true">
-                            <path d="M2 2l8 8M10 2L2 10" />
-                          </svg>
-                        </button>
-                      </div>
-                      <PhotoEditor
-                        token={token}
-                        photoUrl={photo}
-                        onChanged={onChanged}
-                        onPhotoChange={setPhotoOverride}
-                      />
-                      <IdentityEditor token={token} profile={profile} onChanged={onChanged} />
-                    </div>
-                  </div>,
+                  <AnimatePresence>
+                    {editing && profile ? (
+                      <motion.div
+                        className="gallery-modal"
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        transition={{ duration: 0.18 }}
+                        onClick={() => setEditing(false)}
+                      >
+                        <motion.div
+                          className="gallery-modal-card editor"
+                          role="dialog"
+                          aria-modal="true"
+                          aria-label="Edit profile"
+                          initial={{ opacity: 0, scale: 0.96, y: 12 }}
+                          animate={{ opacity: 1, scale: 1, y: 0 }}
+                          exit={{ opacity: 0, scale: 0.96, y: 12 }}
+                          transition={PACEE_SPRING}
+                          onClick={(event) => event.stopPropagation()}
+                        >
+                          <div className="gallery-modal-head">
+                            <h3>Edit profile</h3>
+                            <button type="button" className="gallery-x" aria-label="Close" onClick={() => setEditing(false)}>
+                              <svg viewBox="0 0 12 12" aria-hidden="true">
+                                <path d="M2 2l8 8M10 2L2 10" />
+                              </svg>
+                            </button>
+                          </div>
+                          <PhotoEditor
+                            token={token}
+                            photoUrl={photo}
+                            onChanged={onChanged}
+                            onPhotoChange={setPhotoOverride}
+                          />
+                          <IdentityEditor token={token} profile={profile} onChanged={onChanged} />
+                        </motion.div>
+                      </motion.div>
+                    ) : null}
+                  </AnimatePresence>,
                   document.body,
                 )
               : null}
 
             <section className="product-card overview-card">
-              <div className="eyebrow">Quick overview</div>
+              <div className="eyebrow">At a glance</div>
               {companion.statsError ? <p className="small">{companion.statsError}</p> : null}
               {stats ? (
                 <div className="profile-kpis" style={{ marginTop: 18 }}>
-                  <div className="profile-kpi">
-                    <b>{stats.reliabilityScore}</b>
-                    <span>Reliability</span>
-                  </div>
-                  <div className="profile-kpi">
-                    <b>{stats.matchesPlayed}</b>
-                    <span>Matches</span>
-                  </div>
-                  <div className="profile-kpi">
-                    <b>{stats.groupsCount}</b>
-                    <span>Groups</span>
-                  </div>
+                  <motion.div className="profile-kpi" whileHover={{ y: -2 }} whileTap={{ scale: 0.98 }}>
+                    <b className="score-mono">{stats.reliabilityScore}</b>
+                    <span>Reliable</span>
+                  </motion.div>
+                  <motion.div className="profile-kpi" whileHover={{ y: -2 }} whileTap={{ scale: 0.98 }}>
+                    <b className="score-mono">{stats.matchesPlayed}</b>
+                    <span>Matches played</span>
+                  </motion.div>
+                  <motion.div className="profile-kpi" whileHover={{ y: -2 }} whileTap={{ scale: 0.98 }}>
+                    <b className="score-mono">{stats.groupsCount}</b>
+                    <span>Squads</span>
+                  </motion.div>
                 </div>
               ) : null}
             </section>
 
             <section className="product-card" id="sports">
-              <h2>My sports</h2>
+              <h2>Sports &amp; skill levels</h2>
               {companion.skillsError ? <p className="small">{companion.skillsError}</p> : null}
               {companionReady && (profile?.sports ?? []).length === 0 && !companion.skillsError ? (
-                <p className="profile-empty">Pick the sports you play.</p>
+                <p className="profile-empty">Pick the sports you play and set your skill level.</p>
               ) : null}
               {profile ? (
                 <SportsEditor
@@ -586,22 +614,22 @@ void (async () => {
             </section>
 
             <section className="product-card">
-              <h2>My groups</h2>
+              <h2>My squads</h2>
               {companion.groupsError ? <p className="small">{companion.groupsError}</p> : null}
               <GroupsEditor token={token} groups={companion.groups} sports={profile?.sports ?? []} onChanged={onChanged} />
             </section>
 
             <section className="product-card">
-              <h2>My gallery</h2>
+              <h2>Action &amp; game photos</h2>
               {companion.photosError ? <p className="small">{companion.photosError}</p> : null}
               {companionReady && companion.photos.length === 0 && !companion.photosError ? (
-                <p className="profile-empty">No photos yet.</p>
+                <p className="profile-empty">No photos yet — add a few snapshots from your games.</p>
               ) : null}
               <GalleryEditor token={token} photos={companion.photos} onChanged={onChanged} />
             </section>
 
             <section className="product-card" id="events">
-              <h2>My registrations</h2>
+              <h2>Upcoming events</h2>
               {companion.eventsError ? <p className="small">{companion.eventsError}</p> : null}
               {companionReady && !companion.eventsError ? (
                 <EventBlocks
@@ -627,7 +655,7 @@ void (async () => {
                   marginBottom: 8,
                 }}
               >
-                <h2 style={{ margin: 0 }}>My events</h2>
+                <h2 style={{ margin: 0 }}>Events I host</h2>
                 <Link className="btn btn-ghost" href="/events/new">
                   Host an event
                 </Link>
@@ -658,9 +686,9 @@ void (async () => {
                   marginBottom: 8,
                 }}
               >
-                <h2 style={{ margin: 0 }}>Connections</h2>
+                <h2 style={{ margin: 0 }}>My connections</h2>
                 <Link className="small" href="/discover">
-                  Discover →
+                  Discover players →
                 </Link>
               </div>
               {companion.connectionsError ? (
@@ -670,7 +698,7 @@ void (async () => {
               companion.connections.length === 0 &&
               !companion.connectionsError ? (
                 <p className="profile-empty">
-                  No connections yet. Send a Play Call from Discover to meet people.
+                  No connections yet. Send a Play Call or connect on Discover to meet players.
                 </p>
               ) : (
                 <div className="profile-groups">
@@ -694,8 +722,8 @@ void (async () => {
             </section>
 
             <section className="product-card" id="account-safety">
-              <h2>Blocked Accounts</h2>
-              {blockListLoading ? <p className="small" role="status">Loading blocked accounts…</p> : null}
+              <h2>Blocked players</h2>
+              {blockListLoading ? <p className="small" role="status">Loading blocked players…</p> : null}
               {blocksError ? <div className="safety-list-error" role="alert"><p>{blocksError}</p><button type="button" className="text-btn" disabled={blocksLoading} onClick={() => void retryBlockedAccounts()}>Try again</button></div> : null}
               {!blockListLoading && !blocksError && companionReady && blockedAccounts.length === 0 ? (
                 <p className="profile-empty">You haven&apos;t blocked anyone.</p>
@@ -717,9 +745,9 @@ void (async () => {
             </section>
 
             <section className="product-card" id="my-reports">
-              <h2>Reported Accounts</h2>
+              <h2>Submitted reports</h2>
               <p className="small">Only you can see this list.</p>
-              {reportListLoading ? <p className="small" role="status">Loading reported accounts…</p> : null}
+              {reportListLoading ? <p className="small" role="status">Loading submitted reports…</p> : null}
               {reportsError ? <div className="safety-list-error" role="alert"><p>{reportsError}</p><button type="button" className="text-btn" disabled={reportsLoading} onClick={() => void retryReportedAccounts()}>Try again</button></div> : null}
               {!reportListLoading && !reportsError && companionReady && safetyReports.length === 0 ? (
                 <p className="profile-empty">You haven&apos;t reported anyone.</p>
@@ -762,7 +790,7 @@ void (async () => {
 
           <aside className="product-side">
             <section className="product-card side-card">
-              <h3>Availability & preferred areas</h3>
+              <h3>Playing schedule &amp; areas</h3>
               <div className="availability-box">
                 {companion.windowsError ? <p className="small">{companion.windowsError}</p> : null}
                 {companionReady &&
