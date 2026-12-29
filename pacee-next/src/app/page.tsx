@@ -27,7 +27,7 @@ export default function HomePage() {
         <div className="container">
           <div className="hero-grid">
             <div>
-              <Reveal className="eyebrow">The social layer for sport</Reveal>
+              <Reveal className="eyebrow">Find your next game</Reveal>
               <Reveal as="h1" className="display">
                 Never play <span className="accent">alone</span>.
               </Reveal>
@@ -74,7 +74,7 @@ export default function HomePage() {
                 The problem we fix
               </Reveal>
               <Reveal as="h2" className="section-title">
-                Playing shouldn&apos;t depend on your existing friend circle.
+                Don&apos;t wait on the group chat.
               </Reveal>
               <Reveal as="p" style={{ color: "rgba(255,255,255,.86)", fontSize: 17, maxWidth: 440, lineHeight: 1.55 }}>
                 Your usual crew bailed? Jump into a real, verified match near you in seconds.
@@ -225,12 +225,12 @@ export default function HomePage() {
       <section className="section">
         <div className="container trust-grid">
           <div>
-            <Reveal className="eyebrow">Trust makes spontaneous sport possible</Reveal>
+            <Reveal className="eyebrow">Built on trust</Reveal>
             <Reveal as="h2" className="section-title">
               Know who you&apos;re playing with.
             </Reveal>
             <Reveal as="p" className="subhead">
-              PACEE makes reliability visible without making community feel clinical.
+              See who actually shows up — before you book a court.
             </Reveal>
             <div className="trust-cards">
               <Reveal as="article" className="trust-card">

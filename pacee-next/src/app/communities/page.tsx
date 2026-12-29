@@ -56,7 +56,7 @@ export default function CommunitiesPage() {
                   marginBottom: 18,
                 }}
               >
-                <div className="eyebrow">Community is the product</div>
+                <div className="eyebrow">Local squads</div>
                 <span
                   style={{
                     display: "inline-flex",

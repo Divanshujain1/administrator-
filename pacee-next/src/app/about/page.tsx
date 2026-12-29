@@ -11,15 +11,15 @@ export default function AboutPage() {
       <section className="page-hero">
         <div className="container">
           <div className="eyebrow">About PACEE</div>
-          <h1>We&apos;re building the social infrastructure for recreational sport.</h1>
+          <h1>Play more. Coordinate less.</h1>
           <p className="subhead">
-            Millions of people want to play, but participation still depends on the right people, the right place and the right moment. PACEE is designed to bring those pieces together.
+            PACEE helps you find players, join games, and book courts near you.
           </p>
         </div>
       </section>
       <section className="section">
         <div className="container">
-          <div className="eyebrow">What PACEE is here to make easier</div>
+          <div className="eyebrow">How we help</div>
           <h2 className="section-title">Find a game. Find your people. Keep playing.</h2>
           <div className="numbers">
             <article className="number-card">
@@ -42,7 +42,7 @@ export default function AboutPage() {
           <div className="eyebrow">The PACEE idea</div>
           <h2 className="section-title">Sport should be easier to start — and easier to keep.</h2>
           <p className="subhead">
-            That means reducing the friction between wanting to play and actually showing up: finding the right people, building trust, discovering the right place and creating a reason to play again.
+            No flaky chats, no endless calls — just real matches, trusted players, and courts ready to book.
           </p>
         </div>
       </section>

@@ -55,8 +55,7 @@ export default function BusinessPage() {
             <div className="eyebrow">Capabilities</div>
             <h2 className="section-title">What VenueOS covers today</h2>
             <p className="subhead">
-              Built for turf and court operators, multi-sport clubs, academies, and organisations
-              running one or many venues — with honest scope on what is ready versus still growing.
+              Built for turfs, courts, clubs, and academies running one or more venues.
             </p>
           </div>
 
