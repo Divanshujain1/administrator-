@@ -3697,3 +3697,41 @@ html.pacee-welcome .event-mini:nth-of-type(2){animation-delay:1.5s}
   color: #666;
   margin-top: 4px;
 }
+.profile-card {
+  transform: none !important;
+}
+.profile-pillars {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 20px 0 12px;
+}
+.profile-pillar {
+  background: #F1F0EA;
+  border-radius: 16px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.profile-pillar strong {
+  font-size: 14px;
+  font-weight: 800;
+  color: #111;
+}
+.profile-pillar span {
+  font-size: 12px;
+  color: #666;
+}
+.profile-panel-cta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.btn-sm {
+  height: auto;
+  padding: 10px 16px;
+  font-size: 13px;
+}

@@ -174,7 +174,7 @@ export default function HomePage() {
           <Reveal className="profile-card">
             <div className="profile-top">
               <div className="profile-pic">
-                <img src="/assets/sports/padel.jpg" alt="Player profile preview" />
+                <img src="/assets/sports/padel.jpg" alt="PACEE player card preview" />
                 <span className="verify" aria-hidden="true">
                   <svg width={12} height={12} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
                     <path d="m5 12 5 5L20 7" />
@@ -182,46 +182,47 @@ export default function HomePage() {
                 </span>
               </div>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div className="profile-name">Rohan Kulkarni</div>
-                <div className="profile-meta">Pune · Verified player</div>
+                <div className="profile-name">Your Player Card</div>
+                <div className="profile-meta">Sports, skill level &amp; availability</div>
               </div>
-              <span className="profile-pill">98% Show-up</span>
+              <span className="profile-pill">Verified</span>
             </div>
-            <div className="profile-stats">
-              <div className="stat">
-                <strong>24</strong>
-                <span>Matches</span>
+            <div className="profile-pillars">
+              <div className="profile-pillar">
+                <strong>Sports &amp; level</strong>
+                <span>Tag what you play</span>
               </div>
-              <div className="stat">
-                <strong>98%</strong>
-                <span>On-time</span>
+              <div className="profile-pillar">
+                <strong>Show-up record</strong>
+                <span>Earned on the court</span>
               </div>
-              <div className="stat">
-                <strong>3</strong>
-                <span>Sports</span>
+              <div className="profile-pillar">
+                <strong>Availability</strong>
+                <span>Share free windows</span>
               </div>
-              <div className="stat">
-                <strong>4</strong>
-                <span>Squads</span>
+              <div className="profile-pillar">
+                <strong>Play Calls</strong>
+                <span>1-tap game invites</span>
               </div>
             </div>
             <div className="profile-panel">
-              <div className="profile-trust-row">
-                <strong>Reliability score</strong>
-                <strong>4.9 / 5</strong>
-              </div>
-              <div className="line">
-                <div className="line orange" style={{ margin: 0, width: "92%" }} />
-              </div>
+              <strong>Sports you can rep</strong>
               <div className="profile-trust-chips">
-                <span className="profile-trust-chip">Padel · Intermediate</span>
-                <span className="profile-trust-chip">Football · Competitive</span>
-                <span className="profile-trust-chip">Badminton · Social</span>
+                <span className="profile-trust-chip">Football</span>
+                <span className="profile-trust-chip">Padel</span>
+                <span className="profile-trust-chip">Badminton</span>
+                <span className="profile-trust-chip">Pickleball</span>
+                <span className="profile-trust-chip">Cricket</span>
               </div>
             </div>
-            <div className="profile-panel">
-              <strong>Usually plays</strong>
-              <div className="small">Weeknights 7–9 PM · Weekend mornings</div>
+            <div className="profile-panel profile-panel-cta">
+              <div>
+                <strong>Make it yours</strong>
+                <div className="small">Set your sports, city, and bio in under a minute.</div>
+              </div>
+              <Link className="btn btn-dark btn-sm" href="/profile">
+                Open profile →
+              </Link>
             </div>
           </Reveal>
         </div>
