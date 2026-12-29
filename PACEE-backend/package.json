@@ -1,0 +1,97 @@
+{
+  "name": "backend",
+  "version": "1.0.0",
+  "description": "\"# PACEE-backend\"",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test",
+    "test:db:up": "bash scripts/test-db-up.sh",
+    "test:db:down": "bash scripts/test-db-down.sh",
+    "seed:local-demo": "node scripts/seed-local-demo.js",
+    "test:db": "TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5455/pacee_test node --test src/services/bookings.service.test.js src/services/chat.service.test.js src/services/matches.service.test.js src/services/matchesPlayedCount.service.test.js src/services/matchesPreview.service.test.js src/services/matchAttendance.service.test.js src/services/reliabilityScore.service.test.js src/services/profileGallery.service.test.js src/services/profilePlayingAreas.service.test.js src/services/profileTravelRadius.service.test.js src/services/profileAvailability.service.test.js src/services/sportSkills.service.test.js src/services/matchMvp.service.test.js src/services/profile.services.test.js src/services/competitiveRating.service.test.js src/services/playCalls.service.test.js src/services/discover.service.test.js src/services/reports.service.test.js src/services/accountDeletion.service.test.js src/services/venues.service.test.js src/controllers/venues.controller.test.js src/services/matchToMatchMerge.service.test.js",
+    "dev": "nodemon src/server.js",
+    "lint": "eslint .",
+    "lint:ci": "eslint . --max-warnings 0",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check": "pnpm lint && pnpm format:check",
+    "check:strict": "pnpm lint:ci && pnpm format:check",
+    "deps:check": "npx depcheck"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "packageManager": "pnpm@9.0.0",
+  "pnpm": {
+    "overrides": {
+      "fast-xml-parser@<5.7.0": ">=5.7.0",
+      "protobufjs@<=7.5.5": ">=7.5.6",
+      "@protobufjs/utf8@<=1.1.0": ">=1.1.1",
+      "fast-xml-builder@<=1.1.6": ">=1.1.7",
+      "protobufjs@<=7.5.7": ">=7.5.8",
+      "@tootallnate/once@<2.0.1": ">=2.0.1",
+      "uuid@<11.1.1": ">=11.1.1",
+      "qs@>=6.11.1 <=6.15.1": ">=6.15.2",
+      "brace-expansion@>=5.0.0 <5.0.6": ">=5.0.6",
+      "@grpc/grpc-js@>=1.14.0 <1.14.4": ">=1.14.4",
+      "form-data@<2.5.6": ">=2.5.6",
+      "ws@>=8.0.0 <8.21.0": ">=8.21.0",
+      "websocket-driver@<0.7.5": ">=0.7.5",
+      "protobufjs@<=7.6.0": ">=7.6.1",
+      "protobufjs@<=7.6.2": ">=7.6.3",
+      "brace-expansion@>=3.0.0 <5.0.7": ">=5.0.7",
+      "js-yaml@>=4.0.0 <4.3.0": ">=4.3.0",
+      "protobufjs@>=7.5.0 <=7.6.4": ">=7.6.5",
+      "body-parser@>=2.0.0 <2.3.0": ">=2.3.0",
+      "fast-uri@>=3.0.0 <=3.1.3": ">=3.1.4",
+      "brace-expansion@>=4.0.0 <5.0.8": ">=5.0.8",
+      "socket.io-parser@>=4.0.0 <4.2.7": ">=4.2.7",
+      "fast-uri@>=3.0.0 <3.1.5": ">=3.1.5",
+      "brace-expansion@>=4.0.0 <5.0.9": ">=5.0.9",
+      "js-yaml@>=4.0.0 <4.3.1": ">=4.3.1",
+      "qs@>=6.14.2 <=6.15.3": ">=6.16.0",
+      "qs@>=2.2.5 <6.16.0": ">=6.16.0",
+      "fast-uri@>=3.0.0 <3.1.6": ">=3.1.6",
+      "fast-uri@>=3.1.2 <3.1.6": ">=3.1.6",
+      "fast-uri@>=3.0.0 <3.1.3": ">=3.1.3"
+    }
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.0.2",
+    "cloudinary": "^2.10.0",
+    "cors": "^2.8.6",
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1",
+    "express-rate-limit": "^8.6.2",
+    "firebase-admin": "^13.8.0",
+    "helmet": "^8.3.0",
+    "multer": "^2.1.1",
+    "node-fetch": "^3.3.2",
+    "pg": "^8.20.0",
+    "razorpay": "^2.9.8",
+    "socket.io": "^4.8.3",
+    "swagger-jsdoc": "^6.3.0",
+    "swagger-ui-express": "^5.0.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.4.0",
+    "globals": "^17.6.0",
+    "nodemon": "^3.1.14",
+    "prettier": "^3.8.3"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Bravus-technologies/PACEE-backend.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Bravus-technologies/PACEE-backend/issues"
+  },
+  "homepage": "https://github.com/Bravus-technologies/PACEE-backend#readme"
+}

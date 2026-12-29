@@ -1,0 +1,106 @@
+.nearestLocationButton {
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line, #e5e5e0);
+  border-radius: 12px;
+  background: var(--soft, #f4f4f1);
+  color: var(--ink, #171715);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.2;
+  text-align: center;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    border-color 0.18s ease,
+    background-color 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+.locationStatus {
+  flex: 1 0 100%;
+  min-width: 0;
+  color: #805000;
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.nearestLocationButton:hover:not(:disabled) {
+  border-color: rgba(17, 17, 15, 0.32);
+  background: #ecebe5;
+}
+
+.nearestLocationButton:focus-visible {
+  outline: 2px solid var(--orange, #fa4402);
+  outline-offset: 2px;
+}
+
+.nearestLocationButton:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+@media (max-width: 680px) {
+  .nearestLocationButton {
+    flex: 1 1 100%;
+    width: 100%;
+    min-height: 46px;
+    white-space: normal;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nearestLocationButton {
+    transition: none;
+  }
+}
+
+.legacyMatchGrid { display: none !important; }
+.swipeSection { width: min(100%, 560px); margin: 0 auto 34px; text-align: center; }
+.swipeInstructions { margin: 0 auto 14px; color: var(--muted, #666); font-size: 14px; line-height: 1.5; }
+.swipeDeck { position: relative; width: 100%; height: clamp(430px, 68vh, 610px); padding: 8px 10px 20px; }
+.swipeCardBack { position: absolute; inset: 18px 18px 8px; border: 1px solid var(--line, #e5e5e0); border-radius: 26px; background: #eeece6; transform: rotate(2deg) scale(.975); }
+.swipeCard { position: relative; z-index: 1; display: flex; width: 100%; height: 100%; flex-direction: column; overflow: hidden; border: 1px solid rgba(23,23,21,.11); border-radius: 26px; background: #fff; box-shadow: 0 18px 50px rgba(23,23,21,.13); text-align: left; touch-action: pan-y; user-select: none; }
+.swipeStamp { position: absolute; top: 24px; right: 22px; z-index: 2; padding: 7px 13px; border: 3px solid #25804f; border-radius: 10px; color: #25804f; font-size: 22px; font-weight: 950; letter-spacing: .12em; opacity: 0; transform: rotate(9deg); pointer-events: none; }
+.swipeStamp:not(:empty) { opacity: .88; }
+.passStamp { right: auto; left: 22px; border-color: #b64035; color: #b64035; transform: rotate(-9deg); }
+.swipeVisual { position: relative; display: block; flex: 0 0 43%; min-height: 170px; overflow: hidden; background: linear-gradient(145deg,#292822,#6c6a60); color: #fff; text-decoration: none; }
+.swipeVisual img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.swipeVisual::after { position: absolute; inset: 35% 0 0; background: linear-gradient(transparent,rgba(0,0,0,.56)); content: ""; }
+.swipeSport { position: absolute; z-index: 1; bottom: 18px; left: 20px; color: #fff; font-size: 26px; font-weight: 900; text-shadow: 0 2px 12px #0009; }
+.swipeBody { display: flex; min-height: 0; flex: 1; flex-direction: column; gap: 11px; padding: 19px 22px 17px; }
+.swipeTitleRow { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.swipeTitleRow h3 { margin: 4px 0 0; font-size: clamp(22px, 5vw, 29px); line-height: 1.12; letter-spacing: -.025em; }
+.swipeEyebrow { margin: 0; color: var(--orange, #fa4402); font-size: 11px; font-weight: 850; letter-spacing: .08em; text-transform: uppercase; }
+.swipeSpots { flex: 0 0 auto; padding: 7px 9px; border-radius: 10px; background: #f2f1ec; color: #333; font-size: 12px; font-weight: 800; white-space: nowrap; }
+.swipeMeta,.swipeLocation,.swipeHost { margin: 0; color: #5e5c56; font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+.swipeHost { margin-top: auto; color: #77746d; font-size: 12px; }
+.detailsLink { align-self: flex-start; color: #a93208; font-size: 13px; font-weight: 850; text-decoration: underline; text-underline-offset: 3px; }
+.swipeActions { display: flex; justify-content: center; gap: 16px; }
+.passButton,.joinButton { min-height: 50px; padding: 0 24px; border: 1px solid transparent; border-radius: 999px; font: inherit; font-size: 15px; font-weight: 850; cursor: pointer; }
+.passButton { border-color: var(--line, #e5e5e0); background: #fff; color: #333; }
+.joinButton { min-width: 190px; background: var(--orange, #fa4402); color: #fff; }
+.passButton:disabled,.joinButton:disabled { opacity: .55; cursor: wait; }
+.swipeHint { min-height: 20px; margin: 10px 0 0; color: #68665f; font-size: 12px; }
+
+@media (max-width: 600px) {
+  .swipeSection { width: 100%; }
+  .swipeDeck { height: min(610px, 68dvh); min-height: 410px; padding: 6px 2px 18px; }
+  .swipeCard,.swipeCardBack { border-radius: 22px; }
+  .swipeVisual { flex-basis: 40%; }
+  .swipeBody { gap: 9px; padding: 16px; }
+  .swipeActions { gap: 10px; }
+  .passButton,.joinButton { min-height: 48px; padding-inline: 17px; }
+  .joinButton { min-width: 0; flex: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .swipeCard { transition: none !important; }
+}

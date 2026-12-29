@@ -1,0 +1,873 @@
+.landing {
+  --text-display: clamp(2.55rem, 5.5vw, 4.75rem);
+  --text-section: clamp(1.9rem, 3.4vw, 3rem);
+  --text-title: clamp(1.125rem, 1.5vw, 1.375rem);
+  --text-meta: clamp(0.875rem, 1vw, 1rem);
+  --space-section-y: clamp(4rem, 7vw, 6.875rem);
+  min-width: 0;
+}
+
+.landing :global(.container) {
+  width: min(1180px, calc(100% - clamp(24px, 5vw, 48px)));
+}
+
+.landing :global(.section) {
+  min-width: 0;
+}
+
+.landing :global(.hero) {
+  min-height: calc(100vh - 78px);
+  min-height: calc(100svh - 78px);
+  padding-block: clamp(1rem, 3vw, 2rem);
+}
+
+.landing :global(.hero-grid) {
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: clamp(2rem, 5vw, 4rem);
+}
+
+.landing :global(.hero-grid) > *,
+.landing :global(.problem-grid) > *,
+.landing :global(.identity-grid) > *,
+.landing :global(.city-grid) > *,
+.landing :global(.trust-grid) > *,
+.landing :global(.venues-grid) > * {
+  min-width: 0;
+}
+
+.landing :global(.display) {
+  max-width: 12ch;
+  text-wrap: balance;
+}
+
+.landing :global(.section-title) {
+  text-wrap: balance;
+}
+
+.landing :global(.hero-stage) {
+  width: min(100%, 580px);
+  height: clamp(450px, 36vw, 560px);
+  justify-self: end;
+  min-width: 0;
+}
+
+.landing :global(.hero-stage-photo) {
+  z-index: 0;
+  object-fit: cover;
+  object-position: center 42%;
+  opacity: 0.44;
+}
+
+.landing :global(.hero-stage::before) {
+  z-index: 1;
+}
+
+.landing :global(.hero-stage .court-lines) {
+  z-index: 2;
+  pointer-events: none;
+}
+
+.landing :global(.hero-stage .match-card) {
+  z-index: 3;
+}
+
+.landing :global(.hero-stage .hero-stage-empty) {
+  z-index: 4;
+}
+
+.landing :global(.hero-stage .stage-top),
+.landing :global(.hero-stage .floating-badge) {
+  z-index: 5;
+}
+
+.landing :global(.hero-stage::before) {
+  inset: -24%;
+  background:
+    radial-gradient(ellipse 78% 58% at 78% 15%, rgba(250, 68, 2, 0.2), transparent 72%),
+    radial-gradient(ellipse 72% 60% at 10% 82%, rgba(250, 68, 2, 0.13), transparent 72%);
+  filter: blur(22px);
+}
+
+.landing :global(.hero-stage .match-card) {
+  width: clamp(205px, 25vw, 270px);
+  padding: 1rem;
+}
+
+.landing :global(.hero-stage .match-card.c) {
+  width: clamp(200px, 22vw, 232px);
+}
+
+.landing :global(.hero-stage .match-title) {
+  font-size: clamp(1rem, 1.35vw, 1.125rem);
+  line-height: 1.3;
+}
+
+.landing :global(.hero-stage .match-meta),
+.landing :global(.hero-stage .join-row .small) {
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+
+.landing :global(.activity-grid) {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.landing :global(.activity-card),
+.landing :global(.event-large),
+.landing :global(.event-mini) {
+  min-width: 0;
+}
+
+.landing :global(.activity-card h3),
+.landing :global(.home-event-feature h3),
+.landing :global(.home-event-mini h3),
+.landing :global(.venue-row h3) {
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+
+.landing :global(.activity-visual.has-photo .activity-photo) {
+  z-index: 0;
+  object-fit: cover;
+}
+
+.landing :global(.activity-visual.has-photo::after) {
+  z-index: 1;
+}
+
+.landing :global(.activity-visual.has-photo .visual-tag) {
+  z-index: 2;
+}
+
+.landing :global(.activity-empty p) {
+  max-width: 36ch;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.landing :global(.tabs .tab) {
+  transition: color 160ms ease, background-color 160ms ease, border-color 160ms ease, transform 160ms ease;
+}
+
+.landing :global(.tabs .tab:hover:not(.active)) {
+  border-color: rgba(17, 17, 15, 0.28);
+  background: rgba(255, 255, 255, 0.72);
+  transform: translateY(-1px);
+}
+
+.landing :global(.tabs .tab:focus-visible) {
+  outline: 3px solid rgba(250, 68, 2, 0.35);
+  outline-offset: 3px;
+}
+
+.landing :global(.activity-empty) {
+  flex-direction: row;
+  justify-content: space-between;
+  gap: 24px;
+  min-height: 190px;
+  text-align: left;
+}
+
+.landing :global(.activity-empty-mark) {
+  display: grid;
+  flex: 0 0 54px;
+  width: 54px;
+  height: 54px;
+  place-items: center;
+  border-radius: 18px;
+  color: var(--orange);
+  background: rgba(250, 68, 2, 0.08);
+}
+
+.landing :global(.activity-empty-mark svg) {
+  width: 26px;
+  height: 26px;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.landing :global(.activity-empty-copy) {
+  flex: 1;
+}
+
+.landing :global(.activity-empty-copy strong) {
+  display: block;
+  margin-bottom: 5px;
+  color: var(--ink);
+  font-size: 1.1rem;
+}
+
+.landing :global(.activity-empty-copy p) {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+  line-height: 1.55;
+}
+
+.landing :global(.city-map) {
+  height: clamp(360px, 42vw, 560px);
+  min-width: 0;
+}
+
+.landing :global(.home-map-shell) {
+  min-width: 0;
+}
+
+.landing :global(.home-map-placeholder) {
+  background-color: #eae9e3;
+}
+
+.landing :global(.event-grid) {
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.65fr);
+}
+
+.landing :global(.home-events) {
+  max-width: 1100px;
+  margin-inline: auto;
+}
+
+.landing :global(.home-events .event-large),
+.landing :global(.home-events .event-small) {
+  min-height: 450px;
+}
+
+.landing :global(.home-events .event-mini) {
+  min-height: 0;
+}
+
+.landing :global(.home-event-feature-kicker),
+.landing :global(.home-event-kicker),
+.landing :global(.home-event-sub) {
+  font-size: clamp(0.75rem, 1vw, 0.875rem);
+  line-height: 1.5;
+  letter-spacing: 0.045em;
+  overflow-wrap: anywhere;
+}
+
+.landing :global(.home-event-feature-body) {
+  max-width: min(42ch, 100%);
+}
+
+.landing :global(.home-event-mini p) {
+  font-size: clamp(0.875rem, 1vw, 1rem);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.landing :global(.venues-grid) {
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  gap: clamp(2rem, 5vw, 4.375rem);
+}
+
+.landing :global(.venue-row) {
+  grid-template-columns: 78px minmax(0, 1fr) auto;
+  min-width: 0;
+}
+
+.landing :global(.venue-row > div:nth-child(2)) {
+  min-width: 0;
+}
+
+.landing :global(.venue-row p) {
+  overflow-wrap: anywhere;
+}
+
+.landing :global(.venue-feature) {
+  min-width: 0;
+}
+
+@media (min-width: 681px) {
+  .landing :global(.hero-stage .floating-badge.two) {
+    top: auto;
+    right: auto;
+    bottom: 24px;
+    left: 24px;
+    z-index: 5;
+  }
+}
+
+@media (max-width: 680px) {
+  :global(.landing-header .nav) {
+    gap: clamp(8px, 3vw, 16px);
+  }
+
+  :global(.landing-header .nav-actions) {
+    gap: clamp(6px, 2vw, 10px);
+  }
+}
+
+@media (max-width: 980px) {
+  .landing :global(.hero) {
+    min-height: 0;
+  }
+
+  .landing :global(.hero-grid),
+  .landing :global(.problem-grid),
+  .landing :global(.identity-grid),
+  .landing :global(.city-grid),
+  .landing :global(.trust-grid),
+  .landing :global(.venues-grid) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: clamp(2rem, 6vw, 4rem);
+  }
+
+  .landing :global(.hero-grid) {
+    gap: 2rem;
+  }
+
+  .landing :global(.hero-stage) {
+    width: min(100%, 620px);
+    height: clamp(460px, 68vw, 560px);
+  }
+
+  .landing :global(.hero-stage .match-card) {
+    width: min(260px, calc(100% - 32px));
+  }
+
+  .landing :global(.hero-stage .match-card.c) {
+    width: min(226px, calc(100% - 32px));
+  }
+
+  .landing :global(.activity-grid) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .landing :global(.journey) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.75rem;
+  }
+
+  .landing :global(.event-grid) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .landing :global(.event-large) {
+    min-height: clamp(390px, 60vw, 530px);
+  }
+
+  .landing :global(.event-small) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto;
+  }
+
+  .landing :global(.venue-row) {
+    grid-template-columns: 72px minmax(0, 1fr) auto;
+  }
+
+  .landing :global(.venue-thumb) {
+    width: 72px;
+    height: 72px;
+  }
+}
+
+@media (max-width: 680px) {
+  .landing :global(.container) {
+    width: calc(100% - 24px);
+  }
+
+  .landing :global(.hero) {
+    padding-block: 1.25rem 2.5rem;
+  }
+
+  .landing :global(.hero-grid) {
+    gap: 1.5rem;
+  }
+
+  .landing :global(.hero-copy) {
+    margin-block: 1.125rem;
+  }
+
+  .landing :global(.hero-actions) {
+    gap: 0.625rem;
+  }
+
+  .landing :global(.hero-actions > .btn) {
+    min-height: 48px;
+    height: auto;
+    padding: 0.75rem 1rem;
+    white-space: normal;
+    text-align: center;
+  }
+
+  .landing :global(.hero-stage) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: 0.5rem;
+    height: auto;
+    min-height: 480px;
+    padding: 5rem 0.75rem 0.875rem;
+    border-radius: 26px;
+    overflow: hidden;
+  }
+
+  .landing :global(.stage-top) {
+    display: grid;
+    justify-content: start;
+    gap: 0.5rem;
+  }
+
+  .landing :global(.stage-stat) {
+    max-width: 100%;
+    width: max-content;
+  }
+
+  .landing :global(.floating-badge.two) {
+    position: relative;
+    inset: auto;
+    justify-self: end;
+    width: max-content;
+    max-width: 100%;
+    margin: 0;
+    white-space: normal;
+  }
+
+  .landing :global(.hero-stage .match-card),
+  .landing :global(.hero-stage .match-card.a),
+  .landing :global(.hero-stage .match-card.b),
+  .landing :global(.hero-stage .match-card.c) {
+    position: relative;
+    inset: auto;
+    top: auto;
+    right: auto;
+    bottom: auto;
+    left: auto;
+    min-width: 0;
+    height: auto;
+    max-width: 100%;
+    padding: 0.75rem 0.875rem 1.5rem;
+    border-radius: 18px;
+  }
+
+  .landing :global(.hero-stage .match-card.a) {
+    justify-self: end;
+    width: min(88%, 340px);
+    margin-bottom: -1.125rem;
+    transform: rotate(1deg);
+    z-index: 1;
+  }
+
+  .landing :global(.hero-stage .match-card.b) {
+    justify-self: start;
+    width: min(92%, 350px);
+    margin-bottom: -1.125rem;
+    transform: rotate(-1deg);
+    z-index: 2;
+  }
+
+  .landing :global(.hero-stage .match-card.c) {
+    justify-self: end;
+    width: min(86%, 330px);
+    transform: rotate(1deg);
+    z-index: 3;
+  }
+
+  .landing :global(.stage-top) {
+    left: 1rem;
+    right: 1rem;
+    top: 1rem;
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .landing :global(.stage-label) {
+    white-space: normal;
+  }
+
+  .landing :global(.stage-stat) {
+    white-space: normal;
+    padding: 0.45rem 0.6rem;
+    max-width: 58%;
+    text-align: center;
+  }
+
+  .landing :global(.floating-badge.two) {
+    padding: 0.5rem 0.75rem;
+  }
+
+  .landing :global(.match-title) {
+    font-size: clamp(0.9375rem, 4.2vw, 1.0625rem);
+    line-height: 1.25;
+    margin: 0.5rem 0 0.25rem;
+    overflow-wrap: anywhere;
+  }
+
+  .landing :global(.match-meta),
+  .landing :global(.match-card .small) {
+    font-size: 0.8125rem;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+
+  .landing :global(.card-top),
+  .landing :global(.join-row) {
+    gap: 0.5rem;
+  }
+
+  .landing :global(.card-top .small) {
+    white-space: normal;
+  }
+
+  .landing :global(.join-row) {
+    margin-top: 0.625rem;
+    padding-top: 0.625rem;
+    flex-wrap: wrap;
+  }
+
+  .landing :global(.activity-grid),
+  .landing :global(.pain-list),
+  .landing :global(.trust-cards),
+  .landing :global(.journey),
+  .landing :global(.event-small) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .landing :global(.activity-grid.landing-carousel) {
+    display: flex;
+    gap: 0.75rem;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 0.5rem;
+    padding: 0.125rem 12% 0.75rem 0.125rem;
+    scrollbar-width: thin;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .landing :global(.activity-grid.landing-carousel > .activity-card) {
+    flex: 0 0 min(88%, 360px);
+    min-height: 360px;
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+  }
+
+  .landing :global(.activity-grid.landing-carousel > *) {
+    flex: 0 0 min(88%, 360px);
+    min-width: 0;
+    min-height: 360px;
+  }
+
+  .landing :global(.activity-empty) {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 28px 20px;
+  }
+
+  .landing :global(.activity-grid.landing-carousel:focus-visible),
+  .landing :global(.home-events.landing-carousel:focus-visible) {
+    outline: 3px solid var(--orange);
+    outline-offset: 4px;
+  }
+
+  .landing :global(.activity-card) {
+    min-height: 0;
+  }
+
+  .landing :global(.activity-card .card-foot) {
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    font-size: 0.875rem;
+  }
+
+  .landing :global(.city-map) {
+    height: clamp(340px, 105vw, 450px);
+    border-radius: 26px;
+  }
+
+  .landing :global(.map-card) {
+    left: 0.75rem;
+    bottom: 0.75rem;
+    width: min(240px, calc(100% - 1.5rem));
+  }
+
+  .landing :global(.city-list) {
+    margin-top: 1.5rem;
+  }
+
+  .landing :global(.city-item) {
+    gap: 0.75rem;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    min-height: 48px;
+    padding-block: 0.75rem;
+  }
+
+  .landing :global(.city-item span) {
+    font-size: 0.875rem;
+  }
+
+  .landing :global(.journey) {
+    gap: 1rem;
+    margin-top: 2.25rem;
+  }
+
+  .landing :global(.journey-step) {
+    padding: 1rem 0 0;
+  }
+
+  .landing :global(.journey-step h3) {
+    margin-top: 0.625rem;
+  }
+
+  .landing :global(.journey-step p) {
+    margin-bottom: 0;
+    font-size: 0.9375rem;
+  }
+
+  .landing :global(.profile-card) {
+    padding: clamp(1rem, 5vw, 1.625rem);
+    transform: none;
+  }
+
+  .landing :global(.profile-stats) {
+    gap: 0.5rem;
+  }
+
+  .landing :global(.stat) {
+    padding: 0.75rem;
+  }
+
+  .landing :global(.trust-quote) {
+    min-height: 280px;
+    padding: clamp(1.25rem, 5vw, 2rem);
+  }
+
+  .landing :global(.trust-cards) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+
+  .landing :global(.trust-card) {
+    min-width: 0;
+    min-height: 0;
+    padding: clamp(0.75rem, 3.5vw, 1rem);
+    border-radius: 18px;
+  }
+
+  .landing :global(.trust-card h3) {
+    margin: 1rem 0 0.5rem;
+    font-size: clamp(0.9375rem, 4vw, 1.125rem);
+    line-height: 1.25;
+    overflow-wrap: normal;
+    hyphens: none;
+  }
+
+  .landing :global(.trust-card p) {
+    font-size: clamp(0.8125rem, 3.3vw, 0.875rem);
+    line-height: 1.45;
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+
+  .landing :global(.trust-card .icon-circle) {
+    width: 38px;
+    height: 38px;
+  }
+
+  .landing :global(.live-head) {
+    align-items: flex-start;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .landing :global(.event-large) {
+    min-height: clamp(360px, 100vw, 450px);
+    border-radius: 24px;
+  }
+
+  .landing :global(.home-events.landing-carousel) {
+    display: flex;
+    align-items: stretch;
+    gap: 0.75rem;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 0.5rem;
+    padding: 0.125rem 12% 0.75rem 0.125rem;
+    scrollbar-width: thin;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .landing :global(.home-events .event-small) {
+    display: contents;
+  }
+
+  .landing :global(.home-events .home-event-feature),
+  .landing :global(.home-events .home-event-mini) {
+    flex: 0 0 min(88%, 400px);
+    width: min(88%, 400px);
+    height: auto;
+    min-height: clamp(350px, 106vw, 430px);
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+  }
+
+  .landing :global(.home-events .home-event-feature) {
+    padding: clamp(1rem, 5vw, 1.5rem);
+  }
+
+  .landing :global(.home-events .home-event-mini) {
+    padding: clamp(1rem, 4.5vw, 1.375rem);
+  }
+
+  .landing :global(.home-events .home-event-chip) {
+    padding: 0.4rem 0.6rem;
+    font-size: clamp(0.6875rem, 2.8vw, 0.75rem);
+    line-height: 1.25;
+    letter-spacing: 0.04em;
+  }
+
+  .landing :global(.home-events .home-event-feature-body) {
+    max-width: 100%;
+  }
+
+  .landing :global(.home-event-feature) {
+    padding: clamp(1rem, 5vw, 1.5rem);
+  }
+
+  .landing :global(.home-event-kicker),
+  .landing :global(.home-event-sub) {
+    font-size: 0.8125rem;
+    text-transform: none;
+    letter-spacing: 0.01em;
+  }
+
+  .landing :global(.home-event-feature h3) {
+    font-size: clamp(1.5rem, 7vw, 2rem);
+  }
+
+  .landing :global(.event-mini) {
+    min-height: 190px;
+    border-radius: 22px;
+  }
+
+  .landing :global(.home-event-mini) {
+    padding: 1.125rem;
+  }
+
+  .landing :global(.venues-grid) {
+    gap: 2rem;
+  }
+
+  .landing :global(.venue-row) {
+    grid-template-columns: 56px minmax(0, 1fr);
+    gap: 0.75rem;
+    padding: 0.75rem;
+  }
+
+  .landing :global(.venue-thumb) {
+    width: 56px;
+    height: 56px;
+    grid-row: span 2;
+  }
+
+  .landing :global(.venue-row .price) {
+    grid-column: 2;
+    white-space: normal;
+    font-size: 0.875rem;
+  }
+
+  .landing :global(.venue-row-empty) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .landing :global(.venue-row-empty .venue-thumb) {
+    display: none;
+  }
+
+  .landing :global(.venue-feature) {
+    min-height: 0;
+    border-radius: 26px;
+    padding: clamp(1.25rem, 5vw, 2rem);
+  }
+
+  .landing :global(.venue-feature .section-title) {
+    font-size: clamp(1.75rem, 7vw, 2.5rem);
+  }
+
+  .landing :global(.venue-teaser-content .screen-kpis) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .landing :global(.venue-feature .venue-teaser-content .screen-kpis) {
+    gap: clamp(0.375rem, 2vw, 0.625rem);
+  }
+
+  .landing :global(.venue-feature .venue-teaser-content .screen-kpi:last-child) {
+    grid-column: 1 / -1;
+  }
+
+  .landing :global(.venue-feature .venue-teaser-content .screen-kpi) {
+    min-width: 0;
+    padding: clamp(0.5rem, 2.5vw, 0.75rem);
+    text-align: left;
+  }
+
+  .landing :global(.venue-feature .venue-teaser-content .screen-kpi b) {
+    margin-bottom: 0.4rem;
+    font-size: clamp(1.125rem, 5vw, 1.375rem);
+    line-height: 1.1;
+  }
+
+  .landing :global(.venue-feature .venue-teaser-content .screen-kpi span) {
+    display: block;
+    font-size: clamp(0.625rem, 2.6vw, 0.75rem);
+    line-height: 1.25;
+    overflow-wrap: normal;
+    word-break: normal;
+    hyphens: none;
+  }
+
+  .landing :global(.final-cta) {
+    padding-block: clamp(4rem, 16vw, 6rem);
+  }
+
+  .landing :global(.final-cta .wrap) {
+    gap: 1.75rem;
+  }
+}
+
+@media (max-width: 400px) {
+  .landing :global(.container) {
+    width: calc(100% - 20px);
+  }
+
+  .landing :global(.tabs) {
+    gap: 0.375rem;
+  }
+
+  .landing :global(.tab) {
+    min-height: 44px;
+    padding-inline: 0.75rem;
+  }
+
+  .landing :global(.profile-name) {
+    overflow-wrap: anywhere;
+  }
+
+  .landing :global(.screen-kpi) {
+    padding: 0.5rem;
+  }
+
+  .landing :global(.screen-kpi b) {
+    font-size: 1.125rem;
+  }
+
+  .landing :global(.screen-kpi span) {
+    font-size: 0.625rem;
+    line-height: 1.3;
+    overflow-wrap: normal;
+    word-break: normal;
+    hyphens: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing :global([data-landing-carousel]) {
+    scroll-behavior: auto;
+    scroll-snap-type: x proximity;
+  }
+}

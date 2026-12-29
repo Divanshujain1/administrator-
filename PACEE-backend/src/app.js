@@ -1,0 +1,114 @@
+import express from "express";
+import cors from "cors";
+import helmet from "helmet";
+import multer from "multer";
+import swaggerUi from "swagger-ui-express";
+import { swaggerSpec } from "./config/swagger.js";
+import { checkOrigin } from "./config/corsOrigins.js";
+import { requestId } from "./middleware/requestId.middleware.js";
+import { healthHandler } from "./controllers/health.controller.js";
+
+import authRoutes from "./routes/auth.routes.js";
+import profileRoutes from "./routes/profile.routes.js";
+import venuesRoutes from "./routes/venues.routes.js";
+import bookingsRoutes from "./routes/bookings.routes.js";
+import paymentsRoutes from "./routes/payments.routes.js";
+import chatRoutes from "./routes/chat.routes.js";
+import matchesRoutes from "./routes/matches.routes.js";
+import matchToMatchMergeRoutes from "./routes/matchToMatchMerge.routes.js";
+import notificationsRoutes from "./routes/notifications.routes.js";
+import discoverRoutes from "./routes/discover.routes.js";
+import groupsRoutes from "./routes/groups.routes.js";
+import sportsRoutes from "./routes/sports.routes.js";
+import competitiveRatingRoutes from "./routes/competitiveRating.routes.js";
+import playCallsRoutes from "./routes/playCalls.routes.js";
+import blocksRoutes from "./routes/blocks.routes.js";
+import reportsRoutes from "./routes/reports.routes.js";
+import eventsRoutes from "./routes/events.routes.js";
+const app = express();
+app.set("trust proxy", 1);
+
+app.use(requestId);
+
+// Lightweight access log: method, route, status, duration, request ID.
+// Deliberately not a logging framework — matches the existing
+// console.error("Context:", err) convention, just for successful/expected
+// requests too. Never logs headers/body, so no risk of an Authorization
+// header, token, or secret ending up in logs.
+app.use((req, res, next) => {
+  const start = Date.now();
+  res.on("finish", () => {
+    const duration = Date.now() - start;
+    console.log(`[${req.id}] ${req.method} ${req.originalUrl} ${res.statusCode} ${duration}ms`);
+  });
+  next();
+});
+
+app.use(helmet());
+app.use(
+  cors({
+    origin: checkOrigin,
+    credentials: true,
+  }),
+);
+
+// `verify` stashes the raw request bytes on req.rawBody alongside the usual
+// parsed req.body — needed by the Razorpay webhook route to HMAC the exact
+// bytes Razorpay signed (JSON.stringify(req.body) is not guaranteed to
+// reproduce the original byte sequence). Negligible cost for every other route.
+app.use(
+  express.json({
+    verify: (req, _res, buf) => {
+      req.rawBody = buf;
+    },
+  }),
+);
+
+app.use("/api/docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+app.get("/api/docs.json", (_req, res) => res.json(swaggerSpec));
+
+// Root route — liveness, readiness & database connectivity
+app.get("/", healthHandler);
+
+app.use("/api/v1/events", eventsRoutes);
+app.use("/api/v1/auth", authRoutes);
+app.use("/api/v1/profile", profileRoutes);
+app.use("/api/v1/venues", venuesRoutes);
+app.use("/api/v1/bookings", bookingsRoutes);
+// paymentsRoutes defines its own full paths (/bookings/:id/..., /payments/webhook)
+// so it's mounted at the bare /api/v1 root — see payments.routes.js.
+app.use("/api/v1", paymentsRoutes);
+app.use("/api/v1/chat", chatRoutes);
+app.use("/api/v1/matches", matchesRoutes);
+app.use("/api/v1/match-merge-offers", matchToMatchMergeRoutes);
+app.use("/api/v1/notifications", notificationsRoutes);
+
+app.use("/api/v1/discover", discoverRoutes);
+app.use("/api/v1/groups", groupsRoutes);
+app.use("/api/v1/sports", sportsRoutes);
+// competitiveRatingRoutes defines its own full paths (/matches/:matchId/...,
+// /competitive-rating/...) so it's mounted at the bare /api/v1 root, same
+// convention as paymentsRoutes above.
+app.use("/api/v1", competitiveRatingRoutes);
+app.use("/api/v1/play-calls", playCallsRoutes);
+app.use("/api/v1/users", blocksRoutes);
+app.use("/api/v1/reports", reportsRoutes);
+
+// Terminal error handler — turn multer/upload rejections (file too large, wrong
+// type, too many files) into JSON 400s instead of Express's default HTML 500.
+// eslint-disable-next-line no-unused-vars
+app.use((err, req, res, next) => {
+  if (err instanceof multer.MulterError || err?.message === "Only image uploads are allowed") {
+    return res.status(400).json({ error: err.message });
+  }
+  if (err?.message === "Not allowed by CORS") {
+    return res.status(403).json({ error: err.message });
+  }
+  if (err?.type === "entity.too.large") {
+    return res.status(413).json({ error: "Request body too large" });
+  }
+  console.error("Unhandled error:", err);
+  return res.status(500).json({ error: "Internal server error" });
+});
+
+export default app;

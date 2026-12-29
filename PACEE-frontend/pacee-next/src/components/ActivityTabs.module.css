@@ -1,0 +1,76 @@
+.skeletonCard {
+  min-width: 0;
+  min-height: 310px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid rgba(17, 17, 15, 0.08);
+  border-radius: 25px;
+  background: #fff;
+}
+
+.skeletonMedia,
+.skeletonLine {
+  position: relative;
+  overflow: hidden;
+  background: #eeede8;
+}
+
+.skeletonMedia::after,
+.skeletonLine::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.75), transparent);
+  animation: shimmer 1.5s ease-in-out infinite;
+}
+
+.skeletonMedia {
+  height: 145px;
+  margin-bottom: 20px;
+  border-radius: 18px;
+}
+
+.skeletonLine {
+  height: 12px;
+  border-radius: 999px;
+}
+
+.skeletonTitle {
+  width: 76%;
+  height: 17px;
+  margin-bottom: 12px;
+}
+
+.skeletonMeta {
+  width: 54%;
+}
+
+.skeletonFooter {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: auto;
+  padding-top: 16px;
+  border-top: 1px solid rgba(17, 17, 15, 0.08);
+}
+
+.skeletonShort {
+  width: 38%;
+}
+
+.skeletonAction {
+  width: 26%;
+}
+
+@keyframes shimmer {
+  to { transform: translateX(100%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeletonMedia::after,
+  .skeletonLine::after {
+    animation: none;
+  }
+}

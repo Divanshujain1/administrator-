@@ -1,0 +1,16 @@
+services:
+  pacee-local-postgres:
+    image: postgres:16
+    container_name: pacee-local-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: pacee
+      POSTGRES_PASSWORD: pacee_local_only
+      POSTGRES_DB: pacee_dev
+    ports:
+      - "5456:5432"
+    volumes:
+      - pacee_local_pgdata:/var/lib/postgresql/data
+
+volumes:
+  pacee_local_pgdata:
