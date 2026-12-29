@@ -118,9 +118,6 @@ export default function HomePage() {
                 Show up. Play. Repeat.
               </Reveal>
             </div>
-            <Reveal as="p" className="subhead">
-              Pick a game, check who&apos;s playing, and get on the court in minutes.
-            </Reveal>
           </div>
           <div className="journey">
             <Reveal as="article" className="journey-step">
