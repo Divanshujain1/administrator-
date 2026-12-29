@@ -206,35 +206,7 @@ export default function PlayCallsPage() {
               <div className="eyebrow" style={{ marginBottom: 0 }}>
                 Play Calls
               </div>
-              <span
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 8,
-                  padding: "9px 16px",
-                  borderRadius: 999,
-                  background: "#fff0cc",
-                  border: "1px solid #e8bd68",
-                  color: "#805000",
-                  fontSize: 12,
-                  fontWeight: 900,
-                  letterSpacing: "0.09em",
-                  textTransform: "uppercase",
-                  boxShadow: "0 4px 14px rgba(138, 87, 0, 0.16)",
-                }}
-              >
-                <span
-                  aria-hidden="true"
-                  style={{
-                    width: 9,
-                    height: 9,
-                    borderRadius: "50%",
-                    background: "#d89520",
-                    boxShadow: "0 0 0 3px rgba(216, 149, 32, 0.18)",
-                  }}
-                />
-                Coming Soon
-              </span>
+              <span className="page-status-pill">Live</span>
             </div>
             <h1>Your Play Calls</h1>
             <p className="subhead">Accept, decline, or follow up once someone wants to play.</p>
@@ -270,35 +242,7 @@ export default function PlayCallsPage() {
               <div className="eyebrow" style={{ marginBottom: 0 }}>
                 Play Calls
               </div>
-              <span
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 8,
-                  padding: "9px 16px",
-                  borderRadius: 999,
-                  background: "#fff0cc",
-                  border: "1px solid #e8bd68",
-                  color: "#805000",
-                  fontSize: 12,
-                  fontWeight: 900,
-                  letterSpacing: "0.09em",
-                  textTransform: "uppercase",
-                  boxShadow: "0 4px 14px rgba(138, 87, 0, 0.16)",
-                }}
-              >
-                <span
-                  aria-hidden="true"
-                  style={{
-                    width: 9,
-                    height: 9,
-                    borderRadius: "50%",
-                    background: "#d89520",
-                    boxShadow: "0 0 0 3px rgba(216, 149, 32, 0.18)",
-                  }}
-                />
-                Coming Soon
-              </span>
+              <span className="page-status-pill">Live</span>
             </div>
             <h1>Your Play Calls</h1>
             <p className="subhead">Accept, decline, or create a match once you’re both in.</p>

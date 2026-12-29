@@ -71,7 +71,7 @@ export default function PlayCallSheet({
     return () => {
       active = false;
     };
-  }, [open, token, mySports, theirSports, shared]);
+  }, [open, token]);
 
   useEffect(() => {
     if (!open) return;
@@ -186,6 +186,7 @@ export default function PlayCallSheet({
                 ariaLabel="Format"
                 options={[{ value: "", label: "No format" }, ...formats]}
                 onChange={setFormat}
+                disabled={busy}
               />
             </label>
           ) : null}
@@ -195,6 +196,7 @@ export default function PlayCallSheet({
               value={note}
               maxLength={280}
               placeholder="Free this weekend?"
+              disabled={busy}
               onChange={(event) => setNote(event.target.value)}
             />
           </label>
