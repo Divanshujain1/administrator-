@@ -237,7 +237,27 @@ function getVisualStyle(sport: string) {
   };
 }
 
+function isMatchEnded(match: Match) {
+  if (!match.matchDate) return false;
+  const datePart = String(match.matchDate).slice(0, 10);
+  const timeRaw = String(match.endTime || match.startTime || "23:59").slice(0, 5);
+  const timePart = /^\d{2}:\d{2}$/.test(timeRaw) ? timeRaw : "23:59";
+  const endMs = Date.parse(`${datePart}T${timePart}:00+05:30`);
+  if (Number.isNaN(endMs)) return false;
+  return endMs < Date.now();
+}
+
+function getMatchDisplayStatus(match: Match) {
+  const normalized = String(match.status || "").toLowerCase();
+  if ((normalized === "open" || normalized === "full") && isMatchEnded(match)) {
+    return "Ended";
+  }
+  return formatSkillLevel(match.status);
+}
+
 function getSpotsText(match: Match) {
+  if (isMatchEnded(match)) return "Match ended";
+
   const spotsLeft = Math.max(match.maxPlayers - match.currentPlayers, 0);
 
   if (spotsLeft === 0) return "Full";
@@ -1557,7 +1577,7 @@ async function handleDismiss(matchId: string) {
                                 </small>
                                 <br />
                                 <small>
-                                  Status: {formatSkillLevel(match.status)}
+                                  Status: {getMatchDisplayStatus(match)}
                                 </small>
                               </span>
 

@@ -121,7 +121,7 @@
 .gallery-x:hover{background:var(--orange)}
 .gallery-plus{position:absolute;left:50%;top:50%;z-index:2;transform:translate(-50%,-50%);width:46px;height:46px;border:0;border-radius:999px;background:var(--orange);color:#fff;font-size:30px;line-height:1;font-weight:500;cursor:pointer}
 .gallery-plus:hover{background:#e83b00}
-.gallery-modal{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:24px;overflow:auto;background:rgba(247,246,241,.45);backdrop-filter:blur(16px)}
+.gallery-modal{position:fixed;inset:0;z-index:120;display:grid;align-items:start;justify-items:center;padding:32px 24px;overflow-y:auto;background:rgba(247,246,241,.55);backdrop-filter:blur(16px)}
 .gallery-modal-card{width:min(760px,100%);max-height:min(82vh,860px);overflow:auto;background:#fff;border-radius:28px;padding:22px;box-shadow:0 24px 80px rgba(17,17,15,.16)}
 .gallery-modal-card.editor{overflow:visible;max-height:none}
 .gallery-modal-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}

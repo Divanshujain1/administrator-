@@ -130,6 +130,11 @@ export function IdentityEditor({
   const [kind, setKind] = useState("");
   const [gender, setGender] = useState(profile.gender || "Male");
   const [skillLevel, setSkillLevel] = useState(profile.skillLevel || "beginner");
+  const fallbackNameParts = (profile.displayName || "").trim().split(/\s+/).filter(Boolean);
+  const initialFirstName = profile.firstName?.trim() || fallbackNameParts[0] || "";
+  const initialLastName =
+    profile.lastName?.trim() ||
+    (profile.firstName?.trim() ? "" : fallbackNameParts.slice(1).join(" "));
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -163,11 +168,11 @@ export function IdentityEditor({
       <div className="row">
         <label>
           First name
-          <input name="firstName" defaultValue={profile.firstName} required />
+          <input name="firstName" defaultValue={initialFirstName} required />
         </label>
         <label>
           Last name
-          <input name="lastName" defaultValue={profile.lastName} />
+          <input name="lastName" defaultValue={initialLastName} />
         </label>
       </div>
       <div className="row">

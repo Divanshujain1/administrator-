@@ -469,11 +469,15 @@ export default function EventsClient() {
                           <dt>Spots</dt>
                           <dd>
                             {event.registeredCount}/{event.capacity}
-                            {unavailable
-                              ? " · Full"
-                              : openSpots > 0
-                                ? ` · ${openSpots} left`
-                                : null}
+                            {event.status === "closed"
+                              ? " · Closed"
+                              : event.status === "cancelled"
+                                ? " · Cancelled"
+                                : unavailable
+                                  ? " · Full"
+                                  : openSpots > 0
+                                    ? ` · ${openSpots} left`
+                                    : null}
                           </dd>
                         </div>
                         <div>
