@@ -133,12 +133,12 @@ export default function VenuesClient() {
             }}
           >
             <div className="eyebrow">Venues on PACEE</div>
-            <span className="page-status-pill">Venue directory</span>
+            <span className="page-status-pill">Live slots</span>
           </div>
           <h1>Find a place to play.</h1>
 
           <p className="subhead">
-            Explore PACEE venue listings by city, sport, or nearby location. Open a listing to check its details and available booking options.
+            Turfs and courts near you — pick a slot and play.
           </p>
 
           <div className={styles.pageTools}>

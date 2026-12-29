@@ -1290,8 +1290,7 @@ async function handleDismiss(matchId: string) {
           <h1>Find something to play.</h1>
 
           <p className="subhead">
-            Games that match your sport, skill, place and time — with people
-            you can actually count on.
+            Join a match near you, or host one in seconds.
           </p>
         </div>
       </section>

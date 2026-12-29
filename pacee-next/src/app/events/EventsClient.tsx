@@ -290,12 +290,11 @@ export default function EventsClient() {
                 }}
               >
                 <div className="eyebrow">PACEE Events</div>
-                <span className="page-status-pill">Upcoming listings</span>
+                <span className="page-status-pill">Happening soon</span>
               </div>
               <h1 style={{ marginTop: 0 }}>Something worth showing up for.</h1>
               <p className="subhead">
-                Tournaments, social sessions, open days and community events — with the information
-                you need before you commit.
+                Tournaments, mixers, and open sessions happening near you.
               </p>
 
               <div className="events-hero-actions">

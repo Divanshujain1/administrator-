@@ -271,7 +271,7 @@ export default function DiscoverPage() {
             </div>
             <h1>Find someone to play with.</h1>
             <p className="subhead">
-              Skip who isn’t a fit. Send a Play Call when you want a game.
+              Meet players at your level and send a Play Call.
             </p>
           </div>
 
