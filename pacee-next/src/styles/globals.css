@@ -3670,65 +3670,143 @@ html.pacee-welcome .event-mini:nth-of-type(2){animation-delay:1.5s}
   margin-top: 6px;
 }
 
-.profile-pic {
-  flex-shrink: 0;
-}
-.profile-pic img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  border-radius: 50%;
-  display: block;
-}
-.profile-pill {
-  flex-shrink: 0;
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  padding: 6px 11px;
-  border-radius: 999px;
-  background: rgba(250, 68, 2, 0.12);
-  color: var(--orange);
-  border: 1px solid rgba(250, 68, 2, 0.22);
-}
-.profile-panel .small {
-  font-size: 13px;
-  color: #666;
-  margin-top: 4px;
-}
-.profile-card {
-  transform: none !important;
-}
-.profile-pillars {
+.identity-list {
+  list-style: none;
+  padding: 0;
+  margin: 26px 0 30px;
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-  margin: 20px 0 12px;
+  gap: 13px;
 }
-.profile-pillar {
-  background: #F1F0EA;
-  border-radius: 16px;
-  padding: 14px 16px;
+.identity-list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 15px;
+  color: rgba(255, 255, 255, 0.84);
+  line-height: 1.45;
+}
+.identity-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--orange);
+  flex-shrink: 0;
+  box-shadow: 0 0 0 4px rgba(250, 68, 2, 0.22);
+}
+
+.player-pass {
+  position: relative;
+  min-height: 460px;
+  max-width: 480px;
+  width: 100%;
+  margin-left: auto;
+  border-radius: 30px;
+  padding: 28px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  justify-content: space-between;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background:
+    linear-gradient(180deg, rgba(17, 17, 15, 0.34) 0%, rgba(17, 17, 15, 0.72) 48%, rgba(17, 17, 15, 0.96) 100%),
+    url(/assets/sports/football.jpg) center/cover no-repeat;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45);
 }
-.profile-pillar strong {
-  font-size: 14px;
-  font-weight: 800;
-  color: #111;
+@media (max-width: 980px) {
+  .player-pass {
+    margin-left: 0;
+    max-width: 100%;
+    min-height: 400px;
+  }
 }
-.profile-pillar span {
-  font-size: 12px;
-  color: #666;
-}
-.profile-panel-cta {
+.player-pass-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+}
+.player-pass-kicker {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.85);
+}
+.player-pass-verified {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--orange);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.player-pass-body {
+  display: grid;
+  gap: 14px;
+}
+.player-pass-body h3 {
+  font-family: var(--font-display, "Barlow Condensed", sans-serif);
+  font-size: clamp(40px, 4.4vw, 54px);
+  line-height: 0.95;
+  letter-spacing: -0.01em;
+  margin: 0;
+  color: #fff;
+  text-transform: uppercase;
+}
+.player-pass-body p {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 15px;
+  line-height: 1.5;
+  max-width: 380px;
+}
+.player-pass-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  padding: 16px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+}
+@media (max-width: 480px) {
+  .player-pass-row {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+}
+.player-pass-row strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 800;
+  color: #fff;
+}
+.player-pass-row span {
+  display: block;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.62);
+  margin-top: 2px;
+}
+.player-pass-sports {
+  display: flex;
   flex-wrap: wrap;
+  gap: 8px;
+}
+.player-pass-sports span {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 6px 12px;
+  border-radius: 999px;
+  color: rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(8px);
 }
 .btn-sm {
   height: auto;

@@ -154,75 +154,70 @@ export default function HomePage() {
 
       <section className="section identity">
         <div className="container identity-grid">
-          <div>
+          <div className="identity-copy">
             <Reveal className="eyebrow">Your sports identity</Reveal>
             <Reveal as="h2" className="section-title">
               Built for the court, not the feed.
             </Reveal>
             <Reveal as="p" className="subhead">
-              Your sports, skill levels, availability, and show-up record — all in one profile players actually trust.
+              One profile for your sports, skill level, and reliability — so every game starts with trust.
+            </Reveal>
+            <Reveal as="ul" className="identity-list">
+              <li>
+                <span className="identity-dot" aria-hidden="true" />
+                Real show-up history earned across verified games
+              </li>
+              <li>
+                <span className="identity-dot" aria-hidden="true" />
+                Skill-matched invites with players near your city
+              </li>
+              <li>
+                <span className="identity-dot" aria-hidden="true" />
+                One-tap Play Calls to fill a spot in seconds
+              </li>
             </Reveal>
             <Reveal className="hero-actions">
-              <Link className="btn btn-primary" href="/discover">
-                Explore players
+              <Link className="btn btn-primary" href="/profile">
+                Open your profile
               </Link>
-              <Link className="btn btn-white" href="/communities">
-                Explore squads
+              <Link className="btn btn-white" href="/discover">
+                Explore players
               </Link>
             </Reveal>
           </div>
-          <Reveal className="profile-card">
-            <div className="profile-top">
-              <div className="profile-pic">
-                <img src="/assets/sports/padel.jpg" alt="PACEE player card preview" />
-                <span className="verify" aria-hidden="true">
-                  <svg width={12} height={12} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
-                    <path d="m5 12 5 5L20 7" />
-                  </svg>
-                </span>
-              </div>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div className="profile-name">Your Player Card</div>
-                <div className="profile-meta">Sports, skill level &amp; availability</div>
-              </div>
-              <span className="profile-pill">Verified</span>
+          <Reveal className="player-pass">
+            <div className="player-pass-top">
+              <span className="player-pass-kicker">PACEE · Player Pass</span>
+              <span className="player-pass-verified">
+                <svg width={12} height={12} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="m5 12 5 5L20 7" />
+                </svg>
+                Verified
+              </span>
             </div>
-            <div className="profile-pillars">
-              <div className="profile-pillar">
-                <strong>Sports &amp; level</strong>
-                <span>Tag what you play</span>
+            <div className="player-pass-body">
+              <h3>Your game.<br />Verified.</h3>
+              <p>Sports, skill level, and availability — ready for every pickup game and tournament.</p>
+              <div className="player-pass-row">
+                <div>
+                  <strong>Skill-matched</strong>
+                  <span>Right level</span>
+                </div>
+                <div>
+                  <strong>Show-up score</strong>
+                  <span>Real attendance</span>
+                </div>
+                <div>
+                  <strong>Play Calls</strong>
+                  <span>1-tap invites</span>
+                </div>
               </div>
-              <div className="profile-pillar">
-                <strong>Show-up record</strong>
-                <span>Earned on the court</span>
+              <div className="player-pass-sports">
+                <span>Football</span>
+                <span>Padel</span>
+                <span>Badminton</span>
+                <span>Pickleball</span>
               </div>
-              <div className="profile-pillar">
-                <strong>Availability</strong>
-                <span>Share free windows</span>
-              </div>
-              <div className="profile-pillar">
-                <strong>Play Calls</strong>
-                <span>1-tap game invites</span>
-              </div>
-            </div>
-            <div className="profile-panel">
-              <strong>Sports you can rep</strong>
-              <div className="profile-trust-chips">
-                <span className="profile-trust-chip">Football</span>
-                <span className="profile-trust-chip">Padel</span>
-                <span className="profile-trust-chip">Badminton</span>
-                <span className="profile-trust-chip">Pickleball</span>
-                <span className="profile-trust-chip">Cricket</span>
-              </div>
-            </div>
-            <div className="profile-panel profile-panel-cta">
-              <div>
-                <strong>Make it yours</strong>
-                <div className="small">Set your sports, city, and bio in under a minute.</div>
-              </div>
-              <Link className="btn btn-dark btn-sm" href="/profile">
-                Open profile →
-              </Link>
             </div>
           </Reveal>
         </div>

@@ -28,3 +28,99 @@
 
 @media(max-width:980px){.auth-shell{grid-template-columns:1fr;max-width:720px}.auth-story{min-height:420px}.auth-story-copy{position:relative;left:auto;right:auto;bottom:auto;margin-top:250px}.auth-orbit{display:none}}
 @media(max-width:680px){.auth-page{padding:0}.auth-back{top:14px;left:16px}.auth-shell{min-height:100vh;border-radius:0;border:0}.auth-story{min-height:auto;padding:24px}.auth-story:after{inset:16px}.auth-story-copy{margin-top:28px;left:auto;right:auto}.auth-panel{padding:30px 22px 38px}.auth-inline,.social-auth{grid-template-columns:1fr}}
+
+.auth-story-photo {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background:
+    linear-gradient(180deg, rgba(17, 17, 15, 0.42) 0%, rgba(17, 17, 15, 0.56) 42%, rgba(17, 17, 15, 0.94) 100%),
+    url(/assets/sports/padel.jpg) center/cover no-repeat;
+}
+.auth-story-photo:before {
+  display: none;
+}
+.auth-story-photo:after {
+  display: none;
+}
+.auth-story-photo .auth-brand {
+  position: relative;
+  z-index: 1;
+  color: #fff;
+  text-decoration: none;
+}
+.auth-story-photo .auth-story-copy {
+  position: relative;
+  left: auto;
+  right: auto;
+  bottom: auto;
+  margin-top: 0;
+  z-index: 1;
+  display: grid;
+  gap: 14px;
+}
+.auth-story-kicker {
+  justify-self: start;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #fff;
+  background: rgba(250, 68, 2, 0.88);
+}
+.auth-story-photo .auth-story-copy h1 {
+  margin: 0;
+  font-family: var(--font-display, "Barlow Condensed", sans-serif);
+  font-size: clamp(46px, 5vw, 64px);
+  line-height: 0.96;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+}
+.auth-story-photo .auth-story-copy p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.55;
+  color: rgba(255, 255, 255, 0.82);
+  max-width: 390px;
+}
+.auth-story-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 10px;
+  padding-top: 18px;
+  border-top: 1px solid rgba(255, 255, 255, 0.18);
+}
+.auth-story-strip strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 800;
+  color: #fff;
+}
+.auth-story-strip span {
+  display: block;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.65);
+  margin-top: 2px;
+}
+@media (max-width: 980px) {
+  .auth-story-photo {
+    min-height: 300px;
+    gap: 48px;
+  }
+  .auth-story-photo .auth-story-copy {
+    margin-top: 0;
+  }
+}
+@media (max-width: 680px) {
+  .auth-story-photo {
+    min-height: 240px;
+    gap: 32px;
+  }
+  .auth-story-strip {
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 8px;
+  }
+}

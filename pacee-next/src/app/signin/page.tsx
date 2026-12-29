@@ -329,35 +329,35 @@ export default function SigninPage() {
         ← Back
       </button>
       <section className="auth-shell">
-        <div className="auth-story">
+        <div className="auth-story auth-story-photo">
           <Link className="auth-brand" href="/">
             <img src="/assets/pacee-mark.png" alt="PACEE" />
             <span>PACEE</span>
           </Link>
-          <div className="auth-orbit" aria-hidden="true">
-            <div className="orb">
-              <strong>Tonight · 8 PM</strong>
-              <span>Football · Hinjewadi</span>
-            </div>
-            <div className="orb">
-              <strong>94% reliable</strong>
-              <span>Play with context</span>
-            </div>
-            <div className="orb">
-              <strong>Padel Mixer</strong>
-              <span>16 players · Baner</span>
-            </div>
-          </div>
           <div className="auth-story-copy">
+            <span className="auth-story-kicker">PACEE · Web &amp; App</span>
             <h1>
-              One profile.
+              One account.
               <br />
               Every game.
             </h1>
             <p>
-              Your PACEE account is the same across website and app — your sports, events, bookings, squads, points and
-              achievements move with you.
+              Find verified players, join local squads, and book courts across your city in seconds.
             </p>
+            <div className="auth-story-strip">
+              <div>
+                <strong>Verified</strong>
+                <span>Real players</span>
+              </div>
+              <div>
+                <strong>Live games</strong>
+                <span>Across cities</span>
+              </div>
+              <div>
+                <strong>Bookings</strong>
+                <span>Turfs &amp; courts</span>
+              </div>
+            </div>
           </div>
         </div>
         <div className="auth-panel">
