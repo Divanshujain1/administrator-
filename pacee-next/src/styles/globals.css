@@ -3735,3 +3735,58 @@ html.pacee-welcome .event-mini:nth-of-type(2){animation-delay:1.5s}
   padding: 10px 16px;
   font-size: 13px;
 }
+.public-places {
+  margin-top: 22px;
+}
+.public-places-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+.public-places-head h3 {
+  font-size: 18px;
+  margin: 0 0 4px;
+}
+.public-places-head p {
+  color: var(--muted);
+  font-size: 13px;
+  margin: 0;
+}
+.public-places-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+@media (max-width: 680px) {
+  .public-places-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.public-place-card {
+  min-height: auto;
+  padding: 14px 16px;
+  gap: 5px;
+  border-radius: 16px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.04);
+}
+.public-place-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.public-place-card strong {
+  font-size: 15px;
+  line-height: 1.25;
+}
+.public-place-meta,
+.public-place-address {
+  font-size: 12px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

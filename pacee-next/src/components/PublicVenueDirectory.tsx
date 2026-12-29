@@ -6,6 +6,7 @@ import { fetchPublicVenueDirectory, type PublicPlace } from "@/lib/publicVenueDi
 export default function PublicVenueDirectory() {
   const [places, setPlaces] = useState<PublicPlace[]>([]);
   const [ready, setReady] = useState(false);
+  const [expanded, setExpanded] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -18,25 +19,35 @@ export default function PublicVenueDirectory() {
 
   if (!ready || places.length === 0) return null;
 
+  const visiblePlaces = expanded ? places : places.slice(0, 2);
+
   return (
     <section className="public-places" aria-labelledby="public-places-title">
-      <h3 id="public-places-title">Public sports facilities in Pune</h3>
-      <p>Publicly listed Pune facilities with links to their sources. These directory entries are informational; PACEE booking is not available for them.</p>
+      <div className="public-places-head">
+        <div>
+          <h3 id="public-places-title">Public sports directory</h3>
+          <p>Informational Pune facilities with external source links.</p>
+        </div>
+        {places.length > 2 ? (
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => setExpanded((prev) => !prev)}
+          >
+            {expanded ? "Show less" : `Show all ${places.length}`}
+          </button>
+        ) : null}
+      </div>
       <div className="public-places-grid">
-        {places.map((place) => (
+        {visiblePlaces.map((place) => (
           <a key={place.slug} className="public-place-card" href={place.sourceUrl} target="_blank" rel="noopener noreferrer">
-            <span className="public-place-label">Public directory</span>
+            <div className="public-place-top">
+              <span className="public-place-label">Directory</span>
+              <span className="public-place-link">View source ↗</span>
+            </div>
             <strong>{place.name}</strong>
-            <span>{place.sports.join(" · ")}</span>
-            <span>{place.address}</span>
-            <span>
-              Source checked{" "}
-              {new Date(`${place.verifiedOn}T00:00:00`).toLocaleDateString(
-                "en-IN",
-                { day: "numeric", month: "short", year: "numeric" },
-              )}
-            </span>
-            <span className="public-place-link">View source ↗</span>
+            <span className="public-place-meta">{place.sports.join(" · ")}</span>
+            <span className="public-place-address">{place.address}</span>
           </a>
         ))}
       </div>
