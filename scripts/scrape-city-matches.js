@@ -4,7 +4,18 @@ import { sql } from "../src/config/db.js";
 
 dotenv.config();
 
-const DEFAULT_CITIES = ["Pune", "Mumbai", "Thane"];
+const DEFAULT_CITIES = [
+  "Pune",
+  "Mumbai",
+  "Thane",
+  "Bengaluru",
+  "Delhi",
+  "Hyderabad",
+  "Chennai",
+  "Kolkata",
+  "Ahmedabad",
+  "Jaipur",
+];
 const OVERPASS_URLS = [
   "https://overpass-api.de/api/interpreter",
   "https://overpass.kumi.systems/api/interpreter",
@@ -204,7 +215,7 @@ async function run() {
     const scrapedVenues = await scrapeSportsVenuesInCity(city, bbox);
     console.log(`Found ${scrapedVenues.length} live OSM sports venues in ${city}.`);
 
-    const topVenues = scrapedVenues.slice(0, 6);
+    const topVenues = scrapedVenues.slice(0, 10);
     for (let i = 0; i < topVenues.length; i++) {
       const v = topVenues[i];
 
