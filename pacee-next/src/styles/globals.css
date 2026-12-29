@@ -3824,8 +3824,8 @@ html.pacee-welcome .event-mini:nth-of-type(2){animation-delay:1.5s}
   }
 }
 .public-places {
-  margin-top: 16px;
-  padding-top: 16px;
+  margin-top: 32px;
+  padding-top: 24px;
   border-top: 1px solid var(--line);
 }
 .public-places-head {
@@ -3833,29 +3833,82 @@ html.pacee-welcome .event-mini:nth-of-type(2){animation-delay:1.5s}
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 10px;
+  margin-bottom: 14px;
   flex-wrap: wrap;
 }
 .public-places-head h3 {
-  font-size: 16px;
+  font-size: 18px;
   margin: 0 0 2px;
 }
 .public-places-head p {
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 13px;
   margin: 0;
 }
-.public-places-grid {
+.public-places-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.public-scroll-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 800;
   display: grid;
-  grid-template-columns: 1fr;
-  gap: 10px;
+  place-items: center;
+  transition: border-color 0.2s ease, background 0.2s ease, transform 0.2s ease;
+}
+.public-scroll-btn:hover {
+  border-color: var(--orange);
+  color: var(--orange);
+  transform: translateY(-1px);
+}
+.public-places-track {
+  display: flex;
+  gap: 14px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  -webkit-overflow-scrolling: touch;
+  padding: 4px 2px 12px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(17, 17, 15, 0.2) transparent;
+}
+.public-places-track::-webkit-scrollbar {
+  height: 6px;
+}
+.public-places-track::-webkit-scrollbar-track {
+  background: transparent;
+}
+.public-places-track::-webkit-scrollbar-thumb {
+  background: rgba(17, 17, 15, 0.18);
+  border-radius: 999px;
 }
 .public-place-card {
-  min-height: auto;
-  padding: 12px 14px;
-  gap: 3px;
-  border-radius: 14px;
-  box-shadow: none;
+  flex: 0 0 272px;
+  scroll-snap-align: start;
+  min-height: 118px;
+  padding: 14px 16px;
+  gap: 5px;
+  border-radius: 16px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.04);
+}
+.public-place-card strong {
+  font-size: 15px;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 680px) {
+  .public-place-card {
+    flex: 0 0 82vw;
+    max-width: 300px;
+  }
 }
 .public-place-top {
   display: flex;

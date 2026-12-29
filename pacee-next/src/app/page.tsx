@@ -324,7 +324,6 @@ export default function HomePage() {
       </Reveal>
 
       <HomeVenueList />
-      <PublicVenueDirectory />
     </div>
 
     <Reveal className="venue-feature venue-feature-photo">
@@ -343,6 +342,9 @@ export default function HomePage() {
       </Link>
 
     </Reveal>
+  </div>
+  <div className="container">
+    <PublicVenueDirectory />
   </div>
 </section>
 
