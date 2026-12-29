@@ -1,4 +1,4 @@
-﻿
+
 "use client";
 
 import {
@@ -41,7 +41,15 @@ type LocationContextValue = {
 const LocationContext = createContext<LocationContextValue | null>(null);
 
 const ADDITIONAL_CITIES = [
+  "Ahmedabad",
+  "Bengaluru",
+  "Chennai",
+  "Delhi",
+  "Hyderabad",
+  "Jaipur",
+  "Kolkata",
   "Mumbai",
+  "Pune",
   "Thane",
 ];
 

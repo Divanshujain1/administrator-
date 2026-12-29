@@ -3545,3 +3545,155 @@ html.pacee-welcome .event-mini:nth-of-type(2){animation-delay:1.5s}
   color: rgba(255, 255, 255, 0.78);
   font-weight: 700;
 }
+
+/* --- One-tap Sport Quick Chips & Primary Button Polish --- */
+.btn-primary {
+  box-shadow: 0 10px 26px rgba(250, 68, 2, 0.24);
+}
+.btn-primary:hover {
+  box-shadow: 0 14px 30px rgba(250, 68, 2, 0.34);
+}
+.quick-sport-chips {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: -12px 0 24px;
+}
+.quick-sport-chip {
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 8px 16px;
+  min-height: 40px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+}
+.quick-sport-chip:hover {
+  border-color: var(--ink);
+  transform: translateY(-1px);
+}
+.quick-sport-chip.is-active {
+  background: var(--orange);
+  border-color: var(--orange);
+  color: #fff;
+  box-shadow: 0 8px 20px rgba(250, 68, 2, 0.22);
+}
+@media (max-width: 680px) {
+  .quick-sport-chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    scrollbar-width: none;
+  }
+  .quick-sport-chips::-webkit-scrollbar {
+    display: none;
+  }
+  .quick-sport-chip {
+    flex: 0 0 auto;
+    min-height: 44px;
+  }
+}
+
+/* --- Uniform Activity Cards & Photography-Backed Trust/Venue Feature Cards --- */
+.activity-grid {
+  align-items: stretch;
+}
+.activity-card {
+  min-height: 356px;
+  height: 100%;
+}
+.activity-visual {
+  height: 158px;
+  flex: 0 0 auto;
+}
+.activity-card h3 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.activity-card .meta {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.trust-quote-photo {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(155deg, rgba(17, 17, 15, 0.72), rgba(17, 17, 15, 0.92)),
+    url(/assets/sports/badminton.jpg) center/cover no-repeat !important;
+  color: #fff;
+  display: flex;
+  align-items: flex-end;
+  min-height: 360px;
+}
+.trust-quote-inner {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 12px;
+}
+.trust-quote-photo h3 {
+  font-family: var(--font-display, "Barlow Condensed", sans-serif);
+  font-size: clamp(28px, 3vw, 36px);
+  margin: 0;
+  color: #fff;
+}
+.trust-quote-photo p {
+  color: rgba(255, 255, 255, 0.84);
+  margin: 0 0 6px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.trust-quote-photo .btn {
+  justify-self: start;
+}
+
+.venue-feature-photo {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(155deg, rgba(17, 17, 15, 0.74), rgba(23, 62, 50, 0.88)),
+    url(/assets/sports/padel.jpg) center/cover no-repeat !important;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 14px;
+}
+.venue-feature-photo .btn {
+  align-self: flex-start;
+  margin-top: 6px;
+}
+
+.profile-pic {
+  flex-shrink: 0;
+}
+.profile-pic img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+  display: block;
+}
+.profile-pill {
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 6px 11px;
+  border-radius: 999px;
+  background: rgba(250, 68, 2, 0.12);
+  color: var(--orange);
+  border: 1px solid rgba(250, 68, 2, 0.22);
+}
+.profile-panel .small {
+  font-size: 13px;
+  color: #666;
+  margin-top: 4px;
+}

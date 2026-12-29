@@ -77,14 +77,14 @@ export default function Header() {
         <div className="nav-actions">
           {signedIn ? (
             <>
-              <button type="button" className="btn btn-ghost account-logout" onClick={() => void onLogout()} disabled={signingOut}>
-                Log out
-              </button>
               <NotificationBell />
-              <Link className="account-chip" href="/profile">
+              <Link className="account-chip" href="/profile" title="My profile">
                 <span className="account-avatar">{chipPhoto ? <img src={chipPhoto} alt="" /> : chipInitials}</span>
-                <span>{chipName}</span>
+                <span>{chipName || "Profile"}</span>
               </Link>
+              <button type="button" className="btn btn-ghost account-logout" onClick={() => void onLogout()} disabled={signingOut}>
+                {signingOut ? "Logging out…" : "Log out"}
+              </button>
             </>
           ) : (
             <>

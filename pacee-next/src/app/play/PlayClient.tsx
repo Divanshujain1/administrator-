@@ -1586,11 +1586,22 @@ async function handleDismiss(matchId: string) {
             }}
           />
 
-          <div style={{ marginBottom: 20 }}>
-            <h2 style={{ margin: 0, fontSize: 26 }}>Discover Matches</h2>
+          <div style={{ marginBottom: 24 }}>
+            <h2
+              style={{
+                margin: 0,
+                fontFamily: "var(--font-display, 'Barlow Condensed', sans-serif)",
+                fontSize: "clamp(30px, 3.4vw, 38px)",
+                fontWeight: 800,
+                letterSpacing: "-0.01em",
+                lineHeight: 1.05,
+              }}
+            >
+              Discover Matches
+            </h2>
 
-            <p style={{ margin: "6px 0 0", color: "#666" }}>
-              Find upcoming games created by other players.
+            <p style={{ margin: "8px 0 0", color: "var(--muted, #666)", fontSize: 16, lineHeight: 1.5 }}>
+              Find upcoming games created by other players across your city.
             </p>
           </div>
 
@@ -1600,8 +1611,8 @@ async function handleDismiss(matchId: string) {
               display: "flex",
               alignItems: "center",
               flexWrap: "wrap",
-              gap: 12,
-              marginBottom: 24,
+              gap: 14,
+              marginBottom: 28,
             }}
           >
             <LocationControl />
@@ -1652,6 +1663,23 @@ async function handleDismiss(matchId: string) {
               activeValue={activeVisibility}
               onChange={setActiveVisibility}
             />
+          </div>
+
+          <div className="quick-sport-chips" role="group" aria-label="Quick sport filters">
+            {["", "Badminton", "Football", "Cricket", "Pickleball", "Tennis", "Basketball"].map((sportName) => {
+              const isActive = activeSport.toLowerCase() === sportName.toLowerCase();
+              return (
+                <button
+                  key={sportName || "all"}
+                  type="button"
+                  className={`quick-sport-chip${isActive ? " is-active" : ""}`}
+                  aria-pressed={isActive}
+                  onClick={() => setActiveSport(sportName)}
+                >
+                  {sportName || "All sports"}
+                </button>
+              );
+            })}
           </div>
 
           {/* Discover has its own loading state; created-match requests no

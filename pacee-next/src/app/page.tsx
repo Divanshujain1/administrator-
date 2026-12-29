@@ -37,7 +37,7 @@ export default function HomePage() {
               <Reveal className="hero-actions">
                 <FindGameLink className="btn btn-primary">Find a game</FindGameLink>
                 <a className="btn btn-ghost" href="#how">
-                  See how PACEE works
+                  How it works
                 </a>
               </Reveal>
               <Reveal>
@@ -68,12 +68,20 @@ export default function HomePage() {
 
       <section className="section problem">
         <div className="container problem-grid">
-          <div>
-            <Reveal className="eyebrow" style={{ ["--orange" as string]: "#fff" }}>
-              The problem we fix
-            </Reveal>
-            <Reveal as="h2" className="section-title">
-              Playing shouldn&apos;t depend on your existing friend circle.
+          <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", gap: 24 }}>
+            <div>
+              <Reveal className="eyebrow" style={{ ["--orange" as string]: "#fff" }}>
+                The problem we fix
+              </Reveal>
+              <Reveal as="h2" className="section-title">
+                Playing shouldn&apos;t depend on your existing friend circle.
+              </Reveal>
+              <Reveal as="p" style={{ color: "rgba(255,255,255,.86)", fontSize: 17, maxWidth: 440, lineHeight: 1.55 }}>
+                Your usual crew bailed? Jump into a real, verified match near you in seconds.
+              </Reveal>
+            </div>
+            <Reveal className="hero-actions">
+              <FindGameLink className="btn btn-white">Find a game today →</FindGameLink>
             </Reveal>
           </div>
           <div className="pain-list">
@@ -105,40 +113,40 @@ export default function HomePage() {
         <div className="container">
           <div className="journey-head">
             <div>
-              <Reveal className="eyebrow">How PACEE becomes a habit</Reveal>
+              <Reveal className="eyebrow">How it works</Reveal>
               <Reveal as="h2" className="section-title">
-                From strangers to a real sports community.
+                Show up. Play. Repeat.
               </Reveal>
             </div>
             <Reveal as="p" className="subhead">
-              The product is designed around one loop: discover the right people, play together, build trust, form a squad, and keep showing up.
+              Pick a game, check who&apos;s playing, and get on the court in minutes.
             </Reveal>
           </div>
           <div className="journey">
             <Reveal as="article" className="journey-step">
               <span className="n">01</span>
               <h3>Discover</h3>
-              <p>Find games and people matched by sport, skill, distance and availability.</p>
+              <p>Pick your sport, skill level, and neighbourhood.</p>
             </Reveal>
             <Reveal as="article" className="journey-step">
               <span className="n">02</span>
               <h3>Join</h3>
-              <p>See exactly who, where, when and how reliable the game is.</p>
+              <p>Check the venue, slot time, and who&apos;s already in.</p>
             </Reveal>
             <Reveal as="article" className="journey-step">
               <span className="n">03</span>
               <h3>Trust</h3>
-              <p>Attendance, ratings and verification make strangers easier to play with.</p>
+              <p>Verified profiles and show-up scores keep games reliable.</p>
             </Reveal>
             <Reveal as="article" className="journey-step">
               <span className="n">04</span>
               <h3>Squad</h3>
-              <p>Great games turn into persistent groups instead of disappearing chats.</p>
+              <p>Turn good matches into regular weekly squads.</p>
             </Reveal>
             <Reveal as="article" className="journey-step">
               <span className="n">05</span>
               <h3>Repeat</h3>
-              <p>PACEE recommends the next game, slot and venue before momentum dies.</p>
+              <p>Book the next slot together in a couple of taps.</p>
             </Reveal>
           </div>
         </div>
@@ -149,10 +157,10 @@ export default function HomePage() {
           <div>
             <Reveal className="eyebrow">Your sports identity</Reveal>
             <Reveal as="h2" className="section-title">
-              More than a username. A reputation people can play with.
+              Built for the court, not the feed.
             </Reveal>
             <Reveal as="p" className="subhead">
-              Your PACEE profile shows what you play, when you play, who you&apos;ve played with, and whether people can count on you.
+              Your sports, skill levels, availability, and show-up record — all in one profile players actually trust.
             </Reveal>
             <Reveal className="hero-actions">
               <Link className="btn btn-primary" href="/discover">
@@ -165,23 +173,55 @@ export default function HomePage() {
           </div>
           <Reveal className="profile-card">
             <div className="profile-top">
-              <div>
-                <div className="profile-name">Your sports profile</div>
-                <div className="profile-meta">Show the sports you play and when you are free.</div>
+              <div className="profile-pic">
+                <img src="/assets/sports/padel.jpg" alt="Player profile preview" />
+                <span className="verify" aria-hidden="true">
+                  <svg width={12} height={12} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
+                    <path d="m5 12 5 5L20 7" />
+                  </svg>
+                </span>
+              </div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div className="profile-name">Rohan Kulkarni</div>
+                <div className="profile-meta">Pune · Verified player</div>
+              </div>
+              <span className="profile-pill">98% Show-up</span>
+            </div>
+            <div className="profile-stats">
+              <div className="stat">
+                <strong>24</strong>
+                <span>Matches</span>
+              </div>
+              <div className="stat">
+                <strong>98%</strong>
+                <span>On-time</span>
+              </div>
+              <div className="stat">
+                <strong>3</strong>
+                <span>Sports</span>
+              </div>
+              <div className="stat">
+                <strong>4</strong>
+                <span>Squads</span>
               </div>
             </div>
             <div className="profile-panel">
-              <strong>Find people who fit your game</strong>
-              <div className="small">Explore real player profiles and send a Play Call.</div>
-            </div>
-            <div className="profile-panel">
-              <strong>Build trust through play</strong>
-              <div className="small">Your activity and connections appear as you use PACEE.</div>
+              <div className="profile-trust-row">
+                <strong>Reliability score</strong>
+                <strong>4.9 / 5</strong>
+              </div>
+              <div className="line">
+                <div className="line orange" style={{ margin: 0, width: "92%" }} />
+              </div>
               <div className="profile-trust-chips">
-                <span className="profile-trust-chip">Sports</span>
-                <span className="profile-trust-chip">Availability</span>
-                <span className="profile-trust-chip">Connections</span>
+                <span className="profile-trust-chip">Padel · Intermediate</span>
+                <span className="profile-trust-chip">Football · Competitive</span>
+                <span className="profile-trust-chip">Badminton · Social</span>
               </div>
+            </div>
+            <div className="profile-panel">
+              <strong>Usually plays</strong>
+              <div className="small">Weeknights 7–9 PM · Weekend mornings</div>
             </div>
           </Reveal>
         </div>
@@ -201,14 +241,24 @@ export default function HomePage() {
             </Reveal>
             <div className="trust-cards">
               <Reveal as="article" className="trust-card">
-                <div className="icon-circle">✓</div>
+                <div className="icon-circle" aria-hidden="true">
+                  <svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6l7-3Z" />
+                    <path d="m9 12 2 2 4-4" />
+                  </svg>
+                </div>
                 <h3>Verified profiles</h3>
-                <p>Identity and account verification where needed.</p>
+                <p>Real players, verified before you share the court.</p>
               </Reveal>
               <Reveal as="article" className="trust-card">
-                <div className="icon-circle" aria-hidden="true">✓</div>
+                <div className="icon-circle" aria-hidden="true">
+                  <svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+                    <circle cx="12" cy="12" r="9" />
+                    <path d="m9 12 2 2 4-4" />
+                  </svg>
+                </div>
                 <h3>Reliability score</h3>
-                <p>Attendance, late cancellations and no-show history.</p>
+                <p>Track show-ups, late cancellations, and no-show history.</p>
               </Reveal>
               <Reveal as="article" className="trust-card">
                 <div className="icon-circle">
@@ -233,10 +283,17 @@ export default function HomePage() {
               </Reveal>
             </div>
           </div>
-          <Reveal as="aside" className="trust-quote">
-            <h3>Meet before you play.</h3>
-            <p>Open a player profile to see their sports and send a Play Call.</p>
-            <Link href="/discover">Explore players</Link>
+          <Reveal as="aside" className="trust-quote trust-quote-photo">
+            <div className="trust-quote-inner">
+              <div className="eyebrow" style={{ ["--orange" as string]: "#FA4402", color: "#fff" }}>
+                Discover players
+              </div>
+              <h3>Meet before you play.</h3>
+              <p>Check sports, skill level, and reliability — then send a Play Call in one tap.</p>
+              <Link className="btn btn-primary" href="/discover">
+                Explore players →
+              </Link>
+            </div>
           </Reveal>
         </div>
       </section>
@@ -247,7 +304,7 @@ export default function HomePage() {
             <div>
               <Reveal className="eyebrow">Events worth showing up for</Reveal>
               <Reveal as="h2" className="section-title">
-                Not another listings page.
+                Tournaments, mixers, and open sessions.
               </Reveal>
             </div>
             <RevealLink className="btn btn-dark" href="/events">
@@ -270,28 +327,26 @@ export default function HomePage() {
       </Reveal>
 
       <Reveal as="p" className="subhead">
-        Browse venues around the same way you browse games — by sport,
-        distance, availability and real player activity.
+        Browse nearby turfs and courts by sport, distance, and open slots.
       </Reveal>
 
       <HomeVenueList />
       <PublicVenueDirectory />
     </div>
 
-    <Reveal className="venue-feature">
-      <div className="eyebrow">For venue owners</div>
+    <Reveal className="venue-feature venue-feature-photo">
+      <div className="eyebrow" style={{ color: "#fff" }}>For venue owners</div>
 
       <h2 className="section-title">
-        Something new is coming for sports venues.
+        Fill every court. Every day.
       </h2>
 
-      <p style={{ maxWidth: 520, color: "rgba(255,255,255,.62)" }}>
-        PACEE is building a business experience for venue partners. Early
-        access conversations are open.
+      <p style={{ maxWidth: 520, color: "rgba(255,255,255,.82)", fontSize: 16, lineHeight: 1.55 }}>
+        List your turf or courts on PACEE to manage hourly slots, track bookings, and bring active local squads to your venue.
       </p>
 
       <Link className="btn btn-primary" href="/business">
-        For Business →
+        Partner with us →
       </Link>
 
     </Reveal>

@@ -14,6 +14,7 @@ import {
   type PaceeEvent,
 } from "@/lib/events";
 import { venueSportLabel, type Venue } from "@/lib/venues";
+import { getSportImage } from "@/lib/sportImages";
 import { useLandingAutoScroll } from "@/components/useLandingAutoScroll";
 import DemoBadge from "@/components/DemoBadge";
 import { useLocationPreference } from "@/components/LocationProvider";
@@ -99,7 +100,7 @@ const SPORT_IMAGES: Record<string, string> = {
   yoga: "/assets/sports/yoga.jpg",
 };
 
-function sportImage(sport: string | null | undefined): string | null {
+function sportImage(sport: string | null | undefined, title = "", index = 0): string {
   const normalized = (sport || "")
     .toLowerCase()
     .trim()
@@ -109,7 +110,7 @@ function sportImage(sport: string | null | undefined): string | null {
   return (
     SPORT_IMAGES[normalized] ||
     SPORT_IMAGES[normalized.replace(/\s/g, "")] ||
-    null
+    getSportImage(sport, title, index)
   );
 }
 
@@ -205,18 +206,18 @@ function mapVenue(venue: Venue, index: number): ActivityItem {
   const imageUrl =
     Array.isArray(venue.images) && venue.images[0]
       ? venue.images[0]
-      : null;
+      : sportImage(primarySport, venue.name, index);
 
   return {
     id: String(venue.id),
     isDemo: venue.name.startsWith("PACEE Demo "),
-    tone: imageUrl ? "" : TONES[index % TONES.length],
+    tone: "",
     tag: primarySport.toUpperCase(),
     title: `${venue.name}${venue.city ? ` · ${venue.city}` : ""}`,
     meta: [
       sports,
       venueTypeLabel(venue.venueType),
-      venue.rating != null ? `${venue.rating.toFixed(1)}★` : null,
+      venue.rating != null && venue.rating > 0 ? `${venue.rating.toFixed(1)} / 5` : null,
       venue.distance != null
         ? `${venue.distance.toFixed(1)} km`
         : null,

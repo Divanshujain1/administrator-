@@ -232,6 +232,9 @@ export default function ProfilePage() {
   const [companion, setCompanion] = useState<Companion>(emptyCompanion);
   const [companionReady, setCompanionReady] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [photoViewerOpen, setPhotoViewerOpen] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
+  const [activeTab, setActiveTab] = useState<"overview" | "activity" | "squads" | "settings">("overview");
   const [photoOverride, setPhotoOverride] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
   const [prefs, setPrefs] = useState<Prefs>(defaultPrefs);
@@ -471,522 +474,716 @@ void (async () => {
   }
 
   const name = profile ? profileDisplayName(profile) : "";
+  const initials = (name || "P")
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("");
   const meta = profile ? joinMeta([profile.gender, profile.age, profile.city]) : "";
   const photo = photoOverride !== null ? photoOverride : profile?.profilePhotoUrl || profile?.photoURL || "";
   const stats = companion.stats;
   const completion = profileCompletion(profile);
   const showAchievements = Boolean(stats && (stats.mvpCount > 0 || stats.competitiveRatings.length > 0));
+  const tabs = [
+    { id: "overview" as const, label: "Overview" },
+    { id: "activity" as const, label: "Matches & Bookings" },
+    { id: "squads" as const, label: "Squads & Photos" },
+    { id: "settings" as const, label: "Safety & Settings" },
+  ];
 
   return (
     <div className="product-page">
       <main className="product-hero">
-        <div className="container product-grid">
-          <div className="product-main">
-            <motion.section
-              className="profile-cover"
-              initial={{ opacity: 0, y: 14 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.34, ease: PACEE_EASE }}
-            >
-              <div className="eyebrow" style={{ color: "#fff" }}>
-                Player profile
-              </div>
-              <div className="profile-identity">
-                <div className="profile-id-left">
-                  <div className="profile-avatar-lg">{photo ? <img src={photo} alt="" /> : null}</div>
-                  <div className="profile-id-copy">
-                    <h1 id="profileName">{name}</h1>
-                    {meta ? <span>{meta}</span> : null}
-                    {hasText(profile?.bio) ? <p className="profile-bio">{profile?.bio}</p> : null}
-                    {profile && completion.percent < 100 ? (
-                      <div className="profile-complete">
-                        <div>
-                          <b className="score-mono">{completion.percent}%</b>
-                          <em>complete</em>
-                        </div>
-                        <div className="profile-complete-track" aria-hidden="true">
-                          <span style={{ width: `${completion.percent}%` }} />
-                        </div>
-                        <small>{completion.hint}</small>
-                      </div>
-                    ) : null}
-                    {profileError ? <span>{profileError}</span> : null}
-                  </div>
-                </div>
-                <div className="profile-hero-actions">
-                  <motion.button
+        <div className="container profile-shell">
+          <motion.section
+            className="profile-cover"
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.34, ease: PACEE_EASE }}
+          >
+            <div className="eyebrow" style={{ color: "#fff" }}>
+              Player profile
+            </div>
+            <div className="profile-identity">
+              <div className="profile-id-left">
+                <div className="profile-avatar-wrap">
+                  <button
                     type="button"
-                    className="btn btn-primary"
-                    whileHover={{ y: -2 }}
-                    whileTap={{ scale: 0.97 }}
+                    className="profile-avatar-lg"
+                    aria-label={photo ? "View profile photo" : "Add profile photo"}
+                    onClick={() => {
+                      if (photo) setPhotoViewerOpen(true);
+                      else setEditing(true);
+                    }}
+                  >
+                    {photo ? (
+                      <img src={photo} alt={name || "Profile photo"} />
+                    ) : (
+                      <span className="profile-avatar-initials" aria-hidden="true">
+                        {initials}
+                      </span>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    className="profile-avatar-cam"
+                    aria-label="Change profile photo"
+                    title="Change profile photo"
                     onClick={() => setEditing(true)}
                   >
-                    Edit profile
-                  </motion.button>
-                  <Link className="btn btn-white" href="/discover">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M4 8.5A2.5 2.5 0 0 1 6.5 6H8l1.4-2h5.2L16 6h1.5A2.5 2.5 0 0 1 20 8.5v9A2.5 2.5 0 0 1 17.5 20h-11A2.5 2.5 0 0 1 4 17.5v-9Z" />
+                      <circle cx="12" cy="13" r="3.2" />
+                    </svg>
+                  </button>
+                </div>
+                <div className="profile-id-copy">
+                  <h1 id="profileName">{name}</h1>
+                  {meta ? <span>{meta}</span> : null}
+                  {hasText(profile?.bio) ? <p className="profile-bio">{profile?.bio}</p> : null}
+                  {Array.isArray(profile?.sports) && profile.sports.length > 0 ? (
+                    <div className="profile-hero-sports" aria-label="Sports played">
+                      {profile.sports.slice(0, 5).map((sport) => (
+                        <span className="profile-hero-sport-chip" key={sport}>
+                          {sport}
+                        </span>
+                      ))}
+                    </div>
+                  ) : null}
+                  {profile && completion.percent < 100 ? (
+                    <div className="profile-complete">
+                      <div className="profile-complete-top">
+                        <div className="profile-complete-pct">
+                          <b>{completion.percent}% complete</b>
+                        </div>
+                        <button
+                          type="button"
+                          className="profile-complete-btn"
+                          onClick={() => setEditing(true)}
+                        >
+                          Complete now
+                        </button>
+                      </div>
+                      <div className="profile-complete-track" aria-hidden="true">
+                        <span style={{ width: `${completion.percent}%` }} />
+                      </div>
+                      <small>{completion.hint}</small>
+                    </div>
+                  ) : null}
+                  {profileError ? <span>{profileError}</span> : null}
+                </div>
+              </div>
+              <div className="profile-hero-actions">
+                <motion.button
+                  type="button"
+                  className="btn btn-primary"
+                  whileHover={{ y: -2 }}
+                  whileTap={{ scale: 0.97 }}
+                  onClick={() => setEditing(true)}
+                >
+                  Edit profile
+                </motion.button>
+                <Link className="btn btn-white" href="/discover">
+                  Discover players →
+                </Link>
+                {profile?.id ? (
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    style={{ color: "#fff", borderColor: "rgba(255,255,255,.28)", background: "rgba(255,255,255,.08)" }}
+                    onClick={() => {
+                      const url = `${window.location.origin}/user/${encodeURIComponent(profile.id)}`;
+                      void navigator.clipboard?.writeText(url).then(() => {
+                        setLinkCopied(true);
+                        window.setTimeout(() => setLinkCopied(false), 2000);
+                      });
+                    }}
+                  >
+                    {linkCopied ? "Link copied" : "Share profile"}
+                  </button>
+                ) : null}
+              </div>
+            </div>
+          </motion.section>
+
+          <nav className="profile-tabs" aria-label="Profile sections" role="tablist">
+            {tabs.map((tab) => {
+              const active = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  className={`profile-tab${active ? " is-active" : ""}`}
+                  onClick={() => setActiveTab(tab.id)}
+                >
+                  {active ? (
+                    <motion.span
+                      layoutId="profile-tab-pill"
+                      className="profile-tab-pill"
+                      transition={PACEE_SPRING}
+                    />
+                  ) : null}
+                  <span className="profile-tab-label">{tab.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+
+          {typeof document !== "undefined"
+            ? createPortal(
+                <AnimatePresence>
+                  {photoViewerOpen && photo ? (
+                    <motion.div
+                      className="wa-photo-modal"
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      exit={{ opacity: 0 }}
+                      transition={{ duration: 0.18 }}
+                      onClick={() => setPhotoViewerOpen(false)}
+                    >
+                      <motion.div
+                        className="wa-photo-card"
+                        role="dialog"
+                        aria-modal="true"
+                        aria-label="Profile photo"
+                        initial={{ opacity: 0, scale: 0.92 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        exit={{ opacity: 0, scale: 0.92 }}
+                        transition={PACEE_SPRING}
+                        onClick={(event) => event.stopPropagation()}
+                      >
+                        <div className="wa-photo-frame">
+                          <img src={photo} alt={name || "Profile photo"} />
+                        </div>
+                        <div className="wa-photo-actions">
+                          <button
+                            type="button"
+                            className="btn btn-primary"
+                            onClick={() => {
+                              setPhotoViewerOpen(false);
+                              setEditing(true);
+                            }}
+                          >
+                            Change photo
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-white"
+                            onClick={() => setPhotoViewerOpen(false)}
+                          >
+                            Close
+                          </button>
+                        </div>
+                      </motion.div>
+                    </motion.div>
+                  ) : null}
+                </AnimatePresence>,
+                document.body,
+              )
+            : null}
+
+          {typeof document !== "undefined"
+            ? createPortal(
+                <AnimatePresence>
+                  {editing && profile ? (
+                    <motion.div
+                      className="gallery-modal"
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      exit={{ opacity: 0 }}
+                      transition={{ duration: 0.18 }}
+                      onClick={() => setEditing(false)}
+                    >
+                      <motion.div
+                        className="gallery-modal-card editor"
+                        role="dialog"
+                        aria-modal="true"
+                        aria-label="Edit profile"
+                        initial={{ opacity: 0, scale: 0.96, y: 12 }}
+                        animate={{ opacity: 1, scale: 1, y: 0 }}
+                        exit={{ opacity: 0, scale: 0.96, y: 12 }}
+                        transition={PACEE_SPRING}
+                        onClick={(event) => event.stopPropagation()}
+                      >
+                        <div className="gallery-modal-head">
+                          <h3>Edit profile</h3>
+                          <button type="button" className="gallery-x" aria-label="Close" onClick={() => setEditing(false)}>
+                            <svg viewBox="0 0 12 12" aria-hidden="true">
+                              <path d="M2 2l8 8M10 2L2 10" />
+                            </svg>
+                          </button>
+                        </div>
+                        <PhotoEditor
+                          token={token}
+                          photoUrl={photo}
+                          onChanged={onChanged}
+                          onPhotoChange={setPhotoOverride}
+                        />
+                        <IdentityEditor token={token} profile={profile} onChanged={onChanged} />
+                      </motion.div>
+                    </motion.div>
+                  ) : null}
+                </AnimatePresence>,
+                document.body,
+              )
+            : null}
+
+          {activeTab === "overview" ? (
+            <motion.div
+              key="tab-overview"
+              className="profile-tab-grid"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.22, ease: PACEE_EASE }}
+            >
+              <section className="product-card overview-card profile-tab-full">
+                <div className="eyebrow">At a glance</div>
+                {companion.statsError ? <p className="small">{companion.statsError}</p> : null}
+                {stats ? (
+                  <div className="profile-kpis" style={{ marginTop: 16 }}>
+                    <motion.div className="profile-kpi" whileHover={{ y: -2 }} whileTap={{ scale: 0.98 }}>
+                      <b className="score-mono">{stats.reliabilityScore}</b>
+                      <span>Reliable</span>
+                    </motion.div>
+                    <motion.div className="profile-kpi" whileHover={{ y: -2 }} whileTap={{ scale: 0.98 }}>
+                      <b className="score-mono">{stats.matchesPlayed}</b>
+                      <span>Matches played</span>
+                    </motion.div>
+                    <motion.div className="profile-kpi" whileHover={{ y: -2 }} whileTap={{ scale: 0.98 }}>
+                      <b className="score-mono">{stats.groupsCount}</b>
+                      <span>Squads</span>
+                    </motion.div>
+                    <motion.div className="profile-kpi" whileHover={{ y: -2 }} whileTap={{ scale: 0.98 }}>
+                      <b className="score-mono">{companion.connections.length}</b>
+                      <span>Connections</span>
+                    </motion.div>
+                  </div>
+                ) : null}
+              </section>
+
+              <section className="product-card" id="sports">
+                <h2>Sports &amp; skill levels</h2>
+                {companion.skillsError ? <p className="small">{companion.skillsError}</p> : null}
+                {companionReady && (profile?.sports ?? []).length === 0 && !companion.skillsError ? (
+                  <p className="profile-empty">Pick the sports you play and set your skill level.</p>
+                ) : null}
+                {profile ? (
+                  <SportsEditor
+                    token={token}
+                    sports={profile.sports}
+                    skills={companion.skills}
+                    onChanged={onChanged}
+                  />
+                ) : null}
+              </section>
+
+              <section className="product-card side-card">
+                <h2>Playing schedule &amp; areas</h2>
+                <div className="availability-box">
+                  {companion.windowsError ? <p className="small">{companion.windowsError}</p> : null}
+                  {companionReady &&
+                  companion.windows.length === 0 &&
+                  companion.areas.length === 0 &&
+                  !companion.windowsError &&
+                  !companion.areasError ? (
+                    <p className="profile-empty">Add when you usually play.</p>
+                  ) : null}
+                  {companion.windows.map((window) => (
+                    <div className="availability-row" key={window.id}>
+                      <div className="icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <circle cx="12" cy="12" r="9" />
+                          <path d="M12 7v5l3 2" />
+                        </svg>
+                      </div>
+                      <div>
+                        <b>{WEEKDAYS[window.dayOfWeek] ?? window.dayOfWeek}</b>
+                        <small>
+                          {window.startTime} – {window.endTime}
+                        </small>
+                      </div>
+                    </div>
+                  ))}
+                  {companion.areasError ? <p className="small">{companion.areasError}</p> : null}
+                </div>
+                <ScheduleEditor
+                  token={token}
+                  windows={companion.windows}
+                  areas={companion.areas}
+                  city={profile?.city ?? ""}
+                  homeLatitude={profile?.latitude ?? null}
+                  homeLongitude={profile?.longitude ?? null}
+                  travelRadiusKm={profile?.travelRadiusKm ?? null}
+                  onChanged={onChanged}
+                />
+              </section>
+
+              {showAchievements && stats ? (
+                <section className="product-card profile-tab-full">
+                  <h2>Achievements</h2>
+                  <div className="profile-groups">
+                    {stats.mvpCount > 0 ? (
+                      <div className="group-card">
+                        <strong className="score-mono">{stats.mvpCount}</strong>
+                        <span>Player of the Match awards</span>
+                      </div>
+                    ) : null}
+                    {stats.competitiveRatings.map((row) => (
+                      <div className="group-card" key={`${row.sport}-${row.format}`}>
+                        <strong className="score-mono">
+                          {row.sport} {row.rating}
+                        </strong>
+                        <span>{row.format}</span>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              ) : null}
+            </motion.div>
+          ) : null}
+
+          {activeTab === "activity" ? (
+            <motion.div
+              key="tab-activity"
+              className="profile-tab-grid"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.22, ease: PACEE_EASE }}
+            >
+              <section className="product-card profile-tab-full" id="bookings" style={{ overflow: "hidden" }}>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", marginBottom: 18 }}>
+                  <div>
+                    <div className="eyebrow" style={{ marginBottom: 5 }}>Your game plan</div>
+                    <h2 style={{ margin: 0 }}>My bookings</h2>
+                    <p className="small" style={{ margin: "6px 0 0" }}>All your venue sessions in one place.</p>
+                  </div>
+                  <Link href="/venues" className="btn btn-primary" style={{ textDecoration: "none" }}>Book a venue</Link>
+                </div>
+
+                {companion.bookingsError ? <p className="small" role="alert">{companion.bookingsError}</p> : null}
+                {bookingActionError ? (
+                  <div role="alert" style={{ display: "flex", alignItems: "flex-start", gap: 9, padding: "12px 14px", borderRadius: 12, background: "#fff1f0", color: "#a52822", marginBottom: 14, fontSize: 13 }}>
+                    <span aria-hidden="true">!</span><span>{bookingActionError}</span>
+                  </div>
+                ) : null}
+                {bookingActionSuccess ? (
+                  <div role="status" style={{ display: "flex", alignItems: "flex-start", gap: 9, padding: "12px 14px", borderRadius: 12, background: "#ecfdf3", color: "#17663a", marginBottom: 14, fontSize: 13 }}>
+                    <span aria-hidden="true">Done:</span><span>{bookingActionSuccess}</span>
+                    <button type="button" onClick={() => setBookingActionSuccess("")} aria-label="Dismiss success message" style={{ marginLeft: "auto", border: 0, background: "transparent", color: "inherit", cursor: "pointer", fontSize: 18, lineHeight: 1 }}>×</button>
+                  </div>
+                ) : null}
+
+                {companionReady && companion.bookings.length === 0 && !companion.bookingsError ? (
+                  <div style={{ textAlign: "center", padding: "32px 18px", border: "1px dashed var(--line)", borderRadius: 16, background: "#faf9f6" }}>
+                    <strong style={{ display: "block", marginBottom: 6 }}>No bookings yet</strong>
+                    <p className="small" style={{ margin: "0 0 14px" }}>Your next game starts with the right venue.</p>
+                    <Link href="/venues" className="btn btn-primary" style={{ textDecoration: "none" }}>Explore venues →</Link>
+                  </div>
+                ) : (
+                  <div
+                    aria-label="Your bookings list"
+                    style={{
+                      display: "grid",
+                      gap: 12,
+                      maxHeight: "960px",
+                      overflowY: companion.bookings.length > 7 ? "auto" : "visible",
+                      paddingRight: companion.bookings.length > 7 ? 6 : 0,
+                      overscrollBehavior: "contain",
+                      scrollbarGutter: "stable",
+                    }}
+                  >
+                    {companion.bookings.map((booking) => {
+                      const normalizedStatus = booking.status.trim().toLowerCase();
+                      const isCancelled = normalizedStatus === "cancelled";
+                      const statusLabel = normalizedStatus === "confirmed" ? "Confirmed" : isCancelled ? "Cancelled" : formatStatus(booking.status);
+                      const statusColor = isCancelled
+                        ? { background: "#f1f3f5", color: "#667085", border: "#e2e6ea" }
+                        : normalizedStatus === "confirmed"
+                          ? { background: "#eaf8ef", color: "#187443", border: "#c8ebd4" }
+                          : { background: "#eef4ff", color: "#2459a9", border: "#d8e5ff" };
+                      const dateText = (() => {
+                        const rawDate = String(booking.bookingDate || "");
+                        const dateOnly = rawDate.split("T")[0];
+                        const parsed = new Date(`${dateOnly}T12:00:00`);
+                        return dateOnly && !Number.isNaN(parsed.getTime())
+                          ? parsed.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric" })
+                          : rawDate;
+                      })();
+
+                      return (
+                        <article
+                          key={booking.id}
+                          style={{
+                            display: "grid",
+                            gap: 10,
+                            padding: 16,
+                            border: "1px solid var(--line)",
+                            borderRadius: 16,
+                            background: isCancelled ? "#faf9f6" : "#fff",
+                            opacity: isCancelled ? 0.82 : 1,
+                          }}
+                        >
+                          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, minWidth: 0, flexWrap: "wrap" }}>
+                            <h3 style={{ margin: 0, minWidth: 0, flex: "1 1 180px", fontSize: 16, lineHeight: 1.35, overflowWrap: "anywhere" }}>
+                              {booking.venueName}
+                            </h3>
+                            <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 8, flexWrap: "wrap", marginLeft: "auto" }}>
+                              <span style={{ display: "inline-flex", alignItems: "center", whiteSpace: "nowrap", border: `1px solid ${statusColor.border}`, borderRadius: 999, padding: "7px 11px", background: statusColor.background, color: statusColor.color, fontSize: 12, fontWeight: 700 }}>
+                                {statusLabel}
+                              </span>
+                              {!isCancelled ? (
+                                <button
+                                  type="button"
+                                  disabled={Boolean(cancellingBookingId)}
+                                  onClick={() => { setBookingActionError(""); setBookingActionSuccess(""); setBookingToCancel(booking); }}
+                                  aria-label={`Cancel booking at ${booking.venueName}`}
+                                  style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", whiteSpace: "nowrap", border: "1px solid #f2c7c4", borderRadius: 10, background: "#fff", color: "#b42318", padding: "8px 11px", fontSize: 12, fontWeight: 700, cursor: cancellingBookingId ? "not-allowed" : "pointer", opacity: cancellingBookingId ? 0.6 : 1 }}
+                                >
+                                  Cancel booking
+                                </button>
+                              ) : null}
+                            </div>
+                          </div>
+                          <p style={{ margin: 0, color: "var(--muted)", fontSize: 13 }}>{booking.sportName}</p>
+                          <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 14px", color: "var(--muted)", fontSize: 13 }}>
+                            <span>{dateText}</span>
+                            <span className="score-mono">{formatEventTime(booking.startTime) || booking.startTime}</span>
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+
+              <section className="product-card">
+                <h2>Upcoming matches</h2>
+                {companion.matchesError ? <p className="small">{companion.matchesError}</p> : null}
+                {companionReady && companion.upcoming.length === 0 && !companion.matchesError ? (
+                  <p className="profile-empty">No upcoming matches yet.</p>
+                ) : (
+                  <MatchRows matches={companion.upcoming} />
+                )}
+              </section>
+
+              <section className="product-card">
+                <h2>Recent matches</h2>
+                {companion.matchesError ? <p className="small">{companion.matchesError}</p> : null}
+                {companionReady && companion.recent.length === 0 && !companion.matchesError ? (
+                  <p className="profile-empty">No recent matches yet.</p>
+                ) : (
+                  <MatchRows matches={companion.recent} />
+                )}
+              </section>
+
+              <section className="product-card" id="events">
+                <h2>Upcoming events</h2>
+                {companion.eventsError ? <p className="small">{companion.eventsError}</p> : null}
+                {companionReady && !companion.eventsError ? (
+                  <EventBlocks
+                    events={companion.registeredEvents}
+                    emptyCopy={
+                      <>
+                        You haven&apos;t registered for any events yet.{" "}
+                        <Link href="/events">Browse events →</Link>
+                      </>
+                    }
+                  />
+                ) : null}
+              </section>
+
+              <section className="product-card" id="hosted-events">
+                <div
+                  style={{
+                    display: "flex",
+                    flexWrap: "wrap",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 12,
+                    marginBottom: 8,
+                  }}
+                >
+                  <h2 style={{ margin: 0 }}>Events I host</h2>
+                  <Link className="btn btn-ghost" href="/events/new">
+                    Host an event
+                  </Link>
+                </div>
+                {companion.eventsError ? <p className="small">{companion.eventsError}</p> : null}
+                {companionReady && !companion.eventsError ? (
+                  <EventBlocks
+                    events={companion.hostedEvents}
+                    hosted
+                    emptyCopy={
+                      <>
+                        You haven&apos;t hosted any events yet.{" "}
+                        <Link href="/events/new">Create one →</Link>
+                      </>
+                    }
+                  />
+                ) : null}
+              </section>
+            </motion.div>
+          ) : null}
+
+          {activeTab === "squads" ? (
+            <motion.div
+              key="tab-squads"
+              className="profile-tab-grid"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.22, ease: PACEE_EASE }}
+            >
+              <section className="product-card">
+                <h2>My squads</h2>
+                {companion.groupsError ? <p className="small">{companion.groupsError}</p> : null}
+                <GroupsEditor token={token} groups={companion.groups} sports={profile?.sports ?? []} onChanged={onChanged} />
+              </section>
+
+              <section className="product-card">
+                <h2>Action &amp; game photos</h2>
+                {companion.photosError ? <p className="small">{companion.photosError}</p> : null}
+                {companionReady && companion.photos.length === 0 && !companion.photosError ? (
+                  <p className="profile-empty">No photos yet — add a few snapshots from your games.</p>
+                ) : null}
+                <GalleryEditor token={token} photos={companion.photos} onChanged={onChanged} />
+              </section>
+
+              <section className="product-card profile-tab-full" id="connections">
+                <div
+                  style={{
+                    display: "flex",
+                    flexWrap: "wrap",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 12,
+                    marginBottom: 8,
+                  }}
+                >
+                  <h2 style={{ margin: 0 }}>My connections</h2>
+                  <Link className="small" href="/discover">
                     Discover players →
                   </Link>
                 </div>
-              </div>
-            </motion.section>
-
-            {typeof document !== "undefined"
-              ? createPortal(
-                  <AnimatePresence>
-                    {editing && profile ? (
-                      <motion.div
-                        className="gallery-modal"
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={{ opacity: 0 }}
-                        transition={{ duration: 0.18 }}
-                        onClick={() => setEditing(false)}
-                      >
-                        <motion.div
-                          className="gallery-modal-card editor"
-                          role="dialog"
-                          aria-modal="true"
-                          aria-label="Edit profile"
-                          initial={{ opacity: 0, scale: 0.96, y: 12 }}
-                          animate={{ opacity: 1, scale: 1, y: 0 }}
-                          exit={{ opacity: 0, scale: 0.96, y: 12 }}
-                          transition={PACEE_SPRING}
-                          onClick={(event) => event.stopPropagation()}
-                        >
-                          <div className="gallery-modal-head">
-                            <h3>Edit profile</h3>
-                            <button type="button" className="gallery-x" aria-label="Close" onClick={() => setEditing(false)}>
-                              <svg viewBox="0 0 12 12" aria-hidden="true">
-                                <path d="M2 2l8 8M10 2L2 10" />
-                              </svg>
-                            </button>
-                          </div>
-                          <PhotoEditor
-                            token={token}
-                            photoUrl={photo}
-                            onChanged={onChanged}
-                            onPhotoChange={setPhotoOverride}
-                          />
-                          <IdentityEditor token={token} profile={profile} onChanged={onChanged} />
-                        </motion.div>
-                      </motion.div>
-                    ) : null}
-                  </AnimatePresence>,
-                  document.body,
-                )
-              : null}
-
-            <section className="product-card overview-card">
-              <div className="eyebrow">At a glance</div>
-              {companion.statsError ? <p className="small">{companion.statsError}</p> : null}
-              {stats ? (
-                <div className="profile-kpis" style={{ marginTop: 18 }}>
-                  <motion.div className="profile-kpi" whileHover={{ y: -2 }} whileTap={{ scale: 0.98 }}>
-                    <b className="score-mono">{stats.reliabilityScore}</b>
-                    <span>Reliable</span>
-                  </motion.div>
-                  <motion.div className="profile-kpi" whileHover={{ y: -2 }} whileTap={{ scale: 0.98 }}>
-                    <b className="score-mono">{stats.matchesPlayed}</b>
-                    <span>Matches played</span>
-                  </motion.div>
-                  <motion.div className="profile-kpi" whileHover={{ y: -2 }} whileTap={{ scale: 0.98 }}>
-                    <b className="score-mono">{stats.groupsCount}</b>
-                    <span>Squads</span>
-                  </motion.div>
-                </div>
-              ) : null}
-            </section>
-
-            <section className="product-card" id="sports">
-              <h2>Sports &amp; skill levels</h2>
-              {companion.skillsError ? <p className="small">{companion.skillsError}</p> : null}
-              {companionReady && (profile?.sports ?? []).length === 0 && !companion.skillsError ? (
-                <p className="profile-empty">Pick the sports you play and set your skill level.</p>
-              ) : null}
-              {profile ? (
-                <SportsEditor
-                  token={token}
-                  sports={profile.sports}
-                  skills={companion.skills}
-                  onChanged={onChanged}
-                />
-              ) : null}
-            </section>
-
-            <section className="product-card">
-              <h2>My squads</h2>
-              {companion.groupsError ? <p className="small">{companion.groupsError}</p> : null}
-              <GroupsEditor token={token} groups={companion.groups} sports={profile?.sports ?? []} onChanged={onChanged} />
-            </section>
-
-            <section className="product-card">
-              <h2>Action &amp; game photos</h2>
-              {companion.photosError ? <p className="small">{companion.photosError}</p> : null}
-              {companionReady && companion.photos.length === 0 && !companion.photosError ? (
-                <p className="profile-empty">No photos yet — add a few snapshots from your games.</p>
-              ) : null}
-              <GalleryEditor token={token} photos={companion.photos} onChanged={onChanged} />
-            </section>
-
-            <section className="product-card" id="events">
-              <h2>Upcoming events</h2>
-              {companion.eventsError ? <p className="small">{companion.eventsError}</p> : null}
-              {companionReady && !companion.eventsError ? (
-                <EventBlocks
-                  events={companion.registeredEvents}
-                  emptyCopy={
-                    <>
-                      You haven&apos;t registered for any events yet.{" "}
-                      <Link href="/events">Browse events →</Link>
-                    </>
-                  }
-                />
-              ) : null}
-            </section>
-
-            <section className="product-card" id="hosted-events">
-              <div
-                style={{
-                  display: "flex",
-                  flexWrap: "wrap",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: 12,
-                  marginBottom: 8,
-                }}
-              >
-                <h2 style={{ margin: 0 }}>Events I host</h2>
-                <Link className="btn btn-ghost" href="/events/new">
-                  Host an event
-                </Link>
-              </div>
-              {companion.eventsError ? <p className="small">{companion.eventsError}</p> : null}
-              {companionReady && !companion.eventsError ? (
-                <EventBlocks
-                  events={companion.hostedEvents}
-                  hosted
-                  emptyCopy={
-                    <>
-                      You haven&apos;t hosted any events yet.{" "}
-                      <Link href="/events/new">Create one →</Link>
-                    </>
-                  }
-                />
-              ) : null}
-            </section>
-
-            <section className="product-card" id="connections">
-              <div
-                style={{
-                  display: "flex",
-                  flexWrap: "wrap",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: 12,
-                  marginBottom: 8,
-                }}
-              >
-                <h2 style={{ margin: 0 }}>My connections</h2>
-                <Link className="small" href="/discover">
-                  Discover players →
-                </Link>
-              </div>
-              {companion.connectionsError ? (
-                <p className="small">{companion.connectionsError}</p>
-              ) : null}
-              {companionReady &&
-              companion.connections.length === 0 &&
-              !companion.connectionsError ? (
-                <p className="profile-empty">
-                  No connections yet. Send a Play Call or connect on Discover to meet players.
-                </p>
-              ) : (
-                <div className="profile-groups">
-                  {companion.connections.map((row) => (
-                    <Link
-                      className="group-card"
-                      key={row.connectionId}
-                      href={`/user/${row.partner.id}`}
-                      style={{ textDecoration: "none", color: "inherit" }}
-                    >
-                      <strong>{row.partner.displayName || "Player"}</strong>
-                      <span>
-                        {[row.partner.city, ...(row.partner.sports || [])]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </span>
-                    </Link>
-                  ))}
-                </div>
-              )}
-            </section>
-
-            <section className="product-card" id="account-safety">
-              <h2>Blocked players</h2>
-              {blockListLoading ? <p className="small" role="status">Loading blocked players…</p> : null}
-              {blocksError ? <div className="safety-list-error" role="alert"><p>{blocksError}</p><button type="button" className="text-btn" disabled={blocksLoading} onClick={() => void retryBlockedAccounts()}>Try again</button></div> : null}
-              {!blockListLoading && !blocksError && companionReady && blockedAccounts.length === 0 ? (
-                <p className="profile-empty">You haven&apos;t blocked anyone.</p>
-              ) : (
-                !blockListLoading && !blocksError && <div className="safety-account-list">
-                  {blockedAccounts.map((item) => (
-                    <div className="safety-account-row" key={item.userId}>
-                      <Link className="safety-account-profile" href={`/user/${encodeURIComponent(item.userId)}`}>
-                        {item.photoUrl ? <img className="safety-account-avatar" src={item.photoUrl} alt="" /> : <span className="safety-account-avatar safety-account-avatar-fallback" aria-hidden="true">{item.displayName.trim().charAt(0).toUpperCase() || "P"}</span>}
-                        <span className="safety-account-name">{item.displayName || "PACEE member"}<small>Blocked {new Date(item.blockedAt).toLocaleDateString()}</small></span>
-                      </Link>
-                      <button type="button" className="btn btn-white" disabled={!!unblockingId} onClick={() => void handleUnblock(item)}>
-                        {unblockingId === item.userId ? "Unblocking…" : "Unblock"}
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </section>
-
-            <section className="product-card" id="my-reports">
-              <h2>Submitted reports</h2>
-              <p className="small">Only you can see this list.</p>
-              {reportListLoading ? <p className="small" role="status">Loading submitted reports…</p> : null}
-              {reportsError ? <div className="safety-list-error" role="alert"><p>{reportsError}</p><button type="button" className="text-btn" disabled={reportsLoading} onClick={() => void retryReportedAccounts()}>Try again</button></div> : null}
-              {!reportListLoading && !reportsError && companionReady && safetyReports.length === 0 ? (
-                <p className="profile-empty">You haven&apos;t reported anyone.</p>
-              ) : (
-                !reportListLoading && !reportsError && <div className="safety-account-list">
-                  {safetyReports.map((item) => (
-                    <div className="safety-account-row safety-report-row" key={item.id}>
-                      <Link className="safety-account-profile" href={`/user/${encodeURIComponent(item.reportedUserId)}`}>
-                        {item.reportedPhotoUrl ? <img className="safety-account-avatar" src={item.reportedPhotoUrl} alt="" /> : <span className="safety-account-avatar safety-account-avatar-fallback" aria-hidden="true">{item.reportedDisplayName.trim().charAt(0).toUpperCase() || "P"}</span>}
-                        <span className="safety-account-name">{item.reportedDisplayName || "PACEE member"}<small>Reported {new Date(item.createdAt).toLocaleDateString()}</small></span>
-                      </Link>
-                      <span className="safety-report-meta"><span className="status-pill">{item.status === "resolved" ? "Resolved" : "Submitted"}</span>
-                      <small>Report submitted</small></span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </section>
-
-            <section className="product-card">
-              <h2>Upcoming matches</h2>
-              {companion.matchesError ? <p className="small">{companion.matchesError}</p> : null}
-              {companionReady && companion.upcoming.length === 0 && !companion.matchesError ? (
-                <p className="profile-empty">No upcoming matches.</p>
-              ) : (
-                <MatchRows matches={companion.upcoming} />
-              )}
-            </section>
-
-            <section className="product-card">
-              <h2>Recent matches</h2>
-              {companion.matchesError ? <p className="small">{companion.matchesError}</p> : null}
-              {companionReady && companion.recent.length === 0 && !companion.matchesError ? (
-                <p className="profile-empty">No recent matches.</p>
-              ) : (
-                <MatchRows matches={companion.recent} />
-              )}
-            </section>
-          </div>
-
-          <aside className="product-side">
-            <section className="product-card side-card">
-              <h3>Playing schedule &amp; areas</h3>
-              <div className="availability-box">
-                {companion.windowsError ? <p className="small">{companion.windowsError}</p> : null}
-                {companionReady &&
-                companion.windows.length === 0 &&
-                companion.areas.length === 0 &&
-                !companion.windowsError &&
-                !companion.areasError ? (
-                  <p className="profile-empty">Add when you usually play.</p>
+                {companion.connectionsError ? (
+                  <p className="small">{companion.connectionsError}</p>
                 ) : null}
-                {companion.windows.map((window) => (
-                  <div className="availability-row" key={window.id}>
-                    <div className="icon">◷</div>
-                    <div>
-                      <b>{WEEKDAYS[window.dayOfWeek] ?? window.dayOfWeek}</b>
-                      <small>
-                        {window.startTime} – {window.endTime}
-                      </small>
-                    </div>
-                  </div>
-                ))}
-                {companion.areasError ? <p className="small">{companion.areasError}</p> : null}
-              </div>
-              <ScheduleEditor
-                token={token}
-                windows={companion.windows}
-                areas={companion.areas}
-                city={profile?.city ?? ""}
-                homeLatitude={profile?.latitude ?? null}
-                homeLongitude={profile?.longitude ?? null}
-                travelRadiusKm={profile?.travelRadiusKm ?? null}
-                onChanged={onChanged}
-              />
-            </section>
-
-            <section className="product-card" id="bookings" style={{ overflow: "hidden" }}>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", marginBottom: 18 }}>
-                <div>
-                  <div className="eyebrow" style={{ marginBottom: 5 }}>YOUR GAME PLAN</div>
-                  <h2 style={{ margin: 0 }}>My bookings</h2>
-                  <p className="small" style={{ margin: "6px 0 0" }}>All your turf sessions, together in one place.</p>
-                </div>
-                <Link href="/venues" className="btn btn-primary" style={{ textDecoration: "none" }}>＋ Book a venue</Link>
-              </div>
-
-              {companion.bookingsError ? <p className="small" role="alert">{companion.bookingsError}</p> : null}
-              {bookingActionError ? (
-                <div role="alert" style={{ display: "flex", alignItems: "flex-start", gap: 9, padding: "12px 14px", borderRadius: 12, background: "#fff1f0", color: "#a52822", marginBottom: 14, fontSize: 13 }}>
-                  <span aria-hidden="true">!</span><span>{bookingActionError}</span>
-                </div>
-              ) : null}
-              {bookingActionSuccess ? (
-                <div role="status" style={{ display: "flex", alignItems: "flex-start", gap: 9, padding: "12px 14px", borderRadius: 12, background: "#ecfdf3", color: "#17663a", marginBottom: 14, fontSize: 13 }}>
-                  <span aria-hidden="true">✓</span><span>{bookingActionSuccess}</span>
-                  <button type="button" onClick={() => setBookingActionSuccess("")} aria-label="Dismiss success message" style={{ marginLeft: "auto", border: 0, background: "transparent", color: "inherit", cursor: "pointer", fontSize: 18, lineHeight: 1 }}>×</button>
-                </div>
-              ) : null}
-
-              {companionReady && companion.bookings.length === 0 && !companion.bookingsError ? (
-                <div style={{ textAlign: "center", padding: "32px 18px", border: "1px dashed var(--border, #dce3eb)", borderRadius: 16, background: "var(--surface-muted, #f8fafc)" }}>
-                  <div aria-hidden="true" style={{ width: 52, height: 52, display: "grid", placeItems: "center", margin: "0 auto 12px", borderRadius: 16, background: "#eaf2ff", color: "#2459a9", fontSize: 25 }}>⚽</div>
-                  <strong style={{ display: "block", marginBottom: 6 }}>No bookings yet</strong>
-                  <p className="small" style={{ margin: "0 0 14px" }}>Your next game starts with the right venue.</p>
-                  <Link href="/venues" className="btn btn-primary" style={{ textDecoration: "none" }}>Explore venues →</Link>
-                </div>
-              ) : (
-                <div
-                  aria-label="Your bookings list"
-                  style={{
-                    display: "grid",
-                    gap: 12,
-                    maxHeight: "960px",
-                    overflowY: companion.bookings.length > 7 ? "auto" : "visible",
-                    paddingRight: companion.bookings.length > 7 ? 6 : 0,
-                    overscrollBehavior: "contain",
-                    scrollbarGutter: "stable",
-                  }}
-                >
-                  {companion.bookings.map((booking) => {
-                    const normalizedStatus = booking.status.trim().toLowerCase();
-                    const isCancelled = normalizedStatus === "cancelled";
-                    const isCancelling = cancellingBookingId === booking.id;
-                    const statusLabel = normalizedStatus === "confirmed" ? "Confirmed" : isCancelled ? "Cancelled" : formatStatus(booking.status);
-                    const statusColor = isCancelled
-                      ? { background: "#f1f3f5", color: "#667085", border: "#e2e6ea" }
-                      : normalizedStatus === "confirmed"
-                        ? { background: "#eaf8ef", color: "#187443", border: "#c8ebd4" }
-                        : { background: "#eef4ff", color: "#2459a9", border: "#d8e5ff" };
-                    const dateText = (() => {
-                      const rawDate = String(booking.bookingDate || "");
-                      const dateOnly = rawDate.split("T")[0];
-                      const parsed = new Date(`${dateOnly}T12:00:00`);
-                      return dateOnly && !Number.isNaN(parsed.getTime())
-                        ? parsed.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric" })
-                        : rawDate;
-                    })();
-
-                    return (
-                      <article
-                        key={booking.id}
-                        style={{
-                          display: "grid",
-                          gap: 12,
-                          padding: 16,
-                          border: "1px solid var(--border, #e4e9f0)",
-                          borderRadius: 16,
-                          background: isCancelled ? "var(--surface-muted, #fafbfc)" : "var(--surface, #fff)",
-                          opacity: isCancelled ? 0.82 : 1,
-                          transition: "border-color .18s ease, box-shadow .18s ease",
-                        }}
+                {companionReady &&
+                companion.connections.length === 0 &&
+                !companion.connectionsError ? (
+                  <p className="profile-empty">
+                    No connections yet. Send a Play Call or connect on Discover to meet players.
+                  </p>
+                ) : (
+                  <div className="profile-groups">
+                    {companion.connections.map((row) => (
+                      <Link
+                        className="group-card"
+                        key={row.connectionId}
+                        href={`/user/${row.partner.id}`}
+                        style={{ textDecoration: "none", color: "inherit" }}
                       >
-                        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, minWidth: 0, flexWrap: "wrap" }}>
-                          <h3 style={{ margin: 0, minWidth: 0, flex: "1 1 180px", fontSize: 15, lineHeight: 1.35, overflowWrap: "anywhere" }}>
-                            {booking.venueName}
-                          </h3>
-                          <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 8, flexWrap: "wrap", marginLeft: "auto" }}>
-                            <span style={{ display: "inline-flex", alignItems: "center", whiteSpace: "nowrap", border: `1px solid ${statusColor.border}`, borderRadius: 999, padding: "7px 11px", background: statusColor.background, color: statusColor.color, fontSize: 12, fontWeight: 700 }}>
-                              {statusLabel}
-                            </span>
-                            {!isCancelled ? (
-                              <button
-                                type="button"
-                                disabled={Boolean(cancellingBookingId)}
-                                onClick={() => { setBookingActionError(""); setBookingActionSuccess(""); setBookingToCancel(booking); }}
-                                aria-label={`Cancel booking at ${booking.venueName}`}
-                                style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", whiteSpace: "nowrap", border: "1px solid #f2c7c4", borderRadius: 10, background: "#fff", color: "#b42318", padding: "8px 11px", fontSize: 12, fontWeight: 700, cursor: cancellingBookingId ? "not-allowed" : "pointer", opacity: cancellingBookingId ? 0.6 : 1 }}
-                              >
-                                Cancel booking
-                              </button>
-                            ) : null}
-                          </div>
-                        </div>
-                        <p style={{ margin: 0, color: "var(--muted, #687385)", fontSize: 13 }}>{booking.sportName}</p>
-                        <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 14px", color: "var(--muted, #687385)", fontSize: 13 }}>
-                          <span>{dateText}</span>
-                          <span>{formatEventTime(booking.startTime) || booking.startTime}</span>
-                        </div>
-                      </article>
-                    );
-                  })}
-                </div>
-              )}
-            </section>
-
-            <section className="product-card">
-              <h3>Notifications</h3>
-              <p className="notice">Manage which updates are delivered to your account on all your devices.</p>
-              {prefsError && <p className="notice" role="alert">{prefsError}</p>}
-              {prefsPending && !prefsError && <p role="status">Loading preferences…</p>}
-              {prefsSaving && <p role="status">Saving preference…</p>}
-              {prefsError && prefsPending && <button type="button" className="btn btn-ghost" disabled={prefsLoading} onClick={retryPreferenceLoad}>Retry loading preferences</button>}
-              {prefsRetryTarget && !prefsPending && <button type="button" className="btn btn-ghost" disabled={prefsSaving} onClick={() => void savePreference(prefsRetryTarget.key, prefsRetryTarget.value)}>Retry saving {prefsRetryTarget.key === "matchUpdates" ? "Match updates" : "Messages"}</button>}
-              {!prefsPending && prefsLoadedToken === token && <div className="account-form notification-preferences">
-                <label className="notification-preference" htmlFor="pref-match-updates">
-                  <span className="notification-preference-copy"><strong>Match updates</strong><small>Receive notifications about match invitations, updates, cancellations and reminders.</small></span>
-                  <input id="pref-match-updates" type="checkbox" role="switch" aria-label="Match updates" checked={prefs.matchUpdates} disabled={prefsSaving} onChange={() => void togglePref("matchUpdates")} />
-                </label>
-                <label className="notification-preference" htmlFor="pref-messages">
-                  <span className="notification-preference-copy"><strong>Messages</strong><small>Receive notifications when someone sends you a message.</small></span>
-                  <input id="pref-messages" type="checkbox" role="switch" aria-label="Messages" checked={prefs.messages} disabled={prefsSaving} onChange={() => void togglePref("messages")} />
-                </label>
-              </div>}
-            </section>
-
-            <section className="product-card">
-              <h3>Account</h3>
-              <AccountSecurity token={token} user={user} />
-            </section>
-
-            {showAchievements && stats ? (
-              <section className="product-card">
-                <h3>Achievements</h3>
-                <div className="profile-groups">
-                  {stats.mvpCount > 0 ? (
-                    <div className="group-card">
-                      <strong>{stats.mvpCount}</strong>
-                      <span>MVP</span>
-                    </div>
-                  ) : null}
-                  {stats.competitiveRatings.map((row) => (
-                    <div className="group-card" key={`${row.sport}-${row.format}`}>
-                      <strong>
-                        {row.sport} {row.rating}
-                      </strong>
-                      <span>{row.format}</span>
-                    </div>
-                  ))}
-                </div>
+                        <strong>{row.partner.displayName || "Player"}</strong>
+                        <span>
+                          {[row.partner.city, ...(row.partner.sports || [])]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </span>
+                      </Link>
+                    ))}
+                  </div>
+                )}
               </section>
-            ) : null}
-          </aside>
-        </div>
-        {!companionReady ? (
-          <div className="container">
+            </motion.div>
+          ) : null}
+
+          {activeTab === "settings" ? (
+            <motion.div
+              key="tab-settings"
+              className="profile-tab-grid"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.22, ease: PACEE_EASE }}
+            >
+              <section className="product-card">
+                <h2>Notifications</h2>
+                <p className="notice">Manage which updates are delivered to your account on all your devices.</p>
+                {prefsError && <p className="notice" role="alert">{prefsError}</p>}
+                {prefsPending && !prefsError && <p role="status">Loading preferences…</p>}
+                {prefsSaving && <p role="status">Saving preference…</p>}
+                {prefsError && prefsPending && <button type="button" className="btn btn-ghost" disabled={prefsLoading} onClick={retryPreferenceLoad}>Retry loading preferences</button>}
+                {prefsRetryTarget && !prefsPending && <button type="button" className="btn btn-ghost" disabled={prefsSaving} onClick={() => void savePreference(prefsRetryTarget.key, prefsRetryTarget.value)}>Retry saving {prefsRetryTarget.key === "matchUpdates" ? "Match updates" : "Messages"}</button>}
+                {!prefsPending && prefsLoadedToken === token && <div className="account-form notification-preferences">
+                  <label className="notification-preference" htmlFor="pref-match-updates">
+                    <span className="notification-preference-copy"><strong>Match updates</strong><small>Receive notifications about match invitations, updates, cancellations and reminders.</small></span>
+                    <input id="pref-match-updates" type="checkbox" role="switch" aria-label="Match updates" checked={prefs.matchUpdates} disabled={prefsSaving} onChange={() => void togglePref("matchUpdates")} />
+                  </label>
+                  <label className="notification-preference" htmlFor="pref-messages">
+                    <span className="notification-preference-copy"><strong>Messages</strong><small>Receive notifications when someone sends you a message.</small></span>
+                    <input id="pref-messages" type="checkbox" role="switch" aria-label="Messages" checked={prefs.messages} disabled={prefsSaving} onChange={() => void togglePref("messages")} />
+                  </label>
+                </div>}
+              </section>
+
+              <section className="product-card">
+                <h2>Account &amp; security</h2>
+                <AccountSecurity token={token} user={user} />
+              </section>
+
+              <section className="product-card" id="account-safety">
+                <h2>Blocked players</h2>
+                {blockListLoading ? <p className="small" role="status">Loading blocked players…</p> : null}
+                {blocksError ? <div className="safety-list-error" role="alert"><p>{blocksError}</p><button type="button" className="text-btn" disabled={blocksLoading} onClick={() => void retryBlockedAccounts()}>Try again</button></div> : null}
+                {!blockListLoading && !blocksError && companionReady && blockedAccounts.length === 0 ? (
+                  <p className="profile-empty">You haven&apos;t blocked anyone.</p>
+                ) : (
+                  !blockListLoading && !blocksError && <div className="safety-account-list">
+                    {blockedAccounts.map((item) => (
+                      <div className="safety-account-row" key={item.userId}>
+                        <Link className="safety-account-profile" href={`/user/${encodeURIComponent(item.userId)}`}>
+                          {item.photoUrl ? <img className="safety-account-avatar" src={item.photoUrl} alt="" /> : <span className="safety-account-avatar safety-account-avatar-fallback" aria-hidden="true">{item.displayName.trim().charAt(0).toUpperCase() || "P"}</span>}
+                          <span className="safety-account-name">{item.displayName || "PACEE member"}<small>Blocked {new Date(item.blockedAt).toLocaleDateString()}</small></span>
+                        </Link>
+                        <button type="button" className="btn btn-white" disabled={!!unblockingId} onClick={() => void handleUnblock(item)}>
+                          {unblockingId === item.userId ? "Unblocking…" : "Unblock"}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+
+              <section className="product-card" id="my-reports">
+                <h2>Submitted reports</h2>
+                <p className="small">Only you can see this list.</p>
+                {reportListLoading ? <p className="small" role="status">Loading submitted reports…</p> : null}
+                {reportsError ? <div className="safety-list-error" role="alert"><p>{reportsError}</p><button type="button" className="text-btn" disabled={reportsLoading} onClick={() => void retryReportedAccounts()}>Try again</button></div> : null}
+                {!reportListLoading && !reportsError && companionReady && safetyReports.length === 0 ? (
+                  <p className="profile-empty">You haven&apos;t reported anyone.</p>
+                ) : (
+                  !reportListLoading && !reportsError && <div className="safety-account-list">
+                    {safetyReports.map((item) => (
+                      <div className="safety-account-row safety-report-row" key={item.id}>
+                        <Link className="safety-account-profile" href={`/user/${encodeURIComponent(item.reportedUserId)}`}>
+                          {item.reportedPhotoUrl ? <img className="safety-account-avatar" src={item.reportedPhotoUrl} alt="" /> : <span className="safety-account-avatar safety-account-avatar-fallback" aria-hidden="true">{item.reportedDisplayName.trim().charAt(0).toUpperCase() || "P"}</span>}
+                          <span className="safety-account-name">{item.reportedDisplayName || "PACEE member"}<small>Reported {new Date(item.createdAt).toLocaleDateString()}</small></span>
+                        </Link>
+                        <span className="safety-report-meta"><span className="status-pill">{item.status === "resolved" ? "Resolved" : "Submitted"}</span>
+                        <small>Report submitted</small></span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+            </motion.div>
+          ) : null}
+
+          {!companionReady ? (
             <p className="small">Loading…</p>
-          </div>
-        ) : null}
+          ) : null}
+        </div>
       </main>
 
       {bookingToCancel && typeof document !== "undefined"
@@ -1006,7 +1203,6 @@ void (async () => {
                 <h2 id="cancel-booking-title" style={{ margin: "0 0 8px", fontSize: 21 }}>Cancel this booking?</h2>
                 <p style={{ margin: "0 0 18px", color: "var(--muted, #687385)", fontSize: 14, lineHeight: 1.6 }}>You’re about to cancel your session at <strong style={{ color: "var(--foreground, #182230)" }}>{bookingToCancel.venueName}</strong>. Make sure this is the booking you want to cancel.</p>
                 <div style={{ display: "flex", alignItems: "center", gap: 11, padding: 13, marginBottom: 22, borderRadius: 13, background: "var(--surface-muted, #f6f8fb)" }}>
-                  <span aria-hidden="true" style={{ fontSize: 22 }}>{bookingToCancel.sportName.toLowerCase().includes("football") ? "⚽" : bookingToCancel.sportName.toLowerCase().includes("cricket") ? "🏏" : bookingToCancel.sportName.toLowerCase().includes("basket") ? "🏀" : "🏟️"}</span>
                   <div>
                     <strong style={{ display: "block", fontSize: 13 }}>{bookingToCancel.sportName}</strong>
                     <span style={{ display: "block", marginTop: 3, color: "var(--muted, #687385)", fontSize: 12 }}>{String(bookingToCancel.bookingDate).split("T")[0]} · {formatEventTime(bookingToCancel.startTime) || bookingToCancel.startTime}</span>

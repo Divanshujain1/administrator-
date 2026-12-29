@@ -95,7 +95,7 @@ export default function CityPulse() {
           See your city playing.
         </Reveal>
         <Reveal as="p" className="subhead">
-          Explore upcoming events and listed venues across Pune. Map activity is based on live listings.
+          Tap a neighbourhood to see live games, events, and courts across Pune.
         </Reveal>
         <Reveal className="city-list">
           {!ready ? (
